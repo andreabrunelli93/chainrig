@@ -12,6 +12,7 @@
 #include "PitchPedal.h"
 #include "PolyOctaver.h"
 #include "AutoSwell.h"
+#include "NoiseGate.h"
 
 namespace Pedals
 {
@@ -32,6 +33,7 @@ namespace Pedals
             { PitchPedal::getInfo(),       [] { return std::make_unique<PitchPedal>(); } },
             { PolyOctaver::getInfo(),      [] { return std::make_unique<PolyOctaver>(); } },
             { AutoSwell::getInfo(),        [] { return std::make_unique<AutoSwell>(); } },
+            { NoiseGate::getInfo(),        [] { return std::make_unique<NoiseGate>(); } },
         };
         return entries;
     }

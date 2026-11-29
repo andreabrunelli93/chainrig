@@ -4,8 +4,23 @@ All notable changes to ChainRig. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-29
+
 ### Added
-- Built-in NAM slot: plays Neural Amp Modeler captures (`.nam`, A1 and A2) and an optional cab IR without a separate plugin. Normalize, Lite (A2), input/output gain, IR on/off, crossfade when the capture changes, resampling for 48 kHz captures. Missing files are looked up by name in `Documents/ChainRig/Tones`. Choose it from the slot menu: **Built-in → NAM: capture + IR**.
+- Built-in NAM slot: plays Neural Amp Modeler captures (`.nam`, A1 and A2) and an optional cab IR without a separate plugin. Normalize, Lite (A2), input/output gain, IR on/off, crossfade when the capture changes, resampling for 48 kHz captures. Missing files are looked up by name in `Documents/ChainRig/Tones`. Choose it from the slot menu: **Built-in effects → Amp / Cab → NAM**.
+- Built-in pedals, under **Built-in effects** in the slot menu, each with a pedal-style window and the same knobs as the real thing. Most are simulated from their schematics, so drive and compression react to how hard you play:
+  - Distortion / Overdrive: Centurion Klone, Tube Screamer, ShredMaster.
+  - Dynamics: Dyna Comp (with a Blend knob), Empress Compressor, Slow Gear, Noise Gate.
+  - Modulation: Small Clone (with a Vintage switch), SCF Chorus (stereo), TR-2 Tremolo.
+  - Delay and tape: Space Echo RE-201, Echoplex EP-3 (tape saturation).
+  - Pitch: Whammy and Micro POG (original designs in the style of those digital pedals).
+- Noise Gate with **Input Key**: it listens to the clean guitar at the start of the chain, so it can sit after a high-gain drive or amp and still separate notes from noise.
+- Footswitch **kill** mode: mutes the guitar while held (touch or MIDI), with a 1.5 ms fade; delay and reverb tails keep ringing.
+- MIDI expression pedal (CC 11 by default) for the Whammy treadle, read directly on the MIDI thread.
+- New slot type **Tape**, with its own icon.
+
+### Changed
+- CI: read-only token by default; only the release job can write.
 
 ## [0.2.4] - 2026-11-26
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_audio_processors/juce_audio_processors.h>
+#include "Pedals/InputKey.h"
 #include <atomic>
 #include <cmath>
 #include <vector>
@@ -65,6 +66,10 @@ public:
         if (! juce::exactlyEqual (gainTarget, lastInputGain) || ! juce::exactlyEqual (gainTarget, 1.0f))
             buffer.applyGainRamp (0, n, lastInputGain, gainTarget);
         lastInputGain = gainTarget;
+
+        // chitarra pulita per i posti che la usano come chiave (noise gate), prima del MUTE e del kill
+        if (buffer.getNumChannels() > 0)
+            InputKey::publish (buffer.getReadPointer (0), n);
 
         // livello per la barra d'ingresso (l'ingresso è mono, copiato su entrambi i canali)
         if (buffer.getNumChannels() > 0)
