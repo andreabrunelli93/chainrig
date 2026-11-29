@@ -13,6 +13,7 @@
 #include "PolyOctaver.h"
 #include "AutoSwell.h"
 #include "NoiseGate.h"
+#include "AlgorithmicReverb.h"
 
 namespace Pedals
 {
@@ -34,6 +35,7 @@ namespace Pedals
             { PolyOctaver::getInfo(),      [] { return std::make_unique<PolyOctaver>(); } },
             { AutoSwell::getInfo(),        [] { return std::make_unique<AutoSwell>(); } },
             { NoiseGate::getInfo(),        [] { return std::make_unique<NoiseGate>(); } },
+            { AlgorithmicReverb::getInfo(), [] { return std::make_unique<AlgorithmicReverb>(); } },
         };
         return entries;
     }

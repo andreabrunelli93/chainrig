@@ -87,6 +87,9 @@ target_sources(ChainRig PRIVATE
     Source/Pedals/AutoSwell.h
     Source/Pedals/NoiseGate.cpp
     Source/Pedals/NoiseGate.h
+    Source/Pedals/AlgorithmicReverb.cpp
+    Source/Pedals/AlgorithmicReverb.h
+    Source/Pedals/ReverbEngine.h
     Source/Pedals/InputKey.h
     Source/Pedals/Artwork.h
     Source/Pedals/BbdChorus.cpp
@@ -185,6 +188,7 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/PolyOctaver.cpp
         Source/Pedals/AutoSwell.cpp
         Source/Pedals/NoiseGate.cpp
+        Source/Pedals/AlgorithmicReverb.cpp
         Source/Pedals/VcaCompressor.cpp)
     target_compile_definitions(pedal_lab_render PRIVATE
         JUCE_WEB_BROWSER=0
@@ -221,6 +225,7 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/PolyOctaver.cpp
         Source/Pedals/AutoSwell.cpp
         Source/Pedals/NoiseGate.cpp
+        Source/Pedals/AlgorithmicReverb.cpp
         Source/Pedals/VcaCompressor.cpp)
     target_compile_definitions(pedal_snapshot PRIVATE
         JUCE_WEB_BROWSER=0
