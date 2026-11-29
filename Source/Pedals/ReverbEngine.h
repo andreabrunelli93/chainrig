@@ -9,7 +9,8 @@
 /** Riverbero algoritmico (progetto originale): pre-delay, filtro d'ingresso, diffusori a passa-tutto
     in serie, rete di ritardi con retroazione (FDN) a 16 linee con matrice di Hadamard, assorbimento per
     linea con due scaffali del primo ordine (tempo di decadimento diverso per bassi, medi e acuti),
-    modulazione lenta di 4 linee, uscite sinistra e destra prese con segni diversi (decorrelate).
+    un passa-tutto dentro ogni linea, modulazione lenta di tutte le linee (velocità diverse),
+    uscite sinistra e destra prese con segni diversi (decorrelate).
 
     Tutto quello che caratterizza una modalità sta in `Voicing` (lunghezze, diffusione, rapporti dei
     tempi di decadimento, timbro): i valori vengono dalle misure delle IR di riferimento (nota locale). */
@@ -22,7 +23,7 @@ public:
     {
         double preDelayMs = 0.0;                    // ritardo proprio della modalità (prima del PRE-DELAY dell'utente)
         double lineMinMs = 30.0, lineMaxMs = 90.0;  // lunghezze delle linee (distribuite in modo geometrico)
-        std::array<double, 4> diffuserMs { 4.7, 3.6, 12.7, 9.3 };
+        std::array<double, 6> diffuserMs { 4.7, 3.6, 12.7, 9.3, 0.0, 0.0 };   // 0 = non usato
         double diffusion = 0.7;
         double lowRatio = 1.0, lowCornerHz = 300.0;     // T60 sotto il ginocchio / T60 medio
         double highRatio = 0.8, highCornerHz = 5000.0;  // T60 sopra il ginocchio / T60 medio
@@ -30,12 +31,13 @@ public:
         double toneShelfHz = 2000.0, toneShelfDb = 0.0;  // scaffale alto sul bagnato
         double wetGain = 1.0;                           // livello del bagnato con MIX al massimo
         double modulationMs = 0.25;                     // profondità con MOD al massimo
+        double loopDiffusion = 0.5;                     // passa-tutto dentro ogni linea (0 = spento)
     };
 
     void prepare (double sampleRate)
     {
         rate = sampleRate;
-        const int maxLine = (int) std::ceil (0.25 * rate) + 8;   // fino a 250 ms (con la modulazione)
+        const int maxLine = (int) std::ceil (0.25 * rate) + 8;   // linee fino a ~240 ms   // fino a 250 ms (con la modulazione)
         for (auto& d : delays)
             d.assign ((size_t) juce::nextPowerOfTwo (maxLine), 0.0f);
         lineMask = (int) delays[0].size() - 1;
@@ -43,6 +45,8 @@ public:
         preMask = (int) preDelay.size() - 1;
         for (auto& a : diffusers)
             a.buffer.assign ((size_t) juce::nextPowerOfTwo ((int) std::ceil (0.05 * rate) + 4), 0.0f);
+        for (auto& a : loopDiffusers)
+            a.buffer.assign ((size_t) juce::nextPowerOfTwo ((int) std::ceil (0.06 * rate) + 4), 0.0f);
         reset();
         voicingDirty = true;
     }
@@ -56,8 +60,9 @@ public:
         for (auto& f : highShelf) f.reset();
         inputHp.reset(); toneL.reset(); toneR.reset(); userToneL.reset(); userToneR.reset();
         write = 0; preWrite = 0;
-        for (int i = 0; i < 4; ++i)
-            lfoPhase[(size_t) i] = 0.25 * i;
+        for (int i = 0; i < lines; ++i)
+            lfoPhase[(size_t) i] = (double) i / lines;
+        for (auto& a : loopDiffusers) { std::fill (a.buffer.begin(), a.buffer.end(), 0.0f); a.pos = 0; }
     }
 
     void setVoicing (const Voicing& v)   { voicing = v; voicingDirty = true; }
@@ -91,26 +96,24 @@ public:
 
         // diffusori in serie
         for (auto& a : diffusers)
-            x = a.process (x, voicing.diffusion);
+            if (a.length > 0)
+                x = a.process (x, voicing.diffusion);
 
-        // FDN: lettura delle linee (4 modulate)
+        // FDN: lettura delle linee, tutte modulate (una base fissa piccola + MOD): i modi della rete non
+        // restano fermi e non si sentono come risonanze metalliche (misurato contro le IR di riferimento)
         std::array<double, lines> y {};
         for (int i = 0; i < lines; ++i)
         {
-            double len = (double) lengths[(size_t) i];
-            if (i < 4)
-            {
-                lfoPhase[(size_t) i] += lfoRate[(size_t) i] / rate;
-                if (lfoPhase[(size_t) i] >= 1.0) lfoPhase[(size_t) i] -= 1.0;
-                len += modDepth * modSamples * std::sin (juce::MathConstants<double>::twoPi * lfoPhase[(size_t) i]);
-                y[(size_t) i] = readFractional (i, len);
-            }
-            else
-            {
-                y[(size_t) i] = delays[(size_t) i][(size_t) ((write - lengths[(size_t) i]) & lineMask)];
-            }
+            auto& ph = lfoPhase[(size_t) i];
+            ph += lfoRate[(size_t) i] / rate;
+            if (ph >= 1.0) ph -= 1.0;
+            const double len = (double) lengths[(size_t) i]
+                             + (baseModSamples + modDepth * modSamples) * std::sin (juce::MathConstants<double>::twoPi * ph);
+            double v = readFractional (i, len);
+            if (loopDiffusers[(size_t) i].length > 0)
+                v = loopDiffusers[(size_t) i].process (v, voicing.loopDiffusion);
             // assorbimento: guadagno dei medi + due scaffali
-            y[(size_t) i] = highShelf[(size_t) i].process (lowShelf[(size_t) i].process (y[(size_t) i] * midGain[(size_t) i]));
+            y[(size_t) i] = highShelf[(size_t) i].process (lowShelf[(size_t) i].process (v * midGain[(size_t) i]));
         }
 
         // uscite prima del mescolamento: segni diversi a sinistra e a destra
@@ -121,7 +124,8 @@ public:
             r += outSignR[(size_t) i] * y[(size_t) i];
         }
 
-        // Hadamard veloce (normalizzata: matrice unitaria, senza perdite)
+        // Hadamard veloce (normalizzata: matrice unitaria, senza perdite). Provata anche una matrice
+        // ortogonale densa casuale: risonanze peggiori, tolta
         hadamard (y);
         for (int i = 0; i < lines; ++i)
             delays[(size_t) i][(size_t) write] = (float) (y[(size_t) i] + inSign[(size_t) i] * x);
@@ -182,7 +186,7 @@ private:
     struct Allpass
     {
         std::vector<float> buffer;
-        int pos = 0, length = 1;
+        int pos = 0, length = 0;
         double process (double x, double g) noexcept
         {
             const int mask = (int) buffer.size() - 1;
@@ -233,7 +237,16 @@ private:
         }
         for (int i = 0; i < lines; ++i)
         {
-            const double d = (double) lengths[(size_t) i];
+            // passa-tutto nella linea: circa un quarto della linea, rapporti diversi per ogni linea
+            auto& ap = loopDiffusers[(size_t) i];
+            ap.length = v.loopDiffusion > 0.0
+                      ? juce::jlimit (1, (int) ap.buffer.size() - 2, (int) std::lround (lengths[(size_t) i] * (0.19 + 0.011 * i)))
+                      : 0;
+        }
+        for (int i = 0; i < lines; ++i)
+        {
+            // il passa-tutto allunga il giro (ritardo di gruppo medio = la sua lunghezza)
+            const double d = (double) (lengths[(size_t) i] + loopDiffusers[(size_t) i].length);
             const double gMid = std::pow (10.0, -3.0 * d / (rate * t60));
             const double gLow = std::pow (10.0, -3.0 * d / (rate * t60 * v.lowRatio));
             const double gHigh = std::pow (10.0, -3.0 * d / (rate * t60 * v.highRatio));
@@ -241,11 +254,9 @@ private:
             lowShelf[(size_t) i].set (v.lowCornerHz, gLow / gMid, rate, false);
             highShelf[(size_t) i].set (v.highCornerHz, gHigh / gMid, rate, true);
         }
-        for (int i = 0; i < 4; ++i)
-        {
-            diffusers[(size_t) i].length = juce::jlimit (1, (int) diffusers[(size_t) i].buffer.size() - 2,
-                                                         (int) std::lround (v.diffuserMs[(size_t) i] * 0.001 * rate));
-        }
+        for (size_t i = 0; i < diffusers.size(); ++i)
+            diffusers[i].length = v.diffuserMs[i] <= 0.0 ? 0
+                                : juce::jlimit (1, (int) diffusers[i].buffer.size() - 2, (int) std::lround (v.diffuserMs[i] * 0.001 * rate));
         inputHp.setHighPass (v.inputHighPassHz, v.inputHighPassQ, rate);
         toneL.set (v.toneShelfHz, juce::Decibels::decibelsToGain (v.toneShelfDb), rate, true);
         toneR = toneL;
@@ -253,6 +264,7 @@ private:
         userToneL.set (1500.0, juce::Decibels::decibelsToGain (6.0 * userTone), rate, true);
         userToneR = userToneL;
         modSamples = v.modulationMs * 0.001 * rate;
+        baseModSamples = 0.15 * 0.001 * rate;   // sempre: ±0,15 ms (circa 1 cent): sposta i modi della rete
         // livello: il bagnato di una FDN cresce con il T60 (energia ~ T60); il riferimento è a 1 s
         outScale = v.wetGain / std::sqrt ((double) lines);
     }
@@ -262,9 +274,10 @@ private:
     static constexpr std::array<double, lines> inSign  {  1, -1,  1,  1, -1,  1, -1, -1,  1,  1, -1,  1, -1, -1,  1, -1 };
     static constexpr std::array<double, lines> outSignL {  1,  1, -1,  1, -1, -1,  1,  1, -1,  1,  1, -1,  1, -1, -1,  1 };
     static constexpr std::array<double, lines> outSignR {  1, -1,  1,  1,  1, -1, -1,  1, -1, -1,  1,  1, -1,  1, -1, -1 };
-    static constexpr std::array<double, 4> lfoRate { 0.53, 0.71, 0.89, 1.13 };
+    static constexpr std::array<double, lines> lfoRate { 0.53, 0.71, 0.89, 1.13, 0.37, 0.61, 0.97, 1.31,
+                                                         0.43, 0.79, 1.07, 1.43, 0.31, 0.67, 1.19, 1.51 };
 
-    double rate = 48000.0, decay = 2.0, userTone = 0.0, userPreDelay = 0.0, modDepth = 0.3, modSamples = 0.0, outScale = 1.0;
+    double rate = 48000.0, decay = 2.0, userTone = 0.0, userPreDelay = 0.0, modDepth = 0.3, modSamples = 0.0, baseModSamples = 0.0, outScale = 1.0;
     Voicing voicing;
     bool voicingDirty = true;
 
@@ -272,8 +285,9 @@ private:
     std::array<int, lines> lengths {};
     std::array<double, lines> midGain {};
     std::array<OnePoleShelf, lines> lowShelf, highShelf;
-    std::array<Allpass, 4> diffusers;
-    std::array<double, 4> lfoPhase {};
+    std::array<Allpass, 6> diffusers;
+        std::array<double, lines> lfoPhase {};
+    std::array<Allpass, lines> loopDiffusers;
     std::vector<float> preDelay;
     int write = 0, lineMask = 0, preWrite = 0, preMask = 0;
     Biquad inputHp;

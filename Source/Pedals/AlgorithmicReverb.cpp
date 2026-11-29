@@ -31,30 +31,43 @@ AlgorithmicReverb::Info AlgorithmicReverb::getInfo()
 ReverbEngine::Voicing AlgorithmicReverb::voicingFor (int m)
 {
     ReverbEngine::Voicing v;
-    if (m == 1)   // Plate
+    if (m == 2)   // Room
     {
         v.preDelayMs = 0.0;
-        v.lineMinMs = 6.0;  v.lineMaxMs = 35.0;
-        v.diffuserMs = { 1.4, 1.1, 3.9, 2.9 };
+        v.lineMinMs = 4.0;  v.lineMaxMs = 110.0;   // prima 3-25: risonanze nella coda
+        v.diffuserMs = { 0.7, 1.1, 1.7, 2.5, 3.7, 5.3 };
+        v.diffusion = 0.7;
+        v.lowRatio = 1.09;  v.lowCornerHz = 400.0;
+        v.highRatio = 0.78; v.highCornerHz = 6000.0;
+        v.inputHighPassHz = 160.0; v.inputHighPassQ = 0.7;
+        v.toneShelfHz = 6000.0; v.toneShelfDb = -14.0;
+        v.wetGain = 1.88;
+        v.modulationMs = 0.15;
+    }
+    else if (m == 1)   // Plate
+    {
+        v.preDelayMs = 0.0;
+        v.lineMinMs = 6.0;  v.lineMaxMs = 130.0;   // prima 6-35: poche risonanze ben separate, suono metallico
+        v.diffuserMs = { 0.7, 1.1, 1.7, 2.6, 3.9, 5.9 };
         v.diffusion = 0.75;
         v.lowRatio = 1.01;  v.lowCornerHz = 300.0;
         v.highRatio = 0.77; v.highCornerHz = 5000.0;
         v.inputHighPassHz = 200.0; v.inputHighPassQ = 0.55;
         v.toneShelfHz = 7000.0; v.toneShelfDb = -3.0;
-        v.wetGain = 0.41;
+        v.wetGain = 0.85;
         v.modulationMs = 0.2;
     }
     else          // Hall
     {
         v.preDelayMs = 0.0;   // le linee più corte (28 ms) danno già il ritardo misurato
-        v.lineMinMs = 28.0; v.lineMaxMs = 95.0;
-        v.diffuserMs = { 4.7, 3.6, 12.7, 9.3 };
-        v.diffusion = 0.7;
+        v.lineMinMs = 28.0; v.lineMaxMs = 150.0;
+        v.diffuserMs = { 1.3, 2.1, 3.4, 5.3, 8.1, 11.9 };   // 6 diffusori: la coda è fitta da subito come nelle IR
+        v.diffusion = 0.72;
         v.lowRatio = 1.17;  v.lowCornerHz = 400.0;
         v.highRatio = 0.64; v.highCornerHz = 6500.0;
         v.inputHighPassHz = 70.0; v.inputHighPassQ = 0.6;
         v.toneShelfHz = 5500.0; v.toneShelfDb = -9.0;
-        v.wetGain = 1.0;
+        v.wetGain = 1.41;
         v.modulationMs = 0.3;
     }
     return v;
@@ -67,7 +80,7 @@ AlgorithmicReverb::AlgorithmicReverb() : PedalProcessor (getInfo())
     tone     = addKnob ("tone",     "Tone",      5.0f);
     mod      = addKnob ("mod",      "Mod",       3.0f);
     mix      = addKnob ("mix",      "Mix",       3.0f);
-    mode     = addSelector ("mode", "Mode", { "Hall", "Plate" }, 0);
+    mode     = addSelector ("mode", "Mode", { "Hall", "Plate", "Room" }, 0);   // nuove modalità solo in fondo: i preset salvano l'indice
 }
 
 double AlgorithmicReverb::getTailLengthSeconds() const
