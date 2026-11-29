@@ -7,11 +7,17 @@ namespace
     constexpr double k = 1e3, u = 1e-6, nF = 1e-9, pF = 1e-12;
     constexpr int stages = 1024;   // MN3007
 
-    // Clock (CD4047 con 39k e 150 pF): centro dalla formula del datasheet 1 / (4,4 R C) = 38,9 kHz,
-    // cioè 13,2 ms di ritardo. La tensione di controllo (triangolo dell'LFO attraverso DEPTH) sposta la
+    // Clock (CD4047 con 39k e 150 pF nella ristampa, 100 pF nel vintage): centro dalla formula del
+    // datasheet 1 / (4,4 R C) = 38,9 kHz, cioè 13,2 ms di ritardo (vintage 58,3 kHz, 8,8 ms). La tensione di controllo (triangolo dell'LFO attraverso DEPTH) sposta la
     // frequenza in proporzione: con DEPTH al massimo ±21% (ampiezza del triangolo ~0,96 V su 4,5 V,
     // dal comparatore R27 120k / R28 470k). Legge approssimata: da verificare a orecchio.
     constexpr double centerClock = 1.0 / (4.4 * 39e3 * 150e-12);
+    constexpr double vintageClockRatio = 150.0 / 100.0;
+
+    // Ristampa e vintage (documentazione Aion "Lithium" e Tonepad): miscela del bagnato 20k / 27k,
+    // de-enfasi 9k1 / 6k8 (la ristampa la alza per ridare gli acuti persi col clock più lento)
+    constexpr double wetModern = 20e3, wetVintage = 27e3;
+    constexpr double deEmphasisModern = 9.1e3, deEmphasisVintage = 6.8e3;
     constexpr double maxClockSwing = 0.213;
 
     // LFO: integratore (C13 2,2 µF) + comparatore (R27 120k, R28 470k): f = (R28/R27) / (4 R C13),
@@ -47,6 +53,7 @@ BbdChorus::BbdChorus() : PedalProcessor (getInfo())
 {
     rate  = addKnob ("rate",  "Rate",  3.0f);
     depth = addKnob ("depth", "Depth", 7.0f);
+    vintage = addSwitch ("vintage", "Vintage", false);   // spento = ristampa (2002 in poi)
 
     // ingresso ed enfasi: C1 33n, R2 220k verso VB, R3 1k, IC1A non invertente, R4 6k8 + C2 10n, R5 33k
     {
@@ -106,11 +113,11 @@ BbdChorus::BbdChorus() : PedalProcessor (getInfo())
         c.addInput (dry);
         c.addInput (wet);
         c.addResistor (dry, x, 22 * k);        // R6
-        c.addResistor (wet, x, 20 * k);        // R23 (miscela)
+        wetR = c.addResistor (wet, x, wetModern);   // R23 (miscela): 20k ristampa, 27k vintage
         c.addResistor (x, m, 10 * k);          // R7
         c.addOpAmp (m, 0, o);                  // IC1B
         c.addResistor (o, m, 33 * k);          // R8
-        c.addResistor (m, r9, 6.8 * k);        // R9
+        deEmphasisR = c.addResistor (m, r9, deEmphasisModern);   // R9: 9k1 ristampa, 6k8 vintage
         c.addCapacitor (r9, o, 10 * nF);       // C3
         c.addCapacitor (o, out, 1 * u);
         c.addResistor (out, 0, 100 * k);
@@ -133,11 +140,14 @@ void BbdChorus::prepareCircuit (double r)
         s->reset (r, 0.05);
         s->setCurrentAndTargetValue (p->get());
     }
+    clockScale.reset (r, 0.05);
+    clockScale.setCurrentAndTargetValue (vintage->isOn() ? vintageClockRatio : 1.0);
 
     emphasis.prepare (r);
     antiAlias.prepare (r);
     recon.prepare (r);
     mixer.prepare (r);
+    applyVersion (true);
     bbd.prepare (r, 0.06, stages);
     lfo.prepare (r);
     lfo.reset();
@@ -148,6 +158,7 @@ void BbdChorus::processCircuit (float* samples, int n)
 {
     rateSmoothed.setTargetValue (rate->get());
     depthSmoothed.setTargetValue (depth->get());
+    applyVersion (false);
 
     double e, a, w, in2[2], y;
     for (int i = 0; i < n; ++i)
@@ -160,7 +171,7 @@ void BbdChorus::processCircuit (float* samples, int n)
         const double tau = jmax (1e-5, d * (1.0 - d) * 10e3 * 10e-6);
         control += (d * tri - control) * (1.0 - std::exp (-1.0 / (tau * sampleRate)));
 
-        const double clock = centerClock * (1.0 + maxClockSwing * (path == 3 ? 0.0 : control));
+        const double clock = centerClock * clockScale.getNextValue() * (1.0 + maxClockSwing * (path == 3 ? 0.0 : control));
         const double delay = bbd.delayForClock (clock);
         minDelay = jmin (minDelay, delay);
         maxDelay = jmax (maxDelay, delay);
@@ -176,6 +187,20 @@ void BbdChorus::processCircuit (float* samples, int n)
         mixer.process (in2, &y);
         samples[i] = (float) (y * outputScale);
     }
+}
+
+void BbdChorus::applyVersion (bool force)
+{
+    const bool on = vintage->isOn();
+    if (! force && on == vintageApplied)
+        return;
+    vintageApplied = on;
+
+    // il clock cambia con una rampa di 50 ms (come girare il trimmer, senza scatto); la miscela subito
+    clockScale.setTargetValue (on ? vintageClockRatio : 1.0);
+    mixer.setResistance (wetR, on ? wetVintage : wetModern);
+    mixer.setResistance (deEmphasisR, on ? deEmphasisVintage : deEmphasisModern);
+    mixer.update();
 }
 
 String BbdChorus::getDiagnostics() const

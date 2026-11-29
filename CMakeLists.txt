@@ -83,6 +83,8 @@ target_sources(ChainRig PRIVATE
     Source/NamProcessor.cpp
     Source/NamProcessor.h
     Source/Pedals/Artwork.cpp
+    Source/Pedals/AutoSwell.cpp
+    Source/Pedals/AutoSwell.h
     Source/Pedals/Artwork.h
     Source/Pedals/BbdChorus.cpp
     Source/Pedals/BbdChorus.h
@@ -90,6 +92,8 @@ target_sources(ChainRig PRIVATE
     Source/Pedals/CircuitModel.h
     Source/Pedals/Compander.h
     Source/Pedals/EnvelopeDetector.h
+    Source/Pedals/OpAmpDistortion.cpp
+    Source/Pedals/OpAmpDistortion.h
     Source/Pedals/OpAmpOverdrive.cpp
     Source/Pedals/OpAmpOverdrive.h
     Source/Pedals/OtaCompressor.cpp
@@ -97,6 +101,13 @@ target_sources(ChainRig PRIVATE
     Source/Pedals/PedalEditor.cpp
     Source/Pedals/PedalProcessor.cpp
     Source/Pedals/PedalProcessor.h
+    Source/Pedals/PitchPedal.cpp
+    Source/Pedals/PitchPedal.h
+    Source/Pedals/PolyOctaver.cpp
+    Source/Pedals/PolyOctaver.h
+    Source/Pedals/OctaveBank.h
+    Source/Pedals/GrainShifter.h
+    Source/Pedals/Expression.h
     Source/Pedals/StereoChorus.cpp
     Source/Pedals/StereoChorus.h
     Source/Pedals/Taper.h
@@ -160,12 +171,16 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/Pedals.cpp
         Source/Pedals/BbdChorus.cpp
         Source/Pedals/StereoChorus.cpp
+        Source/Pedals/OpAmpDistortion.cpp
         Source/Pedals/OpAmpOverdrive.cpp
         Source/Pedals/OtaCompressor.cpp
         Source/Pedals/TransparentDrive.cpp
         Source/Pedals/TapeEcho.cpp
         Source/Pedals/TapeMachine.cpp
         Source/Pedals/VcaTremolo.cpp
+        Source/Pedals/PitchPedal.cpp
+        Source/Pedals/PolyOctaver.cpp
+        Source/Pedals/AutoSwell.cpp
         Source/Pedals/VcaCompressor.cpp)
     target_compile_definitions(pedal_lab_render PRIVATE
         JUCE_WEB_BROWSER=0
@@ -191,12 +206,16 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/Pedals.cpp
         Source/Pedals/BbdChorus.cpp
         Source/Pedals/StereoChorus.cpp
+        Source/Pedals/OpAmpDistortion.cpp
         Source/Pedals/OpAmpOverdrive.cpp
         Source/Pedals/OtaCompressor.cpp
         Source/Pedals/TransparentDrive.cpp
         Source/Pedals/TapeEcho.cpp
         Source/Pedals/TapeMachine.cpp
         Source/Pedals/VcaTremolo.cpp
+        Source/Pedals/PitchPedal.cpp
+        Source/Pedals/PolyOctaver.cpp
+        Source/Pedals/AutoSwell.cpp
         Source/Pedals/VcaCompressor.cpp)
     target_compile_definitions(pedal_snapshot PRIVATE
         JUCE_WEB_BROWSER=0
