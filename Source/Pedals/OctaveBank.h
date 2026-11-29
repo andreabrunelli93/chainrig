@@ -18,7 +18,8 @@
       - ottava sotto:  |z| e^{jψ/2}: radice principale del fasore, con il segno scelto ogni campione in
                        modo da restare continuo con il campione prima, e allineato tra bande vicine che
                        seguono la stessa nota (la radice ha due soluzioni: bande con segni opposti si
-                       cancellerebbero);
+                       cancellerebbero); solo fino a 600-900 Hz, sopra le armoniche delle note basse
+                       sono troppo fitte;
     e si sommano le parti reali, ciascuna pesata da quanto la banda è un massimo rispetto alle vicine.
     Un accordo funziona perché le note finiscono in bande diverse; dove due note o due armoniche cadono
     nella stessa banda nasce intermodulazione (misurata: vedi minWidth).
@@ -62,9 +63,12 @@ public:
             input[(size_t) k] = (float) (1.0 - b.r);
             inputGain[(size_t) k] = (float) ((1.0 - b.r) * b.gain);
 
-            // ottava sotto solo fino a ~1,2 kHz (sfuma fino a 2 kHz): sopra, in ogni banda ci sono più
-            // armoniche e dimezzarne la fase dà solo rumore (dente di sega a 110 Hz: -66 dB -> -33 dB)
-            const double t = juce::jlimit (0.0, 1.0, (b.centre - 1200.0) / 800.0);
+            // ottava sotto piena fino a 600 Hz, sfuma fino a 900 Hz: sopra, con una nota bassa in ogni banda
+            // cadono più armoniche (Mi basso: una ogni 82 Hz) e dimezzarne la fase dà intermodulazione tra
+            // 300 Hz e 1,3 kHz. Con la sfumatura a 1,2-2 kHz una corda pizzicata di Mi o di La dava -42/-55 dB
+            // di residuo non armonico (il "friggere" sentito dall'utente); così -66 all'attacco del La, per il
+            // resto sotto -80. Prezzo: ottava sotto -1,5 dB a 659 Hz (Mi al 12° tasto), -10 dB a 784 Hz
+            const double t = juce::jlimit (0.0, 1.0, (b.centre - 600.0) / 300.0);
             downWeight[(size_t) k] = (float) (0.5 + 0.5 * std::cos (juce::MathConstants<double>::pi * t));
 
             // stessa nota: frequenze istantanee entro il 5% del centro della banda (rad/campione), meno di
@@ -74,6 +78,7 @@ public:
         }
 
         freqSmoothing = (float) (1.0 - std::exp (-1.0 / (smoothingSeconds * rate)));
+        signStep = (float) (2.0 / (signRampSeconds * rate));
         reset();
     }
 
@@ -82,6 +87,8 @@ public:
         for (auto* v : { &y0r, &y0i, &y1r, &y1i, &y2r, &y2i, &lastR, &lastI, &qr, &qi, &pi, &up, &down })
             v->assign ((size_t) count, 0.0f);
         pr.assign ((size_t) count, 1.0f);
+        sg.assign ((size_t) count, 1.0f);
+        sameTone.assign ((size_t) count, 0.0f);
         mag.assign ((size_t) count + 2, 0.0f);   // con uno zero ai due capi (vicine delle bande estreme)
     }
 
@@ -177,22 +184,33 @@ public:
 
         // segno dell'ottava sotto tra bande: la radice ha due soluzioni e ogni banda ne sceglie una per
         // conto suo. Due bande vicine che portano la stessa nota (stessa frequenza istantanea) con segni
-        // opposti si cancellano (buco di -24 dB misurato a 117 Hz): la seconda prende il segno della prima.
-        // Succede all'attacco della nota, poi restano allineate perché seguono la stessa fase
-        for (int k = 1; k < count; ++k)
+        // opposti si cancellano (buco di -24 dB misurato a 117 Hz): la più debole prende il segno della
+        // più forte, partendo dal picco verso l'esterno (prima a destra, poi a sinistra), così la banda
+        // principale della nota non cambia mai segno. Prima si andava dal basso verso l'alto: a ogni
+        // banda bassa che "agganciava" la nota durante l'attacco si ribaltava tutto il gruppo sopra,
+        // fondamentale compresa (5 volte nei primi 25 ms di un Sol): il "friggere" sulle note basse
+        // prima, per ogni coppia di bande vicine: stessa nota? (ciclo senza salti, vettorizzabile)
         {
-            if (m_[k] < 1e-9f || m_[k - 1] < 1e-9f)
-                continue;
-            const float cr = qr[(size_t) k] * qr[(size_t) k - 1] + qi[(size_t) k] * qi[(size_t) k - 1];
-            const float ci = qi[(size_t) k] * qr[(size_t) k - 1] - qr[(size_t) k] * qi[(size_t) k - 1];
-            if (cr > 0.0f && std::abs (ci) < tolerance[(size_t) k] * cr
-                && pr[(size_t) k] * pr[(size_t) k - 1] + pi[(size_t) k] * pi[(size_t) k - 1] < 0.0f)
+            const float* __restrict qrv = qr.data();
+            const float* __restrict qiv = qi.data();
+            const float* __restrict tol = tolerance.data();
+            float* __restrict same = sameTone.data();
+           #if defined (__clang__)
+            #pragma clang loop vectorize(assume_safety)
+           #endif
+            for (int k = 1; k < count; ++k)
             {
-                pr[(size_t) k] = -pr[(size_t) k];
-                pi[(size_t) k] = -pi[(size_t) k];
-                down[(size_t) k] = -down[(size_t) k];
+                const float cr = qrv[k] * qrv[k - 1] + qiv[k] * qiv[k - 1];
+                const float ci = std::abs (qiv[k] * qrv[k - 1] - qrv[k] * qiv[k - 1]);
+                same[k] = (cr > 0.0f && ci < tol[k] * cr && m_[k] > 1e-9f && m_[k - 1] > 1e-9f) ? 1.0f : 0.0f;
             }
         }
+        for (int k = 1; k < count; ++k)
+            if (sameTone[(size_t) k] != 0.0f && m_[k - 1] > m_[k])
+                alignSign (k, k - 1);
+        for (int k = count - 2; k >= 0; --k)
+            if (sameTone[(size_t) k + 1] != 0.0f && m_[k + 1] > m_[k])
+                alignSign (k, k + 1);
 
         // peso di picco: una banda conta tanto più quanto è un massimo rispetto alle vicine (una banda tra
         // due note le vede entrambe e le sue ottave sarebbero soprattutto intermodulazione)
@@ -202,7 +220,9 @@ public:
             const float m = m_[k];
             const float w = m / std::max (m, std::max (m_[k - 1], m_[k + 1]));
             sumUp += w * up[(size_t) k];
-            sumDown += w * down[(size_t) k];
+            const float s = std::min (1.0f, sg[(size_t) k] + signStep);   // segno d'uscita (vedi alignSign)
+            sg[(size_t) k] = s;
+            sumDown += w * s * down[(size_t) k];
         }
 
         outDown = sumDown * levelCompensation;
@@ -218,6 +238,21 @@ public:
     }
 
 private:
+    /** La banda k prende il segno della banda ref (che porta la stessa nota). L'uscita non cambia segno
+        in un campione: il guadagno sg passa da -1 a +1 in 4 ms (la radice interna invece sì, serve per
+        la continuità). */
+    void alignSign (int k, int ref) noexcept
+    {
+        const auto a = (size_t) k, b = (size_t) ref;
+        if (pr[a] * pr[b] + pi[a] * pi[b] < 0.0f)
+        {
+            pr[a] = -pr[a];
+            pi[a] = -pi[a];
+            sg[a] = -sg[a];
+            down[a] = -down[a];   // calcolata con il segno vecchio: per -sg resta uguale in questo campione
+        }
+    }
+
     struct Band { double centre = 0, r = 0, gain = 1; };   // progetto (prepare)
 
     double bandPower (const Band& b, double w) const
@@ -251,12 +286,13 @@ private:
     // quinta 196+294 Hz -26 dB con 25 Hz / 6%, -5 dB con 50 Hz / 12%) contro latenza e CPU
     static constexpr double minWidth = 25.0, relWidth = 0.06;
     static constexpr double smoothingSeconds = 0.002;   // 8 ms: ottava sopra a -3 dB dopo 20-25 ms dall'attacco; 2 ms: 9-14 ms
+    static constexpr double signRampSeconds = 0.004;
     static constexpr float levelCompensation = 1.38f;   // +2,8 dB: ottave misurate a -2,8 dB ±0,5 da 82 a 1319 Hz
 
     double sampleRate = 48000.0;
-    float freqSmoothing = 0.01f;
+    float freqSmoothing = 0.01f, signStep = 0.01f;
     int count = 0;
     std::vector<Band> bands;
     std::vector<float> ar, ai, input, inputGain, downWeight, tolerance,
-                       y0r, y0i, y1r, y1i, y2r, y2i, lastR, lastI, qr, qi, pr, pi, up, down, mag;
+                       y0r, y0i, y1r, y1i, y2r, y2i, lastR, lastI, qr, qi, pr, pi, sg, sameTone, up, down, mag;
 };

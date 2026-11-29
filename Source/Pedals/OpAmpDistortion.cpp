@@ -34,9 +34,10 @@ OpAmpDistortion::Info OpAmpDistortion::getInfo()
     i.category = "Distortion";
     i.menuCategory = "Distortion / Overdrive";
     i.uniqueId = 0x44535431;   // "DST1"
-    i.oversamplingOrder = 1;   // 2x. Aliasing misurato (FFT intera, Hann): a GAIN 10 2x e 4x danno lo stesso
-                               // (-44/-36 dB a 659/1187 Hz: armoniche altissime dei rail duri, ripiegate nello stesso
-                               // punto); 8x -57/-44 ma costerebbe circa 3 volte. Note basse: 330 Hz -52 dB, 110 Hz -79.
+    i.oversamplingOrder = 2;   // 4x. Con sinusoidi a GAIN 10 2x e 4x davano lo stesso (-44/-36 dB a 659/1187 Hz:
+                               // armoniche altissime dei rail duri); con una corda pizzicata (La 110 Hz, armoniche
+                               // fino a 8 kHz, GAIN 10, 48 kHz) invece il residuo non armonico è -55 dB con 2x e
+                               // -77 con 4x. CPU 1,6% -> 2,7% del blocco (Mac, 48 kHz, 128).
 
     i.look.enclosureTop = Colour (0xff3a3f47);
     i.look.enclosureBottom = Colour (0xff1c1f24);

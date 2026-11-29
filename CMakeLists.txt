@@ -83,6 +83,8 @@ target_sources(ChainRig PRIVATE
     Source/NamProcessor.cpp
     Source/NamProcessor.h
     Source/Pedals/Artwork.cpp
+    Source/Pedals/AutoSwell.cpp
+    Source/Pedals/AutoSwell.h
     Source/Pedals/Artwork.h
     Source/Pedals/BbdChorus.cpp
     Source/Pedals/BbdChorus.h
@@ -178,6 +180,7 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/VcaTremolo.cpp
         Source/Pedals/PitchPedal.cpp
         Source/Pedals/PolyOctaver.cpp
+        Source/Pedals/AutoSwell.cpp
         Source/Pedals/VcaCompressor.cpp)
     target_compile_definitions(pedal_lab_render PRIVATE
         JUCE_WEB_BROWSER=0
@@ -212,6 +215,7 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/VcaTremolo.cpp
         Source/Pedals/PitchPedal.cpp
         Source/Pedals/PolyOctaver.cpp
+        Source/Pedals/AutoSwell.cpp
         Source/Pedals/VcaCompressor.cpp)
     target_compile_definitions(pedal_snapshot PRIVATE
         JUCE_WEB_BROWSER=0

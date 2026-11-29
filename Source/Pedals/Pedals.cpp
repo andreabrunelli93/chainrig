@@ -11,6 +11,7 @@
 #include "VcaTremolo.h"
 #include "PitchPedal.h"
 #include "PolyOctaver.h"
+#include "AutoSwell.h"
 
 namespace Pedals
 {
@@ -30,6 +31,7 @@ namespace Pedals
             { TapeEcho::getInfo(),         [] { return std::make_unique<TapeEcho>(); } },
             { PitchPedal::getInfo(),       [] { return std::make_unique<PitchPedal>(); } },
             { PolyOctaver::getInfo(),      [] { return std::make_unique<PolyOctaver>(); } },
+            { AutoSwell::getInfo(),        [] { return std::make_unique<AutoSwell>(); } },
         };
         return entries;
     }
