@@ -1,5 +1,5 @@
 // Strumento di prova dei pedali integrati, senza interfaccia né scheda audio:
-//   pedal_lab_render "<identifier>" in.wav out.wav [--block 128] [--expression-sweep 2] [gain=7 tone=5 ...]
+//   pedal_lab_render "<identifier>" in.wav out.wav [--block 128] [--expression-sweep 2] [--key chiave.wav] [gain=7 tone=5 ...]
 //   --expression-sweep S: pedale d'espressione MIDI da 0 a 127 in S secondi e ritorno, a scalini di 1/127
 // Legge il WAV (canale sinistro), lo passa nel pedale a blocchi, scrive un WAV float a 2 canali
 // e stampa il tempo per blocco rispetto al tempo disponibile.
@@ -8,6 +8,7 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 #include "../Source/Pedals/Pedals.h"
 #include "../Source/Pedals/Expression.h"
+#include "../Source/Pedals/InputKey.h"
 
 using namespace juce;
 
@@ -90,6 +91,21 @@ int main (int argc, char* argv[])
     reader->read (&audio, 0, length, 0, true, false);
     audio.copyFrom (1, 0, audio, 0, 0, length);
 
+    // --key file.wav: segnale dello stadio d'ingresso (InputKey) per i pedali che lo usano (noise gate)
+    AudioBuffer<float> keyAudio;
+    if (const int i = args.indexOf ("--key"); i >= 0 && i + 1 < args.size())
+    {
+        std::unique_ptr<AudioFormatReader> keyReader (formats.createReaderFor (File::getCurrentWorkingDirectory().getChildFile (args[i + 1])));
+        if (keyReader == nullptr)
+        {
+            std::cerr << "non riesco a leggere " << args[i + 1] << "\n";
+            return 1;
+        }
+        keyAudio.setSize (1, length);
+        keyAudio.clear();
+        keyReader->read (&keyAudio, 0, jmin (length, (int) keyReader->lengthInSamples), 0, true, false);
+    }
+
     auto pedal = entry->create();
     pedal->setPlayConfigDetails (2, 2, rate, block);
 
@@ -126,6 +142,8 @@ int main (int argc, char* argv[])
             const int cc = jlimit (0, 127, (int) std::floor ((t < 1.0 ? t : 2.0 - t) * 127.0 + 0.5));
             ExpressionPedal::value = (float) cc / 127.0f;
         }
+        if (keyAudio.getNumSamples() > 0)
+            InputKey::publish (keyAudio.getReadPointer (0, start), n);
         const auto t0 = Time::getHighResolutionTicks();
         pedal->processBlock (view, midi);
         const double seconds = Time::highResolutionTicksToSeconds (Time::getHighResolutionTicks() - t0);
