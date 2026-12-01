@@ -50,10 +50,9 @@ OpAmpOverdrive::Info OpAmpOverdrive::getInfo()
     i.look.knob = Colour (0xff141414);
     i.look.pointer = Colour (0xfff1ead2);
     i.look.subtitle = "OVERDRIVE";
+    i.look.emblem = Artwork::screamingTube();
     i.look.wear = 0.2f;
-    // DRIVE e LEVEL grandi agli angoli in alto, TONE piccola in mezzo più in basso, placca sotto il nome
-    i.look.knobPlaces = { { 0.22f, 70.0f, 118.0f }, { 0.5f, 128.0f, 78.0f }, { 0.78f, 70.0f, 118.0f } };
-    i.look.footPlate = true;
+    i.look.knobScale = { 1.15f, 0.75f, 1.15f };   // DRIVE e LEVEL grandi, TONE piccola in mezzo
     return i;
 }
 

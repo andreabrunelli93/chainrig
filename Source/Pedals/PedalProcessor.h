@@ -24,18 +24,13 @@ public:
         juce::Colour led             { 0xffff3b2f };
         bool brushed = false;                         // righe orizzontali da metallo spazzolato
         juce::String subtitle;                        // riga piccola sotto il nome
-        Artwork::Drawing emblem;                      // disegno inciso tra manopole e nome
+        Artwork::Drawing emblem;                      // disegno inciso tra i comandi e il nome
         float wear = 0.0f;                            // 0 nuovo ... 1 molto consumato
 
-        /** Posizione di una manopola: centro orizzontale (0-1 della larghezza del corpo), distanza del
-            bordo alto dal corpo in pixel, diametro in pixel. Vuoto = tutte in fila, uguali. */
-        struct KnobPlace { float x = 0.5f, top = 86.0f, size = 112.0f; };
-        std::vector<KnobPlace> knobPlaces;            // nell'ordine delle manopole (addKnob)
-        bool footPlate = false;                       // placca rettangolare grande sotto il nome
-
-        // misure della finestra (0 = automatiche) e posizione del nome dal bordo alto del corpo
-        int width = 0, height = 0;
-        float nameTop = 0.0f;
+        // pedale verticale (PedalArt): manopole per fila dall'alto (vuoto = automatico, al massimo 4
+        // per fila) e grandezza di ogni manopola rispetto alle altre della fila (vuoto = tutte 1)
+        std::vector<int> knobRows;
+        std::vector<float> knobScale;
     };
 
     /** Selettore a più posizioni (es. RATIO 2:1 / 4:1 / 10:1): parametro 0 … n-1. */

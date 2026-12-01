@@ -55,6 +55,7 @@ StereoChorus::Info StereoChorus::getInfo()
     i.look.knob = Colour (0xff0f0f10);
     i.look.pointer = Colour (0xffd8b25c);
     i.look.subtitle = "STEREO CHORUS";
+    i.look.emblem = Artwork::threeVoices();
     i.look.wear = 0.15f;
     return i;
 }

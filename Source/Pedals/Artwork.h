@@ -13,6 +13,8 @@ namespace Artwork
     {
         std::vector<juce::Path> fills;   // parti piene, in inchiostro
         std::vector<juce::Path> cuts;    // dettagli in negativo (colore del corpo), sopra le parti piene
+        std::vector<juce::Path> overs;   // di nuovo in inchiostro, sopra i tagli (ciò che sta davanti)
+        std::vector<juce::Path> overCuts; // tagli sulle parti davanti
 
         bool empty() const { return fills.empty(); }
     };
@@ -25,4 +27,20 @@ namespace Artwork
 
     /** Due bobine di nastro (raggi traforati, mozzo) con il nastro che passa sotto, sulla testina. */
     Drawing tapeReels();
+
+    Drawing hydraulicPress();     // pressa che schiaccia un'onda (compressore OTA)
+    Drawing crownedWave();        // corona sopra un'onda contenuta (compressore VCA)
+    Drawing screamingTube();      // valvola con le righe dell'urlo (overdrive)
+    Drawing sawBlade();           // lama circolare con le scintille (distorsione)
+    Drawing twinSheep();          // due pecore, una il clone dell'altra (chorus BBD)
+    Drawing threeVoices();        // tre onde sfasate in un cerchio (chorus stereo)
+    Drawing jellyfish();          // medusa che pulsa (tremolo)
+    Drawing ringedPlanet();       // pianeta con l'anello e gli echi (eco a nastro)
+    Drawing rocket();             // razzo in salita con la scia (pitch shifter)
+    Drawing octopus();            // polpo: otto braccia, le ottave (octaver)
+    Drawing snail();              // chiocciola (swell lento)
+    Drawing castleGate();         // porta del castello con la saracinesca (noise gate)
+    Drawing mountainSky();        // montagne sotto un cielo di stelle e la luna (riverbero)
+    Drawing diamondEchoes();      // diamante con le copie che sfumano (delay analogico)
+    Drawing pixelBounce();        // campioni di un'onda e delle sue ripetizioni (delay digitale)
 }

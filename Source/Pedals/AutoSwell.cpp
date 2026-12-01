@@ -21,9 +21,10 @@ namespace
     constexpr double pulseSeconds = 1e-6 * 100e3;   // C13 1 µF x R22 100k: durata degli impulsi
     constexpr double recoverySeconds = 1e6 * 0.47e-6;   // R8 1M x C6 0,47 µF
 
-    // ATTACK (20k lineare): costante di tempo della scarica di C6, scelta perché lo swell (da muto a
-    // -1 dB, circa 3,9 costanti di tempo) duri da ~50 ms a ~1 s
-    inline double attackSeconds (double knob) noexcept   { return 0.013 + 0.243 * knob / 10.0; }
+    // ATTACK (20k lineare): costante di tempo della scarica di C6 (lo swell da muto a -1 dB dura circa
+    // 3,9 costanti di tempo). Curva esponenziale: 50 ms a 0, 0,52 s a 5 (come la prima versione, i preset
+    // non cambiano), 1,7 s a 7,5, 5,4 s a 10. Prima arrivava solo a 1 s ("attacca troppo veloce", 29/11)
+    inline double attackSeconds (double knob) noexcept   { return 0.05 * std::pow (108.0, knob / 10.0) / 3.9; }
 
     inline double jfetGain (double gate) noexcept
     {
@@ -31,6 +32,27 @@ namespace
         const double rds = drive > 1e-6 ? ron / drive : 1e12;
         const double shunt = rds * R6 / (rds + R6);
         return shunt / (R4 + shunt);
+    }
+}
+
+namespace
+{
+    /** Guadagno per la curva scelta. gate = carica di C6 (1 - e^(-t/tau) mentre suona): il progresso
+        lineare nel tempo è -ln(1 - gate) / 3,9 (lo swell dura 3,9 costanti di tempo, come con il JFET),
+        così ogni curva dura quanto ATTACK e torna indietro con la stessa scarica quando la nota finisce. */
+    double swellGain (double gate, int curve) noexcept
+    {
+        if (curve <= 0)
+            return jfetGain (gate);
+        const double open = jfetGain (1.0);   // livello a pedale aperto (R4 / R6: -0,4 dB)
+        const double p = juce::jlimit (0.0, 1.0, -std::log (juce::jmax (1e-9, 1.0 - gate)) / 3.9);
+        switch (curve)
+        {
+            case 1:  return open * p;                                                   // lineare in ampiezza
+            case 2:  return p <= 0.0 ? 0.0 : open * std::pow (10.0, -3.0 * (1.0 - p)); // lineare in dB, -60 -> 0
+            case 3:  return open * p * p * p;                                            // partenza lenta
+            default: return open * p * p * (3.0 - 2.0 * p);                              // a S
+        }
     }
 }
 
@@ -51,6 +73,7 @@ AutoSwell::Info AutoSwell::getInfo()
     i.look.knob = Colour (0xff151515);
     i.look.pointer = Colour (0xfff2efe6);
     i.look.subtitle = "ATTACK DELAY";
+    i.look.emblem = Artwork::snail();
     i.look.wear = 0.08f;
     return i;
 }
@@ -59,6 +82,10 @@ AutoSwell::AutoSwell() : PedalProcessor (getInfo())
 {
     sens   = addKnob ("sens",   "Sens",   5.0f);
     attack = addKnob ("attack", "Attack", 5.0f);
+    // curva dello swell: "Pedal" = legge del JFET (il pedale, predefinita); le altre sono scelte
+    // dell'utente, sulla stessa durata: lineare in ampiezza, lineare in dB (da -60), partenza lenta
+    // (cubica), a S. Nuove curve solo in fondo: i preset salvano l'indice
+    curve = addSelector ("curve", "Curve", { "Pedal", "Linear", "Log", "Slow start", "S-curve" }, 0);
 }
 
 void AutoSwell::prepareCircuit (double rate)
@@ -104,6 +131,7 @@ void AutoSwell::processCircuit (float* samples, int n)
 {
     sensSmoothed.setTargetValue (sens->get());
     attackSmoothed.setTargetValue (attack->get());
+    const int curveIndex = roundToInt (curve->get());
 
     for (int i = 0; i < n; ++i)
     {
@@ -135,7 +163,7 @@ void AutoSwell::processCircuit (float* samples, int n)
             ++triggers;
         wasActive = active;
 
-        samples[i] = (float) (x * jfetGain (gate) / inputVolts);
+        samples[i] = (float) (x * swellGain (gate, curveIndex) / inputVolts);
     }
 }
 

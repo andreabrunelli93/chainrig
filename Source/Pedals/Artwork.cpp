@@ -30,8 +30,9 @@ namespace
 juce::Rectangle<float> Artwork::getBounds (const Drawing& d)
 {
     juce::Rectangle<float> r;
-    for (auto& p : d.fills)
-        r = r.isEmpty() ? p.getBounds() : r.getUnion (p.getBounds());
+    for (auto* parts : { &d.fills, &d.overs })
+        for (auto& p : *parts)
+            r = r.isEmpty() ? p.getBounds() : r.getUnion (p.getBounds());
     return r;
 }
 
@@ -202,5 +203,554 @@ Artwork::Drawing Artwork::tapeReels()
         headGap.addRectangle (x + 7.0f, 164.0f, 2.0f, 8.0f);
         d.cuts.push_back (headGap);
     }
+    return d;
+}
+
+//==============================================================================
+namespace
+{
+    constexpr float pi = MathConstants<float>::pi, twoPi = MathConstants<float>::twoPi;
+
+    Path stroke (const Path& p, float width, bool rounded = true)
+    {
+        Path s;
+        PathStrokeType (width, PathStrokeType::curved, rounded ? PathStrokeType::rounded : PathStrokeType::butt)
+            .createStrokedPath (s, p);
+        return s;
+    }
+
+    Path line (std::initializer_list<Point<float>> points)
+    {
+        Path p;
+        bool first = true;
+        for (auto q : points)
+        {
+            if (first) p.startNewSubPath (q); else p.lineTo (q);
+            first = false;
+        }
+        return p;
+    }
+
+    Path polygon (std::initializer_list<Point<float>> points)
+    {
+        auto p = line (points);
+        p.closeSubPath();
+        return p;
+    }
+
+    Path circle (float cx, float cy, float r)
+    {
+        return ellipse (cx - r, cy - r, 2.0f * r, 2.0f * r);
+    }
+
+    Path box (float x, float y, float w, float h, float corner = 0.0f)
+    {
+        Path p;
+        if (corner > 0.0f) p.addRoundedRectangle (x, y, w, h, corner); else p.addRectangle (x, y, w, h);
+        return p;
+    }
+
+    /** Stella a quattro punte (scintilla). */
+    Path sparkle (float cx, float cy, float r)
+    {
+        Path p;
+        p.addStar ({ cx, cy }, 4, r * 0.28f, r);
+        return p;
+    }
+
+    /** Curva campionata: f(t) con t da 0 a 1. */
+    template <typename F>
+    Path curve (F&& f, int steps = 80)
+    {
+        Path p;
+        for (int i = 0; i <= steps; ++i)
+        {
+            const Point<float> q = f ((float) i / (float) steps);
+            if (i == 0) p.startNewSubPath (q); else p.lineTo (q);
+        }
+        return p;
+    }
+}
+
+Artwork::Drawing Artwork::hydraulicPress()
+{
+    Drawing d;
+    d.fills.push_back (box (14, 176, 172, 14, 3));    // basamento
+    d.fills.push_back (box (24, 30, 14, 150));        // colonne
+    d.fills.push_back (box (162, 30, 14, 150));
+    d.fills.push_back (box (14, 14, 172, 24, 4));     // traversa
+    d.fills.push_back (box (80, 38, 40, 24, 3));      // cilindro
+    d.fills.push_back (box (93, 62, 14, 26));         // stelo
+    d.fills.push_back (box (46, 88, 108, 12, 2));     // piatto
+
+    // l'onda schiacciata: creste tagliate piatte sotto il piatto
+    d.fills.push_back (stroke (curve ([] (float t)
+    {
+        const float x = 50.0f + 100.0f * t;
+        const float s = std::tanh (3.0f * std::sin (twoPi * 2.0f * t)) / std::tanh (3.0f);
+        return Point<float> (x, 140.0f + 24.0f * s);
+    }, 120), 7.0f));
+
+    for (const float x : { 60.0f, 140.0f })   // frecce verso il basso
+        d.fills.push_back (polygon ({ { x - 9, 60 }, { x + 9, 60 }, { x, 76 } }));
+
+    d.cuts.push_back (stroke (line ({ { 22, 26 }, { 178, 26 } }), 1.6f));
+    for (const float x : { 31.0f, 169.0f })
+    {
+        d.cuts.push_back (circle (x, 183, 3.2f));
+        d.cuts.push_back (stroke (line ({ { x, 48 }, { x, 168 } }), 1.4f));
+    }
+    d.cuts.push_back (stroke (line ({ { 84, 50 }, { 116, 50 } }), 1.4f));
+    return d;
+}
+
+Artwork::Drawing Artwork::crownedWave()
+{
+    Drawing d;
+    d.fills.push_back (polygon ({ { 42, 100 }, { 32, 42 }, { 68, 74 }, { 100, 28 }, { 132, 74 }, { 168, 42 }, { 158, 100 } }));
+    d.fills.push_back (box (38, 96, 124, 24, 4));
+    for (auto [x, y, r] : { std::tuple { 32.0f, 38.0f, 8.0f }, { 100.0f, 24.0f, 9.0f }, { 168.0f, 38.0f, 8.0f },
+                            { 68.0f, 70.0f, 5.0f }, { 132.0f, 70.0f, 5.0f } })
+        d.fills.push_back (circle (x, y, r));
+
+    // gioielli e filetti sulla fascia
+    d.cuts.push_back (stroke (line ({ { 42, 101 }, { 158, 101 } }), 1.5f));
+    d.cuts.push_back (stroke (line ({ { 42, 115 }, { 158, 115 } }), 1.5f));
+    d.cuts.push_back (polygon ({ { 100, 100 }, { 108, 108 }, { 100, 116 }, { 92, 108 } }));
+    d.cuts.push_back (circle (66, 108, 4.5f));
+    d.cuts.push_back (circle (134, 108, 4.5f));
+    d.cuts.push_back (stroke (line ({ { 100, 44 }, { 100, 88 } }), 1.6f));
+
+    // l'onda: grande all'inizio, poi tenuta allo stesso livello
+    d.fills.push_back (stroke (curve ([] (float t)
+    {
+        const float x = 28.0f + 144.0f * t;
+        const float amplitude = 10.0f + 16.0f * std::exp (-6.0f * t);
+        return Point<float> (x, 160.0f + amplitude * std::sin (twoPi * 4.5f * t));
+    }, 160), 4.5f));
+    for (const float y : { 146.0f, 174.0f })   // i limiti
+        d.fills.push_back (stroke (line ({ { 90, y }, { 172, y } }), 1.6f));
+    return d;
+}
+
+Artwork::Drawing Artwork::screamingTube()
+{
+    Drawing d;
+    {
+        Path glass;
+        glass.startNewSubPath (70, 162);
+        glass.lineTo (70, 80);
+        glass.cubicTo (70, 40, 130, 40, 130, 80);
+        glass.lineTo (130, 162);
+        glass.closeSubPath();
+        d.fills.push_back (glass);
+    }
+    d.fills.push_back (box (95, 30, 10, 14, 3));     // punta del vetro
+    d.fills.push_back (box (60, 158, 80, 26, 5));    // zoccolo
+    for (const float x : { 74.0f, 89.0f, 104.0f, 119.0f })
+        d.fills.push_back (box (x, 184, 6, 12, 2));
+
+    // dentro il vetro: placca, filamento, getter
+    d.cuts.push_back (stroke (box (84, 86, 32, 58, 3), 3.0f));
+    d.cuts.push_back (stroke (line ({ { 100, 150 }, { 92, 134 }, { 108, 120 }, { 92, 106 }, { 108, 94 }, { 100, 80 } }), 2.2f));
+    d.cuts.push_back (stroke (ellipse (86, 58, 28, 10), 2.0f));
+    d.cuts.push_back (stroke (line ({ { 62, 168 }, { 138, 168 } }), 1.5f));
+
+    // l'urlo: lampi ai due lati
+    for (const float side : { -1.0f, 1.0f })
+    {
+        const auto x = [side] (float v) { return side < 0.0f ? v : 200.0f - v; };
+        d.fills.push_back (stroke (line ({ { x (58), 84 }, { x (42), 78 }, { x (48), 70 }, { x (24), 60 } }), 4.5f));
+        d.fills.push_back (stroke (line ({ { x (56), 112 }, { x (36), 112 }, { x (42), 104 }, { x (14), 104 } }), 4.5f));
+        d.fills.push_back (stroke (line ({ { x (58), 140 }, { x (42), 146 }, { x (48), 152 }, { x (24), 164 } }), 4.5f));
+    }
+    return d;
+}
+
+Artwork::Drawing Artwork::sawBlade()
+{
+    Drawing d;
+    const Point<float> c (96, 100);
+    {
+        Path blade;
+        const int teeth = 24;
+        const float step = twoPi / (float) teeth;
+        for (int i = 0; i < teeth; ++i)
+        {
+            const float a = step * (float) i;
+            const auto at = [c] (float r, float angle) { return Point<float> (c.x + r * std::cos (angle), c.y + r * std::sin (angle)); };
+            if (i == 0) blade.startNewSubPath (at (64, a)); else blade.lineTo (at (64, a));
+            blade.lineTo (at (80, a + step * 0.7f));
+            blade.lineTo (at (70, a + step));
+        }
+        blade.closeSubPath();
+        d.fills.push_back (blade);
+    }
+
+    d.cuts.push_back (circle (c.x, c.y, 10));
+    d.cuts.push_back (stroke (circle (c.x, c.y, 22), 2.0f));
+    for (int i = 0; i < 4; ++i)   // fessure di dilatazione
+    {
+        const float a = twoPi * (float) i / 4.0f + 0.3f;
+        Path slot;
+        slot.addCentredArc (c.x, c.y, 46, 46, 0.0f, a, a + 0.55f, true);
+        d.cuts.push_back (stroke (slot, 3.5f));
+        const float b = a + pi / 4.0f;
+        d.cuts.push_back (circle (c.x + 34.0f * std::sin (b), c.y - 34.0f * std::cos (b), 3.0f));
+    }
+
+    // scintille in basso a destra
+    for (auto [x0, y0, x1, y1] : { std::tuple { 166.0f, 150.0f, 194.0f, 164.0f }, { 160.0f, 160.0f, 180.0f, 186.0f },
+                                   { 172.0f, 138.0f, 198.0f, 140.0f } })
+        d.fills.push_back (stroke (line ({ { x0, y0 }, { x1, y1 } }), 3.0f));
+    for (auto [x, y] : { std::pair { 190.0f, 176.0f }, { 196.0f, 154.0f }, { 172.0f, 196.0f } })
+        d.fills.push_back (circle (x, y, 2.5f));
+    return d;
+}
+
+Artwork::Drawing Artwork::twinSheep()
+{
+    Drawing d;
+    // la stessa pecora due volte, identica: dietro (in alto a sinistra) e davanti
+    const std::tuple<float, float, float> fleece[] = { { 0, 0, 20 }, { 22, -6, 21 }, { 44, 0, 19 }, { 10, 16, 17 },
+                                                       { 34, 16, 17 }, { -8, 10, 13 }, { 54, 12, 13 }, { 22, -20, 13 } };
+    const auto headAt = [] (float ox, float oy, float grow)
+    {
+        Path head;
+        head.addEllipse (ox + 54 - grow, oy - 26 - grow, 22 + 2 * grow, 32 + 2 * grow);
+        head.applyTransform (AffineTransform::rotation (-0.35f, ox + 65, oy - 10));
+        return head;
+    };
+    const auto sheep = [&] (std::vector<Path>& body, std::vector<Path>& details, float ox, float oy)
+    {
+        for (const float x : { 2.0f, 14.0f, 32.0f, 44.0f })   // zampe
+            body.push_back (box (ox + x, oy + 26, 7, 28, 3));
+        for (auto [x, y, r] : fleece)
+            body.push_back (circle (ox + x, oy + y, r));
+        body.push_back (headAt (ox, oy, 0.0f));
+        body.push_back (ellipse (ox + 70, oy - 22, 14, 7));   // orecchio
+
+        for (auto [x, y, r] : fleece)                          // riccioli
+            details.push_back (stroke (circle (ox + x, oy + y, r * 0.55f), 1.4f));
+        details.push_back (circle (ox + 68, oy - 12, 2.6f));  // occhio
+    };
+
+    sheep (d.fills, d.cuts, 22, 64);
+
+    // la pecora davanti si stacca da quella dietro con un bordo in negativo
+    const float ox = 78, oy = 108;
+    for (auto [x, y, r] : fleece)
+        d.cuts.push_back (circle (ox + x, oy + y, r + 4.0f));
+    d.cuts.push_back (headAt (ox, oy, 4.0f));
+    for (const float x : { 2.0f, 14.0f, 32.0f, 44.0f })
+        d.cuts.push_back (box (ox + x - 4, oy + 26, 15, 32, 5));
+
+    sheep (d.overs, d.overCuts, ox, oy);
+    return d;
+}
+
+Artwork::Drawing Artwork::threeVoices()
+{
+    Drawing d;
+    d.fills.push_back (stroke (circle (100, 100, 82), 5.0f));
+    const float widths[] = { 7.0f, 4.5f, 2.5f };
+    for (int v = 0; v < 3; ++v)
+    {
+        const float phase = 2.1f * (float) v;
+        d.fills.push_back (stroke (curve ([phase] (float t)
+        {
+            return Point<float> (34.0f + 132.0f * t, 100.0f + 28.0f * std::sin (twoPi * 2.0f * t + phase));
+        }, 120), widths[v]));
+    }
+    for (auto [x, y] : { std::pair { 100.0f, 8.0f }, { 100.0f, 192.0f } })
+        d.fills.push_back (circle (x, y, 6));
+    return d;
+}
+
+Artwork::Drawing Artwork::jellyfish()
+{
+    Drawing d;
+    {
+        Path dome;
+        dome.startNewSubPath (40, 98);
+        dome.cubicTo (40, 28, 160, 28, 160, 98);
+        const int scallops = 5;
+        for (int i = 0; i < scallops; ++i)
+        {
+            const float x0 = 160.0f - 24.0f * (float) i, x1 = x0 - 24.0f;
+            dome.quadraticTo ((x0 + x1) * 0.5f, 112.0f, x1, 98.0f);
+        }
+        dome.closeSubPath();
+        d.fills.push_back (dome);
+    }
+    for (int i = 0; i < 6; ++i)
+    {
+        const float x = 52.0f + 19.2f * (float) i;
+        d.fills.push_back (limb ({ { x, 100 }, { x - 8, 124 }, { x + 8, 146 }, { x - 6, 168 }, { x + 4, 192 } }, 3.5f));
+    }
+    d.fills.push_back (limb ({ { 92, 100 }, { 84, 130 }, { 100, 150 }, { 88, 176 } }, 8.0f));
+    d.fills.push_back (limb ({ { 108, 100 }, { 116, 128 }, { 102, 152 }, { 114, 174 } }, 8.0f));
+
+    {
+        Path inner;
+        inner.startNewSubPath (58, 92);
+        inner.cubicTo (58, 48, 142, 48, 142, 92);
+        d.cuts.push_back (stroke (inner, 2.2f));
+    }
+    for (auto [x, y, r] : { std::tuple { 80.0f, 70.0f, 5.0f }, { 102.0f, 60.0f, 4.0f }, { 122.0f, 72.0f, 5.0f }, { 98.0f, 82.0f, 3.0f } })
+        d.cuts.push_back (circle (x, y, r));
+
+    // pulsazioni sopra la cupola
+    for (auto [spread, top, w] : { std::tuple { 66.0f, 6.0f, 3.0f }, { 84.0f, -12.0f, 2.0f } })
+    {
+        Path pulse;
+        pulse.startNewSubPath (100 - spread, 70);
+        pulse.quadraticTo (100, top, 100 + spread, 70);
+        d.fills.push_back (stroke (pulse, w));
+    }
+    return d;
+}
+
+Artwork::Drawing Artwork::ringedPlanet()
+{
+    Drawing d;
+    const Point<float> c (92, 106);
+    const float rx = 84, ry = 20, tilt = -0.32f;
+    const auto ringPoint = [=] (float t)
+    {
+        const Point<float> p (rx * std::cos (t), ry * std::sin (t));
+        return c + Point<float> (p.x * std::cos (tilt) - p.y * std::sin (tilt), p.x * std::sin (tilt) + p.y * std::cos (tilt));
+    };
+    const auto ringHalf = [&] (float from)
+    {
+        return curve ([&] (float t) { return ringPoint (from + pi * t); }, 60);
+    };
+
+    d.fills.push_back (circle (c.x, c.y, 46));
+    d.fills.push_back (stroke (ringHalf (pi), 6.0f));   // metà dietro
+
+    // fasce del pianeta e spazio attorno alla metà davanti dell'anello
+    for (const float dy : { -26.0f, -8.0f, 24.0f })
+    {
+        Path band;
+        const float half = std::sqrt (46.0f * 46.0f - dy * dy) - 4.0f;
+        band.startNewSubPath (c.x - half, c.y + dy);
+        band.quadraticTo (c.x, c.y + dy + 6.0f, c.x + half, c.y + dy);
+        d.cuts.push_back (stroke (band, 2.4f));
+    }
+    d.cuts.push_back (stroke (ringHalf (0.0f), 14.0f));
+    d.overs.push_back (stroke (ringHalf (0.0f), 6.0f));
+
+    // echi: copie del pianeta sempre più piccole
+    for (auto [x, y, r] : { std::tuple { 158.0f, 44.0f, 13.0f }, { 180.0f, 24.0f, 8.0f }, { 194.0f, 12.0f, 4.5f } })
+        d.fills.push_back (circle (x, y, r));
+    for (auto [x, y, r] : { std::tuple { 26.0f, 28.0f, 9.0f }, { 50.0f, 176.0f, 7.0f }, { 170.0f, 178.0f, 6.0f } })
+        d.fills.push_back (sparkle (x, y, r));
+    return d;
+}
+
+Artwork::Drawing Artwork::rocket()
+{
+    Drawing d;
+    const auto turn = AffineTransform::rotation (pi / 4.0f, 100, 100);
+    const auto add = [&turn] (std::vector<Path>& parts, Path p) { p.applyTransform (turn); parts.push_back (p); };
+
+    {
+        Path body;
+        body.startNewSubPath (86, 140);
+        body.lineTo (86, 82);
+        body.cubicTo (86, 58, 94, 40, 100, 28);
+        body.cubicTo (106, 40, 114, 58, 114, 82);
+        body.lineTo (114, 140);
+        body.closeSubPath();
+        add (d.fills, body);
+    }
+    add (d.fills, polygon ({ { 86, 108 }, { 66, 138 }, { 66, 152 }, { 86, 140 } }));
+    add (d.fills, polygon ({ { 114, 108 }, { 134, 138 }, { 134, 152 }, { 114, 140 } }));
+    add (d.fills, box (90, 140, 20, 8, 2));
+    add (d.fills, polygon ({ { 88, 152 }, { 94, 168 }, { 100, 194 }, { 106, 168 }, { 112, 152 } }));
+    for (auto [y, r] : { std::pair { 206.0f, 4.5f }, { 220.0f, 3.5f }, { 232.0f, 2.5f } })
+        add (d.fills, circle (100, y, r));
+
+    add (d.cuts, circle (100, 80, 10));
+    add (d.cuts, stroke (line ({ { 86, 120 }, { 114, 120 } }), 2.0f));
+    add (d.cuts, polygon ({ { 95, 154 }, { 100, 178 }, { 105, 154 } }));
+    add (d.overs, circle (100, 80, 5.5f));
+
+    for (auto [x, y, r] : { std::tuple { 40.0f, 44.0f, 9.0f }, { 160.0f, 160.0f, 7.0f }, { 22.0f, 110.0f, 5.0f } })
+        d.fills.push_back (sparkle (x, y, r));
+    return d;
+}
+
+Artwork::Drawing Artwork::octopus()
+{
+    Drawing d;
+    d.fills.push_back (ellipse (58, 18, 84, 92));
+    for (int i = 0; i < 8; ++i)
+    {
+        const float x0 = 66.0f + 9.7f * (float) i;
+        const float dx = ((float) i - 3.5f) * 15.0f;
+        const float curl = (i % 2 == 0 ? 1.0f : -1.0f) * 10.0f;
+        d.fills.push_back (limb ({ { x0, 96 }, { x0 + dx * 0.45f, 128 }, { x0 + dx * 0.85f, 152 },
+                                   { x0 + dx * 1.05f + curl, 172 }, { x0 + dx * 0.9f + curl * 1.6f, 186 },
+                                   { x0 + dx * 0.75f + curl * 1.2f, 180 } }, 7.0f));
+    }
+    for (const float x : { 84.0f, 116.0f })
+    {
+        d.cuts.push_back (circle (x, 78, 8));
+        d.overs.push_back (circle (x + 1.5f, 80, 3.5f));
+    }
+    for (auto [x, y, r] : { std::tuple { 82.0f, 40.0f, 4.0f }, { 100.0f, 32.0f, 3.0f }, { 118.0f, 42.0f, 4.5f }, { 98.0f, 52.0f, 2.5f } })
+        d.cuts.push_back (circle (x, y, r));
+    {
+        Path smile;
+        smile.startNewSubPath (92, 96);
+        smile.quadraticTo (100, 102, 108, 96);
+        d.cuts.push_back (stroke (smile, 2.0f));
+    }
+    return d;
+}
+
+Artwork::Drawing Artwork::snail()
+{
+    Drawing d;
+    const Point<float> c (114, 92);
+    d.fills.push_back (circle (c.x, c.y, 54));
+    d.fills.push_back (box (20, 136, 160, 22, 11));                                // piede
+    d.fills.push_back (polygon ({ { 170, 138 }, { 198, 156 }, { 170, 158 } }));      // coda
+    {
+        Path head;
+        head.addEllipse (16, 100, 36, 50);
+        head.applyTransform (AffineTransform::rotation (-0.25f, 34, 125));
+        d.fills.push_back (head);
+    }
+    d.fills.push_back (limb ({ { 28, 108 }, { 22, 92 }, { 18, 76 } }, 4.0f));
+    d.fills.push_back (limb ({ { 42, 106 }, { 44, 90 }, { 46, 72 } }, 4.0f));
+    d.fills.push_back (circle (18, 74, 5.5f));
+    d.fills.push_back (circle (46, 70, 5.5f));
+
+    // spirale del guscio, bordo tra guscio e piede
+    d.cuts.push_back (stroke (curve ([c] (float t)
+    {
+        const float a = t * twoPi * 2.6f;
+        const float r = 4.0f + 44.0f * t;
+        return Point<float> (c.x + r * std::cos (a), c.y + r * std::sin (a));
+    }, 200), 4.0f));
+    {
+        Path rim;
+        rim.addCentredArc (c.x, c.y, 54, 54, 0.0f, pi * 0.62f, pi * 1.38f, true);
+        d.cuts.push_back (stroke (rim, 3.0f));
+    }
+    d.cuts.push_back (stroke (line ({ { 44, 150 }, { 170, 150 } }), 1.5f));
+    d.cuts.push_back (circle (26, 118, 2.4f));
+    return d;
+}
+
+Artwork::Drawing Artwork::castleGate()
+{
+    Drawing d;
+    for (const float x : { 18.0f, 136.0f })
+    {
+        d.fills.push_back (box (x, 56, 46, 136));
+        for (int m = 0; m < 3; ++m)
+            d.fills.push_back (box (x + 17.0f * (float) m, 42, 12, 16));
+        Path window;
+        window.addRoundedRectangle (x + 17, 92, 12, 22, 6, 6, true, true, false, false);
+        d.cuts.push_back (window);
+    }
+    d.fills.push_back (box (64, 78, 72, 114));
+    for (int m = 0; m < 4; ++m)
+        d.fills.push_back (box (66.0f + 19.0f * (float) m, 66, 11, 14));
+
+    // bandiera
+    d.fills.push_back (stroke (line ({ { 41, 42 }, { 41, 14 } }), 2.5f));
+    d.fills.push_back (polygon ({ { 42, 14 }, { 64, 21 }, { 42, 28 } }));
+
+    // arco della porta e saracinesca alzata a metà, con le punte
+    const float cx = 100, top = 132, r = 24, bottom = 192;
+    {
+        Path arch;
+        arch.startNewSubPath (cx - r, bottom);
+        arch.lineTo (cx - r, top);
+        arch.addCentredArc (cx, top, r, r, 0.0f, -pi * 0.5f, pi * 0.5f);
+        arch.lineTo (cx + r, bottom);
+        arch.closeSubPath();
+        d.cuts.push_back (arch);
+    }
+    const float gateBottom = 172;
+    for (float x = cx - r + 6.0f; x < cx + r - 2.0f; x += 9.0f)
+    {
+        const float y0 = top - std::sqrt (jmax (0.0f, r * r - (x - cx) * (x - cx))) + 2.0f;
+        d.overs.push_back (box (x - 1.5f, y0, 3, gateBottom - y0));
+        d.overs.push_back (polygon ({ { x - 3, gateBottom }, { x + 3, gateBottom }, { x, gateBottom + 7 } }));
+    }
+    for (float y = top; y < gateBottom; y += 12.0f)
+        d.overs.push_back (box (cx - r, y, 2 * r, 3));
+    d.cuts.push_back (stroke (line ({ { 18, 192 }, { 182, 192 } }), 1.0f));
+    return d;
+}
+
+Artwork::Drawing Artwork::mountainSky()
+{
+    Drawing d;
+    d.fills.push_back (polygon ({ { 0, 192 }, { 42, 112 }, { 64, 134 }, { 102, 62 }, { 140, 122 }, { 158, 102 }, { 200, 192 } }));
+    d.cuts.push_back (polygon ({ { 88, 88 }, { 102, 62 }, { 116, 88 }, { 109, 83 }, { 102, 92 }, { 95, 83 } }));
+    d.cuts.push_back (polygon ({ { 34, 128 }, { 42, 112 }, { 50, 128 }, { 46, 124 }, { 42, 130 }, { 38, 124 } }));
+    d.cuts.push_back (polygon ({ { 151, 115 }, { 158, 102 }, { 166, 116 }, { 162, 113 }, { 158, 118 }, { 154, 113 } }));
+
+    d.fills.push_back (circle (150, 40, 24));   // luna: il cerchio, poi un taglio per la falce
+    d.cuts.push_back (circle (162, 32, 21));
+
+    for (auto [x, y, r] : { std::tuple { 30.0f, 32.0f, 9.0f }, { 70.0f, 20.0f, 5.0f }, { 104.0f, 30.0f, 6.0f },
+                            { 186.0f, 82.0f, 5.0f }, { 58.0f, 64.0f, 4.0f }, { 14.0f, 80.0f, 4.0f } })
+        d.fills.push_back (sparkle (x, y, r));
+    return d;
+}
+
+Artwork::Drawing Artwork::diamondEchoes()
+{
+    Drawing d;
+    const auto gem = [] (float cx)
+    {
+        return polygon ({ { cx - 30, 52 }, { cx + 30, 52 }, { cx + 52, 82 }, { cx, 170 }, { cx - 52, 82 } });
+    };
+    d.fills.push_back (stroke (gem (66), 2.0f));   // le copie, dietro, sempre più sottili
+    d.fills.push_back (stroke (gem (92), 3.5f));
+    d.fills.push_back (gem (120));
+
+    const float cx = 120;
+    d.cuts.push_back (stroke (line ({ { cx - 52, 82 }, { cx + 52, 82 } }), 2.0f));
+    d.cuts.push_back (stroke (line ({ { cx - 30, 52 }, { cx - 18, 82 }, { cx, 52 }, { cx + 18, 82 }, { cx + 30, 52 } }), 2.0f));
+    d.cuts.push_back (stroke (line ({ { cx - 18, 82 }, { cx, 170 }, { cx + 18, 82 } }), 2.0f));
+    d.cuts.push_back (stroke (line ({ { cx - 52, 82 }, { cx - 8, 128 } }), 1.4f));
+    d.cuts.push_back (stroke (line ({ { cx + 52, 82 }, { cx + 8, 128 } }), 1.4f));
+
+    for (auto [x, y, r] : { std::tuple { 176.0f, 40.0f, 10.0f }, { 168.0f, 150.0f, 6.0f }, { 150.0f, 28.0f, 5.0f } })
+        d.fills.push_back (sparkle (x, y, r));
+    return d;
+}
+
+Artwork::Drawing Artwork::pixelBounce()
+{
+    Drawing d;
+    // campioni (asta e testa quadrata) di un'onda e delle sue ripetizioni, sempre più basse
+    const float axis = 100.0f;
+    const float amplitudes[] = { 74.0f, 50.0f, 32.0f, 19.0f };
+    const int samples = 9;
+    const float spacing = 4.0f;   // 9 campioni = 32 unità, poi 16 di silenzio
+    for (int burst = 0; burst < 4; ++burst)
+    {
+        const float x0 = 14.0f + 48.0f * (float) burst;
+        for (int i = 0; i < samples; ++i)
+        {
+            const float t = ((float) i + 0.5f) / (float) samples;
+            const float v = amplitudes[burst] * std::sin (pi * t) * std::sin (twoPi * 2.0f * t);
+            const float x = x0 + spacing * (float) i;
+            const float y = axis - v;
+            d.fills.push_back (box (x - 1.0f, jmin (axis, y), 2.0f, std::abs (v)));
+            d.fills.push_back (box (x - 3.0f, y - 3.0f, 6.0f, 6.0f));
+        }
+    }
+    d.fills.push_back (box (6, axis - 1.0f, 188, 2));
     return d;
 }

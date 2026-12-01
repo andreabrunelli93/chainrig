@@ -45,13 +45,9 @@ VcaCompressor::Info VcaCompressor::getInfo()
     i.look.pointer = Colour (0xffff8c1a);
     i.look.led = Colour (0xffff8c1a);
     i.look.subtitle = "STUDIO VCA";
+    i.look.emblem = Artwork::crownedWave();
 
-    // due file di tre manopole: INPUT OUTPUT MIX / ATTACK RELEASE TONE
-    i.look.width = 660;
-    i.look.height = 720;
-    i.look.knobPlaces = { { 0.2f, 84, 92 }, { 0.5f, 84, 92 }, { 0.8f, 84, 92 },
-                          { 0.2f, 256, 92 }, { 0.5f, 256, 92 }, { 0.8f, 256, 92 } };
-    i.look.nameTop = 432.0f;
+    // due file di tre manopole (automatiche): INPUT OUTPUT MIX / ATTACK RELEASE TONE
     return i;
 }
 

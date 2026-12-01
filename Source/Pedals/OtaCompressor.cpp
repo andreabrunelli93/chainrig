@@ -62,6 +62,7 @@ OtaCompressor::Info OtaCompressor::getInfo()
     i.look.knob = Colour (0xff151515);
     i.look.pointer = Colour (0xfff4ead8);
     i.look.subtitle = "OTA COMPRESSOR";
+    i.look.emblem = Artwork::hydraulicPress();
     i.look.wear = 0.3f;
     return i;
 }

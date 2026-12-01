@@ -92,11 +92,7 @@ TapeEcho::Info TapeEcho::getInfo()
     i.look.led = Colour (0xffff4a3a);
     i.look.brushed = true;
     i.look.subtitle = "TAPE ECHO";
-    i.look.width = 760;
-    i.look.height = 720;
-    i.look.knobPlaces = { { 0.14f, 64, 88 }, { 0.38f, 64, 88 }, { 0.62f, 64, 88 }, { 0.86f, 64, 88 },
-                          { 0.26f, 236, 88 }, { 0.5f, 236, 88 }, { 0.74f, 236, 88 } };
-    i.look.nameTop = 410.0f;
+    i.look.emblem = Artwork::ringedPlanet();
     return i;
 }
 

@@ -38,6 +38,7 @@ PitchPedal::Info PitchPedal::getInfo()
     i.look.pointer = Colour (0xfff4efe6);
     i.look.led = Colour (0xff35ff6a);
     i.look.subtitle = "PITCH SHIFTER";
+    i.look.emblem = Artwork::rocket();
     i.look.wear = 0.15f;
     return i;
 }

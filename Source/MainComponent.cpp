@@ -4,6 +4,8 @@
 #include "PluginChooser.h"
 #include "SetlistEditor.h"
 #include "BinaryData.h"
+#include "SlotArt.h"
+#include "Pedals/PedalArt.h"
 
 using namespace juce;
 
@@ -44,125 +46,153 @@ namespace
 }
 
 //==============================================================================
+Rectangle<float> SlotView::getPedalArea() const
+{
+    // sotto il pedale resta una riga sottile: il cartellino dei pedali grandi ci si appoggia a cavallo
+    return PedalArt::fit (getLocalBounds().toFloat().reduced (2.0f, 0.0f).withTrimmedBottom (14.0f));
+}
+
 void SlotView::paint (Graphics& g)
 {
     auto& engine = owner.getEngine();
-    auto bounds = getLocalBounds().toFloat().reduced (1.0f);
-    const auto number = twoDigits (index + 1);
+    const auto pedalArea = getPedalArea();
 
     if (engine.isSlotEmpty (index))
     {
+        paintedKnobs.clear();   // niente da seguire: altrimenti il timer ridisegnerebbe di continuo
+        art = {};
+        artKey.clear();
+
+        // posto libero: una sagoma scura sulla pedaliera (il cavo ci passa sotto), con il +
+        const auto r = pedalArea.reduced (2.0f);
+        g.setColour (Colours::black.withAlpha (0.45f));
+        g.fillRoundedRectangle (r, 14.0f);
         Path outline;
-        outline.addRoundedRectangle (bounds.reduced (1.0f), 16.0f);
+        outline.addRoundedRectangle (r, 14.0f);
         const float dashes[] = { 7.0f, 6.0f };
         PathStrokeType (1.5f).createDashedStroke (outline, outline, dashes, 2);
-        g.setColour (Palette::borderLight);
+        g.setColour (Colours::white.withAlpha (0.22f));
         g.fillPath (outline);
 
-        g.setColour (Palette::textFaint);
-        g.setFont (Fonts::mono (13.0f));
-        g.drawText (number, bounds.reduced (18.0f, 16.0f), Justification::topLeft);
-
-        const String label ("ADD");
-        const auto font = Fonts::display (13.0f);
-        const float textW = GlyphArrangement::getStringWidth (font, label);
-        const float x = bounds.getCentreX() - (18.0f + 8.0f + textW) * 0.5f;
-
-        Icons::draw (g, Icons::Ui::plus, Rectangle<float> (18.0f, 18.0f).withCentre ({ x + 9.0f, bounds.getCentreY() }),
-                     Palette::textFaint);
-        g.setFont (font);
-        g.drawText (label, Rectangle<float> (textW + 2.0f, 20.0f).withPosition (x + 26.0f, bounds.getCentreY() - 10.0f),
-                    Justification::centredLeft, false);
+        Icons::draw (g, Icons::Ui::plus, Rectangle<float> (26.0f, 26.0f).withCentre (r.getCentre()),
+                     Colours::white.withAlpha (0.55f), 2.2f);
+        g.setColour (Colours::white.withAlpha (0.35f));
+        g.setFont (Fonts::mono (12.0f));
+        g.drawText (twoDigits (index + 1), r.reduced (10.0f, 8.0f), Justification::topLeft);
         return;
     }
 
-    const bool active   = engine.isSlotActive (index);
-    const bool bypassed = engine.getSlotUserBypass (index);
-    const auto kind     = engine.getSlotKind (index);
+    const bool active = engine.isSlotActive (index);
+    paintArt (g, pedalArea, active);
 
-    // fondo: in rilievo se suona, piatto e scuro se no
-    if (active)
-        g.setGradientFill (ColourGradient (Palette::panelLight, 0.0f, bounds.getY(), Palette::card, 0.0f, bounds.getBottom(), false));
-    else
-        g.setColour (Palette::cardOff);
-
-    g.fillRoundedRectangle (bounds, 16.0f);
-    g.setColour (active ? Palette::borderLight : Palette::border);
-    g.drawRoundedRectangle (bounds, 16.0f, 1.0f);
-
-    if (active)   // linea luminosa in alto
-    {
-        auto line = Rectangle<float> (bounds.getX() + 18.0f, bounds.getY(), bounds.getWidth() - 36.0f, 3.0f);
-        g.setColour (Palette::accent.withAlpha (0.22f));
-        g.fillRoundedRectangle (line.expanded (4.0f, 2.0f).translated (0.0f, 2.0f), 4.0f);
-        g.setColour (Palette::accent);
-        g.fillRoundedRectangle (line, 1.5f);
-    }
-
-    auto area = bounds.reduced (18.0f, 16.0f);
-
-    // riga in alto: numero e tipo
-    auto topRow = area.removeFromTop (22.0f);
-    g.setColour (active ? Palette::textDim : Palette::textFaint);
-    g.setFont (Fonts::mono (13.0f));
-    g.drawText (number, topRow, Justification::centredLeft);
-
-    const auto tag = Engine::getSlotKindTag (kind);
-    const auto tagFont = Fonts::display (10.5f);
-    const float tagW = GlyphArrangement::getStringWidth (tagFont, tag) + 14.0f;
-    const auto tagBox = topRow.removeFromRight (tagW).withSizeKeepingCentre (tagW, 20.0f);
-
-    if (active)
-    {
-        g.setColour (Palette::text);
-        g.fillRoundedRectangle (tagBox, 4.0f);
-        g.setColour (Palette::background);
-    }
-    else
-    {
-        g.setColour (Palette::off);
-        g.drawRoundedRectangle (tagBox, 4.0f, 1.0f);
-        g.setColour (Palette::textDim);
-    }
-    g.setFont (tagFont);
-    g.drawText (tag, tagBox, Justification::centred);
-
-    // icona del tipo
-    area.removeFromTop (12.0f);
-    const float iconSize = jlimit (24.0f, 42.0f, area.getHeight() * 0.28f);
-    Icons::draw (g, kind, area.removeFromTop (iconSize).withWidth (iconSize),
-                 active ? Palette::text : Palette::textFaint, 1.6f);
-
-    // in basso: stato, poi sottotitolo e nome
-    auto statusRow = area.removeFromBottom (18.0f);
-    area.removeFromBottom (10.0f);
-
+    // nome proprio del posto: un pezzo di nastro di carta sul pedale, come sulle pedaliere vere
+    // (sulle scatole neutre e sulle testate è l'unico modo di distinguerle)
     const auto custom = engine.getSlotCustomName (index);
-    const auto subtitle = custom.isNotEmpty() ? engine.getSlotPluginName (index) : engine.getSlotManufacturer (index);
-    g.setColour (active ? Palette::textDim : Palette::textFaint);
-    g.setFont (Fonts::text (13.5f));
-    g.drawText (subtitle, area.removeFromBottom (18.0f), Justification::centredLeft, true);
+    const bool needsLabel = custom.isNotEmpty() || dynamic_cast<PedalProcessor*> (engine.getSlotProcessor (index)) == nullptr;
+    if (needsLabel)
+    {
+        const auto text = engine.getSlotName (index).toUpperCase();
+        const auto font = Fonts::display (jlimit (10.0f, 13.0f, pedalArea.getWidth() * 0.11f));
+        const float w = jmin (pedalArea.getWidth() + 16.0f, GlyphArrangement::getStringWidth (font, text) + 16.0f);
+        const auto tape = Rectangle<float> (w, 20.0f).withCentre ({ pedalArea.getCentreX(), pedalArea.getBottom() - pedalArea.getHeight() * 0.3f });
 
-    area.removeFromBottom (4.0f);
-    g.setColour (active ? Palette::text : Palette::textDim);
-    g.setFont (Fonts::display (jlimit (16.0f, 24.0f, area.getWidth() * 0.12f)));
-    g.drawFittedText (engine.getSlotName (index).toUpperCase(), area.toNearestInt(), Justification::bottomLeft, 2, 0.75f);
+        Graphics::ScopedSaveState state (g);
+        g.addTransform (AffineTransform::rotation (-0.03f, tape.getCentreX(), tape.getCentreY()));
+        g.setColour (Colours::black.withAlpha (0.3f));
+        g.fillRect (tape.translated (0.0f, 2.0f));
+        g.setColour (Colour (0xffe9dfc4).withAlpha (active ? 1.0f : 0.55f));
+        g.fillRect (tape);
+        g.setColour (Colour (0xff1c1a17));
+        g.setFont (font);
+        g.drawFittedText (text, tape.reduced (6.0f, 0.0f).toNearestInt(), Justification::centred, 1, 0.6f);
+    }
 
-    // stato, con i pedali che lo controllano
+    // pedali grandi che comandano questo posto
     StringArray controllers;
     for (int b = 0; b < Engine::numButtons; ++b)
         if (engine.getButton (b).slots.contains (index))
-            controllers.add ("SWITCH " + String (b + 1));
+            controllers.add (String (b + 1));
 
-    String status = bypassed ? "BYPASS" : (active ? "ON" : "OFF");
     if (! controllers.isEmpty())
-        status << String::fromUTF8 ("  ·  ") << controllers.joinIntoString (" + ");
+    {
+        const String text = "SW " + controllers.joinIntoString (" + ");
+        const auto font = Fonts::display (11.0f);
+        const float w = GlyphArrangement::getStringWidth (font, text) + 18.0f;
+        const auto chip = Rectangle<float> (w, 18.0f).withCentre ({ pedalArea.getCentreX(), pedalArea.getBottom() + 5.0f });
+        g.setColour (active ? Palette::accent : Palette::off);
+        g.fillRoundedRectangle (chip, 9.0f);
+        g.setColour (active ? Palette::background : Palette::textDim);
+        g.setFont (font);
+        g.drawText (text, chip, Justification::centred);
+    }
+}
 
-    drawLed (g, Rectangle<float> (8.0f, 8.0f).withCentre ({ statusRow.getX() + 4.0f, statusRow.getCentreY() }),
-             active, Palette::accent);
-    g.setColour (active ? Palette::accent : Palette::textDim);
-    g.setFont (Fonts::display (11.0f));
-    g.drawText (status, statusRow.withTrimmedLeft (16.0f), Justification::centredLeft, true);
+void SlotView::paintArt (Graphics& g, Rectangle<float> area, bool active)
+{
+    auto& engine = owner.getEngine();
+    auto* processor = engine.getSlotProcessor (index);
+    const auto kind = engine.getSlotKind (index);
+    const float pixelScale = g.getInternalContext().getPhysicalPixelScaleFactor();
+    const auto fitted = PedalArt::fit (area);
+    const String size = String (roundToInt (fitted.getWidth() * pixelScale)) + "x" + String (roundToInt (fitted.getHeight() * pixelScale));
+
+    // spento o in bypass: il disegno resta, ingrigito; sotto una sagoma piena, così il cavo
+    // della pedaliera non si vede attraverso il pedale
+    if (! active)
+    {
+        const float k = fitted.getWidth() / PedalArt::width;
+        g.setColour (Colour (0xff26272a));
+        g.fillRoundedRectangle (fitted.reduced (12.0f * k, 6.0f * k), 20.0f * k);
+        g.beginTransparencyLayer (0.42f);
+    }
+
+    if (auto* pedal = dynamic_cast<PedalProcessor*> (processor))
+    {
+        const auto key = "pedal:" + pedal->getInfo().identifier + ":" + size;
+        if (key != artKey || ! art.isValid())
+        {
+            art = PedalArt::renderEnclosure (*pedal, fitted.getHeight() * pixelScale / PedalArt::height);
+            artKey = key;
+        }
+        PedalArt::drawThumbnail (g, *pedal, art, fitted, active);
+        paintedKnobs = getKnobState();
+    }
+    else
+    {
+        // nell'ordine: il produttore (es. le catture TONE3000), NAM integrato o tipo amp/IR, gli altri
+        auto choice = SlotArt::forManufacturer (engine.getSlotManufacturer (index), engine.getSlotPluginName (index));
+        if (! choice.has_value())
+            choice = (dynamic_cast<NamProcessor*> (processor) != nullptr || kind == Engine::SlotKind::amp
+                      || kind == Engine::SlotKind::ir) ? SlotArt::Art::ampCab : SlotArt::Art::generic;
+
+        const auto key = "art:" + String ((int) *choice) + ":" + String ((int) kind) + ":" + size;
+        if (key != artKey || ! art.isValid())
+        {
+            art = SlotArt::render (*choice, kind, roundToInt (fitted.getWidth() * pixelScale),
+                                   roundToInt (fitted.getHeight() * pixelScale));
+            artKey = key;
+        }
+        g.drawImage (art, fitted, RectanglePlacement::stretchToFit);
+        paintedKnobs.clear();
+    }
+
+    if (! active)
+        g.endTransparencyLayer();
+}
+
+String SlotView::getKnobState() const
+{
+    String state;
+    if (auto* pedal = dynamic_cast<PedalProcessor*> (owner.getEngine().getSlotProcessor (index)))
+        for (int i = 0; i < pedal->getKnobs().size(); ++i)
+            state << String (pedal->getKnobDisplayValue (i), 2) << ";";
+    return state;
+}
+
+void SlotView::repaintIfKnobsChanged()
+{
+    if (getKnobState() != paintedKnobs)
+        repaint();
 }
 
 void SlotView::mouseDown (const MouseEvent&)
@@ -1078,6 +1108,11 @@ void MainComponent::paint (Graphics& g)
     g.drawText (String (active) + " on  " + String::fromUTF8 ("·") + "  " + String (bypassed) + " bypassed  " + String::fromUTF8 ("·") + "  "
                     + String (empty) + " empty",
                 header, Justification::centredRight);
+
+    // la pedaliera e il cavo, sotto i pedali (SlotView non ha fondo)
+    if (boardImage.isValid())
+        g.drawImage (boardImage, boardArea.toFloat());
+    paintCable (g);
 }
 
 void MainComponent::resized()
@@ -1128,18 +1163,21 @@ void MainComponent::resized()
     inputStrip.setBounds (area.removeFromLeft (84));
     area.removeFromLeft (20);
 
-    // catena: intestazione e due righe da cinque
+    // catena: intestazione, poi la pedaliera con due file da cinque; ai lati IN e OUT
     chainHeader = area.removeFromTop (22);
-    area.removeFromTop (14);
+    area.removeFromTop (8);
+    boardArea = area;
+    area.reduce (58, 6);
 
     const int perRow = Engine::numSlots / 2;
+    const int rowGap = 16;   // tra le file passa il cavo che torna indietro
     const int sw = (area.getWidth() - gap * (perRow - 1)) / perRow;
-    const int sh = (area.getHeight() - gap) / 2;
+    const int sh = (area.getHeight() - rowGap) / 2;
 
     for (int row = 0; row < 2; ++row)
     {
         auto rowArea = area.removeFromTop (sh);
-        area.removeFromTop (gap);
+        area.removeFromTop (rowGap);
 
         for (int c = 0; c < perRow; ++c)
         {
@@ -1148,7 +1186,112 @@ void MainComponent::resized()
         }
     }
 
+    renderBoard();
     tunerOverlay.setBounds (getLocalBounds());
+}
+
+//==============================================================================
+/** Fondo della pedaliera: piano scuro con la grana del velcro, e per ogni fila un ripiano con lo
+    spigolo chiaro in alto (come le pedaliere a gradini). Disegnato una volta, a doppia risoluzione. */
+void MainComponent::renderBoard()
+{
+    if (boardArea.isEmpty())
+        return;
+
+    constexpr float scale = 2.0f;
+    boardImage = Image (Image::ARGB, roundToInt ((float) boardArea.getWidth() * scale), roundToInt ((float) boardArea.getHeight() * scale), true);
+    Graphics g (boardImage);
+    g.addTransform (AffineTransform::scale (scale));
+    const auto board = boardArea.withZeroOrigin().toFloat();
+
+    g.setGradientFill (ColourGradient (Colour (0xff1d1e21), 0.0f, 0.0f, Colour (0xff121315), 0.0f, board.getBottom(), false));
+    g.fillRoundedRectangle (board, 18.0f);
+
+    {
+        Graphics::ScopedSaveState state (g);
+        Path clip;
+        clip.addRoundedRectangle (board, 18.0f);
+        g.reduceClipRegion (clip);
+
+        // ripiani: uno per fila, dal pedale in giù
+        for (int row = 0; row < 2; ++row)
+        {
+            const auto slot = slotViews[row * Engine::numSlots / 2]->getBounds().toFloat() - boardArea.getPosition().toFloat();
+            const float top = slot.getY() + slot.getHeight() * 0.42f;
+            const auto shelf = Rectangle<float> (board.getX(), top, board.getWidth(), slot.getBottom() + 8.0f - top);
+            g.setGradientFill (ColourGradient (Colour (0xff2a2b2f), 0.0f, shelf.getY(), Colour (0xff1a1b1e), 0.0f, shelf.getBottom(), false));
+            g.fillRect (shelf);
+            g.setColour (Colours::white.withAlpha (0.10f));
+            g.fillRect (shelf.withHeight (1.5f));
+            g.setColour (Colours::black.withAlpha (0.5f));
+            g.fillRect (shelf.withY (shelf.getBottom()).withHeight (3.0f));
+        }
+
+        // grana fine, sempre uguale
+        Random random (17);
+        for (int i = 0; i < (int) (board.getWidth() * board.getHeight() / 14.0f); ++i)
+        {
+            g.setColour ((random.nextBool() ? Colours::white : Colours::black).withAlpha (0.035f));
+            g.fillRect (random.nextFloat() * board.getWidth(), random.nextFloat() * board.getHeight(), 1.0f, 1.0f);
+        }
+    }
+
+    g.setColour (Colours::white.withAlpha (0.06f));
+    g.drawRoundedRectangle (board.reduced (0.5f), 18.0f, 1.0f);
+}
+
+/** Il cavo: entra a sinistra nella prima fila, la attraversa, torna indietro tra le file ed esce a
+    destra dalla seconda. Passa dietro i pedali, che ci stanno sopra. */
+void MainComponent::paintCable (Graphics& g)
+{
+    const auto rowY = [this] (int row)
+    {
+        auto* slot = slotViews[row * Engine::numSlots / 2];
+        return (float) slot->getY() + slot->getPedalArea().getCentreY();
+    };
+    const auto board = boardArea.toFloat();
+    const float y1 = rowY (0), y2 = rowY (1);
+    const float gapY = ((float) slotViews[0]->getBottom() + (float) slotViews[Engine::numSlots / 2]->getY()) * 0.5f;
+    const float left = board.getX() + 22.0f, right = board.getRight() - 22.0f;
+
+    Path cable;
+    cable.startNewSubPath (board.getX() + 44.0f, y1);
+    cable.lineTo (right, y1);
+    cable.lineTo (right, gapY);
+    cable.lineTo (left, gapY);
+    cable.lineTo (left, y2);
+    cable.lineTo (board.getRight() - 44.0f, y2);
+    cable = cable.createPathWithRoundedCorners (16.0f);
+
+    g.setColour (Colours::black.withAlpha (0.55f));
+    g.strokePath (cable, PathStrokeType (9.0f, PathStrokeType::curved, PathStrokeType::rounded), AffineTransform::translation (0.0f, 2.5f));
+    g.setColour (Colour (0xff0d0d0e));
+    g.strokePath (cable, PathStrokeType (8.0f, PathStrokeType::curved, PathStrokeType::rounded));
+    g.setColour (Colour (0xff55585e));
+    g.strokePath (cable, PathStrokeType (5.0f, PathStrokeType::curved, PathStrokeType::rounded));
+    g.setColour (Colours::white.withAlpha (0.18f));
+    g.strokePath (cable, PathStrokeType (1.2f), AffineTransform::translation (0.0f, -1.2f));
+
+    // prese IN e OUT ai due capi
+    const auto jack = [&g] (Rectangle<float> r, const String& text)
+    {
+        g.setColour (Colours::black.withAlpha (0.5f));
+        g.fillRoundedRectangle (r.translated (0.0f, 3.0f), 8.0f);
+        g.setGradientFill (ColourGradient (Colour (0xff3a3c41), 0.0f, r.getY(), Colour (0xff222327), 0.0f, r.getBottom(), false));
+        g.fillRoundedRectangle (r, 8.0f);
+        g.setColour (Colours::white.withAlpha (0.12f));
+        g.drawRoundedRectangle (r.reduced (0.5f), 8.0f, 1.0f);
+        g.setColour (Palette::textDim);
+        g.setFont (Fonts::display (11.0f));
+        g.drawText (text, r.removeFromTop (r.getHeight() * 0.45f), Justification::centredBottom);
+        const auto hole = Rectangle<float> (14.0f, 14.0f).withCentre ({ r.getCentreX(), r.getCentreY() + 2.0f });
+        g.setGradientFill (ColourGradient (Colour (0xffd9d6ce), hole.getX(), hole.getY(), Colour (0xff6a6862), hole.getRight(), hole.getBottom(), false));
+        g.fillEllipse (hole);
+        g.setColour (Colours::black);
+        g.fillEllipse (hole.reduced (4.0f));
+    };
+    jack (Rectangle<float> (40.0f, 58.0f).withCentre ({ board.getX() + 26.0f, y1 }), "IN");
+    jack (Rectangle<float> (40.0f, 58.0f).withCentre ({ board.getRight() - 26.0f, y2 }), "OUT");
 }
 
 //==============================================================================
@@ -1161,6 +1304,8 @@ void MainComponent::timerCallback()
 {
     updateRecButton();
     updateStatus();
+    for (auto* s : slotViews)
+        s->repaintIfKnobsChanged();
 }
 
 void MainComponent::updateStatus()
@@ -1443,9 +1588,10 @@ void MainComponent::paintOverChildren (Graphics& g)
     // destinazione: bordo ambra e cosa succederà
     if (dragTarget >= 0)
     {
-        const auto r = slotViews[dragTarget]->getBounds().toFloat().expanded (3.0f);
+        auto* target = slotViews[dragTarget];
+        const auto r = target->getPedalArea().translated ((float) target->getX(), (float) target->getY()).expanded (5.0f);
         g.setColour (Palette::accent);
-        g.drawRoundedRectangle (r, 18.0f, 3.0f);
+        g.drawRoundedRectangle (r, 16.0f, 3.0f);
 
         const String hint = engine.isSlotEmpty (dragTarget) ? "MOVE HERE" : "INSERT HERE";
         const auto font = Fonts::display (12.0f);
@@ -1463,8 +1609,9 @@ void MainComponent::paintOverChildren (Graphics& g)
         const auto topLeft = dragPosition - dragGrabOffset;
         const auto area = Rectangle<float> ((float) topLeft.x, (float) topLeft.y,
                                             (float) dragImage.getWidth(), (float) dragImage.getHeight());
+        const auto pedal = slotViews[dragSource]->getPedalArea().translated (area.getX(), area.getY());
         g.setColour (Colours::black.withAlpha (0.45f));
-        g.fillRoundedRectangle (area.translated (0.0f, 10.0f).expanded (4.0f), 20.0f);
+        g.fillRoundedRectangle (pedal.translated (0.0f, 10.0f).expanded (4.0f), 18.0f);
         g.setOpacity (0.92f);
         g.drawImage (dragImage, area);
     }

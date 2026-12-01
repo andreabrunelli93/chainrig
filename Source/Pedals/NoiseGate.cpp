@@ -30,8 +30,8 @@ NoiseGate::Info NoiseGate::getInfo()
     i.look.pointer = Colour (0xffd9f26a);
     i.look.led = Colour (0xff9cff3b);
     i.look.subtitle = "INPUT-KEYED";
+    i.look.emblem = Artwork::castleGate();
     i.look.wear = 0.1f;
-    i.look.width = 640;
     return i;
 }
 

@@ -42,6 +42,7 @@ private:
 
     BuiltInParameter* sens = nullptr;
     BuiltInParameter* attack = nullptr;
+    BuiltInParameter* curve = nullptr;
     juce::SmoothedValue<float> sensSmoothed, attackSmoothed;
 
     double sampleRate = 48000.0;

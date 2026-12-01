@@ -27,8 +27,8 @@ PolyOctaver::Info PolyOctaver::getInfo()
     i.look.led = Colour (0xffff3b2f);
     i.look.brushed = false;
     i.look.subtitle = "POLYPHONIC OCTAVE GENERATOR";
+    i.look.emblem = Artwork::octopus();
     i.look.wear = 0.04f;
-    i.look.width = 860;
     return i;
 }
 

@@ -11,7 +11,11 @@
     Equazioni e parametri del nastro: Chowdhury, "Real-time physical modelling for analog tape
     machines", DAFx 2019 (scritto da zero dall'articolo, niente codice copiato).
     Comandi: DRIVE (campo magnetico, compensato in livello), BIAS (reversibilità: poco bias = più
-    isteresi, più sporco), WOW (wow e flutter), LEVEL, SPEED 7,5 / 15 / 30 pollici al secondo. */
+    isteresi, più sporco), WOW (wow e flutter), LEVEL, SPEED 7,5 / 15 / 30 pollici al secondo.
+    Eco (29/11, chiesto dall'utente): testina di registrazione mobile come nell'EP-3 (DELAY 65-750 ms:
+    gamma della ricostruzione Dunlop EP103, l'originale non ha una specifica pubblicata trovata),
+    SUSTAIN (ripetizioni: il segnale letto torna in registrazione, con perdite e saturazione a ogni
+    passaggio), ECHO (volume dell'eco sommato al suono del nastro). ECHO a 0 = la macchina di prima. */
 class TapeMachine final : public PedalProcessor
 {
 public:
@@ -61,7 +65,18 @@ private:
     BuiltInParameter* wow = nullptr;
     BuiltInParameter* level = nullptr;
     BuiltInParameter* speed = nullptr;
-    juce::SmoothedValue<float> driveSmoothed, biasSmoothed, wowSmoothed, levelSmoothed;
+    BuiltInParameter* echoDelay = nullptr;
+    BuiltInParameter* sustain = nullptr;
+    BuiltInParameter* echoVolume = nullptr;
+    juce::SmoothedValue<float> driveSmoothed, biasSmoothed, wowSmoothed, levelSmoothed, sustainSmoothed, echoSmoothed;
+    juce::SmoothedValue<double> echoDelaySmoothed;
+
+    // eco: anello di registrazione e lettura (testina mobile)
+    std::vector<float> echoLine;
+    int echoWrite = 0;
+    double echoFeedback = 0.0;
+    OnePole echoLowPass, echoHighPass;
+    double readEcho (double delaySamples) const noexcept;
 
     double sampleRate = 192000.0;
     int currentSpeed = -1;
