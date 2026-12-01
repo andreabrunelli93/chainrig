@@ -41,6 +41,7 @@ VcaTremolo::Info VcaTremolo::getInfo()
     i.look.knob = Colour (0xff121212);
     i.look.pointer = Colour (0xfff2efe6);
     i.look.subtitle = "VCA TREMOLO";
+    i.look.emblem = Artwork::jellyfish();
     i.look.wear = 0.15f;
     return i;
 }

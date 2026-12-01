@@ -34,6 +34,11 @@ namespace
     constexpr double flutterDepth = 0.0008, flutterHz = 11.0;
     constexpr double maxDelaySeconds = 0.003;
 
+    // eco: testina mobile 65-750 ms (lineare con la posizione del cursore), SUSTAIN 10 = guadagno d'anello
+    // 1,05 a 1 kHz: l'eco si avvia da sola e la saturazione la tiene (come la "fuga" dell'EP-3)
+    inline double echoDelaySeconds (double knob) noexcept   { return 0.065 + 0.685 * juce::jlimit (0.0, 10.0, knob) / 10.0; }
+    constexpr double maxSustain = 1.05;
+
     // scaffale del primo ordine: guadagno 1 in basso, `top` in alto, transizione a 1 / (2 pi tau)
     void designShelf (double tau, double top, double rate, double& b0, double& b1, double& a1)
     {
@@ -66,7 +71,7 @@ TapeMachine::Info TapeMachine::getInfo()
     i.look.subtitle = "TAPE MACHINE";
     i.look.emblem = Artwork::tapeReels();
     // niente usura: anche a 0,1 il rumore dell'inchiostro mangiava il "3" del nome
-    i.look.height = 790;
+    // due file (automatiche): DRIVE BIAS WOW LEVEL / DELAY SUSTAIN ECHO
     return i;
 }
 
@@ -77,6 +82,9 @@ TapeMachine::TapeMachine() : PedalProcessor (getInfo())
     wow   = addKnob ("wow",   "Wow",   2.0f);
     level = addKnob ("level", "Level", 5.0f);
     speed = addSelector ("speed", "Speed", { "7.5 ips", "15 ips", "30 ips" }, 1);
+    echoDelay  = addKnob ("echoDelay",  "Delay",   5.0f);
+    sustain    = addKnob ("sustain",    "Sustain", 3.0f);
+    echoVolume = addKnob ("echoVolume", "Echo",    0.0f);   // 0: nessuna eco (preset di prima invariati)
 }
 
 void TapeMachine::prepareCircuit (double rate)
@@ -101,6 +109,27 @@ void TapeMachine::prepareCircuit (double rate)
 
     delayLine.assign ((size_t) (maxDelaySeconds * rate) + 8, 0.0f);
     writePos = 0;
+
+    // eco
+    echoLine.assign ((size_t) nextPowerOfTwo ((int) std::ceil (0.8 * rate) + 8), 0.0f);
+    echoWrite = 0;
+    echoFeedback = 0.0;
+    for (auto [s, p] : { std::pair { &sustainSmoothed, sustain }, std::pair { &echoSmoothed, echoVolume } })
+    {
+        s->reset (rate, 0.05);
+        s->setCurrentAndTargetValue (p->get());
+    }
+    echoDelaySmoothed.reset (rate, 0.3);   // il cursore della testina: il ritardo scorre e le ripetizioni cambiano altezza
+    echoDelaySmoothed.setCurrentAndTargetValue (echoDelaySeconds (echoDelay->get()) * rate);
+    {
+        // perdite a ogni passaggio (registrazione + lettura, oltre al nastro del suono diretto): 4,5 kHz e 60 Hz
+        const double kl = std::tan (pi * 4500.0 / rate);
+        echoLowPass.b0 = echoLowPass.b1 = kl / (1.0 + kl); echoLowPass.a1 = (kl - 1.0) / (kl + 1.0);
+        const double kh = std::tan (pi * 60.0 / rate);
+        echoHighPass.b0 = 1.0 / (1.0 + kh); echoHighPass.b1 = -echoHighPass.b0; echoHighPass.a1 = (kh - 1.0) / (kh + 1.0);
+        echoLowPass.reset();
+        echoHighPass.reset();
+    }
     wowPhase = flutterPhase = wowDrift = driftTarget = 0.0;
     untilDrift = 0;
 
@@ -166,6 +195,18 @@ void TapeMachine::setSpeed (int index)
     }
 }
 
+double TapeMachine::readEcho (double d) const noexcept
+{
+    const int mask = (int) echoLine.size() - 1;
+    const double pos = (double) echoWrite - jlimit (2.0, (double) mask - 4.0, d);
+    const auto i = (int) std::floor (pos);
+    const double t = pos - i;
+    const double y0 = echoLine[(size_t) ((i - 1) & mask)], y1 = echoLine[(size_t) (i & mask)],
+                 y2 = echoLine[(size_t) ((i + 1) & mask)], y3 = echoLine[(size_t) ((i + 2) & mask)];
+    const double c1 = 0.5 * (y2 - y0), c2 = y0 - 2.5 * y1 + 2.0 * y2 - 0.5 * y3, c3 = 0.5 * (y3 - y0) + 1.5 * (y1 - y2);
+    return ((c3 * t + c2) * t + c1) * t + y1;
+}
+
 double TapeMachine::readDelay (double d) const noexcept
 {
     // Hermite a 4 punti sul ritardo frazionario (d >= 1 campione)
@@ -186,6 +227,9 @@ void TapeMachine::processCircuit (float* samples, int n)
     wowSmoothed.setTargetValue (wow->get());
     levelSmoothed.setTargetValue (level->get());
     setSpeed (roundToInt (speed->get()));
+    sustainSmoothed.setTargetValue (sustain->get());
+    echoSmoothed.setTargetValue (echoVolume->get());
+    echoDelaySmoothed.setTargetValue (echoDelaySeconds (echoDelay->get()) * sampleRate);
 
     const int size = (int) delayLine.size();
 
@@ -243,7 +287,17 @@ void TapeMachine::processCircuit (float* samples, int n)
         writePos = (writePos + 1) % size;
 
         y = dcBlock.process (y);
-        samples[i] = (float) (y * outputGain);
+
+        // eco: la testina mobile legge il nastro DELAY dopo; SUSTAIN rimanda la lettura in registrazione
+        // (perdite e saturazione morbida a ogni giro: le ripetizioni si scuriscono e si sporcano)
+        const double echo = readEcho (echoDelaySmoothed.getNextValue());
+        const double s = sustainSmoothed.getNextValue() / 10.0;
+        echoFeedback = std::tanh (echoHighPass.process (echoLowPass.process (echo)));
+        echoLine[(size_t) echoWrite] = (float) (y + maxSustain * s * echoFeedback);
+        echoWrite = (echoWrite + 1) & ((int) echoLine.size() - 1);
+
+        const double ev = echoSmoothed.getNextValue() / 10.0;
+        samples[i] = (float) ((y + ev * ev * echo) * outputGain);
     }
 }
 

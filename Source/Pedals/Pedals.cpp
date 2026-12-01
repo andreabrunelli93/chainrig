@@ -14,6 +14,8 @@
 #include "AutoSwell.h"
 #include "NoiseGate.h"
 #include "AlgorithmicReverb.h"
+#include "AnalogDelay.h"
+#include "DigitalDelay.h"
 
 namespace Pedals
 {
@@ -36,6 +38,8 @@ namespace Pedals
             { AutoSwell::getInfo(),        [] { return std::make_unique<AutoSwell>(); } },
             { NoiseGate::getInfo(),        [] { return std::make_unique<NoiseGate>(); } },
             { AlgorithmicReverb::getInfo(), [] { return std::make_unique<AlgorithmicReverb>(); } },
+            { AnalogDelay::getInfo(),      [] { return std::make_unique<AnalogDelay>(); } },
+            { DigitalDelay::getInfo(),     [] { return std::make_unique<DigitalDelay>(); } },
         };
         return entries;
     }

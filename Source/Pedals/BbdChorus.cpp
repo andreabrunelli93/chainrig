@@ -45,6 +45,7 @@ BbdChorus::Info BbdChorus::getInfo()
     i.look.knob = Colour (0xff151515);
     i.look.pointer = Colour (0xfff2efe6);
     i.look.subtitle = "BBD CHORUS";
+    i.look.emblem = Artwork::twinSheep();
     i.look.wear = 0.2f;
     return i;
 }

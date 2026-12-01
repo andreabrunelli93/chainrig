@@ -22,9 +22,8 @@ AlgorithmicReverb::Info AlgorithmicReverb::getInfo()
     i.look.led = Colour (0xff6fb4ff);
     i.look.brushed = false;
     i.look.subtitle = "REVERB";
+    i.look.emblem = Artwork::mountainSky();
     i.look.wear = 0.1f;
-    i.look.width = 880;
-    i.look.knobPlaces = { { 0.12f, 86, 96 }, { 0.31f, 86, 96 }, { 0.5f, 86, 96 }, { 0.69f, 86, 96 }, { 0.88f, 86, 96 } };
     return i;
 }
 

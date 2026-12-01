@@ -77,6 +77,8 @@ target_sources(ChainRig PRIVATE
     Source/MainComponent.cpp
     Source/Look.cpp
     Source/Look.h
+    Source/SlotArt.cpp
+    Source/SlotArt.h
     Source/BuiltInParameter.h
     Source/BuiltIns.cpp
     Source/BuiltIns.h
@@ -90,6 +92,10 @@ target_sources(ChainRig PRIVATE
     Source/Pedals/AlgorithmicReverb.cpp
     Source/Pedals/AlgorithmicReverb.h
     Source/Pedals/ReverbEngine.h
+    Source/Pedals/AnalogDelay.cpp
+    Source/Pedals/AnalogDelay.h
+    Source/Pedals/DigitalDelay.cpp
+    Source/Pedals/DigitalDelay.h
     Source/Pedals/InputKey.h
     Source/Pedals/Artwork.h
     Source/Pedals/BbdChorus.cpp
@@ -105,6 +111,8 @@ target_sources(ChainRig PRIVATE
     Source/Pedals/OtaCompressor.cpp
     Source/Pedals/OtaCompressor.h
     Source/Pedals/PedalEditor.cpp
+    Source/Pedals/PedalArt.cpp
+    Source/Pedals/PedalArt.h
     Source/Pedals/PedalProcessor.cpp
     Source/Pedals/PedalProcessor.h
     Source/Pedals/PitchPedal.cpp
@@ -189,15 +197,20 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/AutoSwell.cpp
         Source/Pedals/NoiseGate.cpp
         Source/Pedals/AlgorithmicReverb.cpp
+        Source/Pedals/AnalogDelay.cpp
+        Source/Pedals/DigitalDelay.cpp
         Source/Pedals/VcaCompressor.cpp)
     target_compile_definitions(pedal_lab_render PRIVATE
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
+        JUCE_PLUGINHOST_VST3=1
+        JUCE_PLUGINHOST_AU=0
         JUCE_APPLICATION_VERSION_STRING="lab")
     target_link_libraries(pedal_lab_render
         PRIVATE
             juce::juce_audio_formats
             juce::juce_audio_processors
+            juce::juce_gui_basics
             juce::juce_dsp
         PUBLIC
             juce::juce_recommended_config_flags
@@ -208,8 +221,10 @@ if(CHAINRIG_PEDAL_LAB)
     target_sources(pedal_snapshot PRIVATE
         Tools/PedalSnapshot.cpp
         Source/Look.cpp
+        Source/SlotArt.cpp
         Source/Pedals/Artwork.cpp
         Source/Pedals/PedalEditor.cpp
+        Source/Pedals/PedalArt.cpp
         Source/Pedals/PedalProcessor.cpp
         Source/Pedals/Pedals.cpp
         Source/Pedals/BbdChorus.cpp
@@ -226,6 +241,8 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/AutoSwell.cpp
         Source/Pedals/NoiseGate.cpp
         Source/Pedals/AlgorithmicReverb.cpp
+        Source/Pedals/AnalogDelay.cpp
+        Source/Pedals/DigitalDelay.cpp
         Source/Pedals/VcaCompressor.cpp)
     target_compile_definitions(pedal_snapshot PRIVATE
         JUCE_WEB_BROWSER=0

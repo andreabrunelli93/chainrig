@@ -8,7 +8,8 @@
 class MainComponent;
 
 //==============================================================================
-/** Un posto della catena: numero, tipo con icona, nome, stato (attivo / bypass / spento). */
+/** Un posto della catena: numero, disegno del pedale (o della testata, della cartuccia, della scatola
+    del tipo), nome, stato (attivo / bypass / spento). */
 class SlotView final : public juce::Component
 {
 public:
@@ -18,10 +19,21 @@ public:
     void mouseDrag (const juce::MouseEvent&) override;   // trascinare = spostare il posto
     void mouseUp (const juce::MouseEvent&) override;
 
+    /** Dal timer: ridisegna se le manopole del pedale integrato sono cambiate (finestra, preset, MIDI). */
+    void repaintIfKnobsChanged();
+
+    /** Dove sta il pedale (in coordinate del posto): il cavo della pedaliera passa alla sua metà. */
+    juce::Rectangle<float> getPedalArea() const;
+
 private:
+    void paintArt (juce::Graphics&, juce::Rectangle<float> area, bool active);
+    juce::String getKnobState() const;
+
     MainComponent& owner;
     const int index;
     bool dragging = false;
+    juce::Image art;        // immagine del corpo, rifatta solo quando cambiano plugin o misure
+    juce::String artKey, paintedKnobs;
 };
 
 //==============================================================================
@@ -225,6 +237,10 @@ private:
                 settingsButton { "", Icons::Ui::settings };
     StatusDisplay statusDisplay;
     juce::Rectangle<int> chainHeader;      // "SIGNAL CHAIN" e riepilogo
+    juce::Rectangle<int> boardArea;        // la pedaliera: fondo, cavo, IN e OUT
+    juce::Image boardImage;                // fondo della pedaliera, rifatto in resized()
+    void renderBoard();
+    void paintCable (juce::Graphics&);
 
     int dragSource = -1, dragTarget = -1;
     juce::Point<int> dragPosition, dragGrabOffset;
