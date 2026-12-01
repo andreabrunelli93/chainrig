@@ -4,6 +4,22 @@ All notable changes to ChainRig. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-01
+
+### Added
+- Pedalboard view: the signal chain is drawn as a real pedalboard. Pedals sit on a dark board, a cable runs through them from **IN** to **OUT**, empty slots are pedal-shaped outlines with a **+**, and pedals that are off or bypassed turn grey. A small **SW** tag under a pedal shows which footswitch controls it.
+- Built-in pedals are now upright, like real pedals (status light, knobs, switches, artwork, name, footswitch), in their window and on the board. Every pedal has its own original artwork.
+- Slots that are not built-in pedals get their own picture: an amp head on a 2x12 cab for NAM and amp / IR slots, a capture cartridge for TONE3000, a box coloured by slot type for other plugins, with a paper-tape label showing the slot name.
+- HugeSky: algorithmic reverb with Hall, Plate and Room modes, stereo out.
+- Carbon Copy: analog bucket-brigade delay (20-600 ms) from a traced schematic, with Mod.
+- DD-3: digital delay (12.5-800 ms) with tempo modes that follow the preset BPM and TAP.
+- Echoplex EP-3: the echo of its sliding record head (65-750 ms, Sustain, Echo). With Echo at 0 it is the tape machine as before.
+- Slow Gear: a Curve selector (Pedal, Linear, Log, Slow start, S-curve).
+
+### Changed
+- Slow Gear: longer Attack range (up to about 5 s).
+- The slot name and type label are no longer shown on the board; rename and type are still in the slot menu.
+
 ## [0.3.0] - 2026-11-29
 
 ### Added
