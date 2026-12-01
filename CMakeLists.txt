@@ -128,6 +128,9 @@ target_sources(ChainRig PRIVATE
     Source/Pedals/Pedals.cpp
     Source/Pedals/Pedals.h
     Source/Pedals/TransparentDrive.cpp
+    Source/Pedals/TransistorFuzz.cpp
+    Source/Pedals/TransistorFuzz.h
+    Source/Pedals/NonlinearCircuit.h
     Source/Pedals/TapeEcho.cpp
     Source/Pedals/TapeEcho.h
     Source/Pedals/TapeHysteresis.h
@@ -189,6 +192,7 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/OpAmpOverdrive.cpp
         Source/Pedals/OtaCompressor.cpp
         Source/Pedals/TransparentDrive.cpp
+        Source/Pedals/TransistorFuzz.cpp
         Source/Pedals/TapeEcho.cpp
         Source/Pedals/TapeMachine.cpp
         Source/Pedals/VcaTremolo.cpp
@@ -233,6 +237,7 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/OpAmpOverdrive.cpp
         Source/Pedals/OtaCompressor.cpp
         Source/Pedals/TransparentDrive.cpp
+        Source/Pedals/TransistorFuzz.cpp
         Source/Pedals/TapeEcho.cpp
         Source/Pedals/TapeMachine.cpp
         Source/Pedals/VcaTremolo.cpp

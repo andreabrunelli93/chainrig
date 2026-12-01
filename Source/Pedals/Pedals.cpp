@@ -3,6 +3,7 @@
 #include "OtaCompressor.h"
 #include "OpAmpOverdrive.h"
 #include "OpAmpDistortion.h"
+#include "TransistorFuzz.h"
 #include "BbdChorus.h"
 #include "StereoChorus.h"
 #include "VcaCompressor.h"
@@ -28,6 +29,7 @@ namespace Pedals
             { VcaCompressor::getInfo(),    [] { return std::make_unique<VcaCompressor>(); } },
             { OpAmpOverdrive::getInfo(),   [] { return std::make_unique<OpAmpOverdrive>(); } },
             { OpAmpDistortion::getInfo(),  [] { return std::make_unique<OpAmpDistortion>(); } },
+            { TransistorFuzz::getInfo(),   [] { return std::make_unique<TransistorFuzz>(); } },
             { BbdChorus::getInfo(),        [] { return std::make_unique<BbdChorus>(); } },
             { StereoChorus::getInfo(),     [] { return std::make_unique<StereoChorus>(); } },
             { VcaTremolo::getInfo(),       [] { return std::make_unique<VcaTremolo>(); } },

@@ -754,3 +754,57 @@ Artwork::Drawing Artwork::pixelBounce()
     d.fills.push_back (box (6, axis - 1.0f, 188, 2));
     return d;
 }
+
+Artwork::Drawing Artwork::fuzzyEarmuffs()
+{
+    Drawing d;
+
+    // archetto: un arco spesso dall'imbottitura sinistra alla destra, con la cucitura in negativo
+    {
+        Path band;
+        band.addCentredArc (100, 116, 66, 74, 0.0f, -pi * 0.47f, pi * 0.47f, true);
+        d.fills.push_back (stroke (band, 13.0f));
+        Path seam;
+        seam.addCentredArc (100, 116, 66, 74, 0.0f, -pi * 0.42f, pi * 0.42f, true);
+        d.cuts.push_back (stroke (seam, 1.6f));
+    }
+
+    // due imbottiture di pelo: cerchi col bordo a ciuffi, davanti all'archetto
+    for (const float cx : { 40.0f, 160.0f })
+    {
+        const float cy = 128.0f, r = 36.0f;
+        Path pad = curve ([cx, cy, r] (float t)
+        {
+            const float a = t * twoPi;
+            // lobi arrotondati (|sin|^0,6: gobbe larghe, rientri stretti), come il bordo di una nuvola
+            const float rr = r - 3.0f + 6.0f * std::pow (std::abs (std::sin (a * 6.5f)), 0.6f);
+            return Point<float> (cx + rr * std::cos (a), cy + rr * std::sin (a));
+        }, 240);
+        pad.closeSubPath();
+        d.overs.push_back (pad);
+
+        // ciuffi del pelo in negativo, piccoli archi che girano attorno al centro
+        for (int i = 0; i < 9; ++i)
+        {
+            const float a = twoPi * (float) i / 9.0f + (cx < 100 ? 0.2f : 0.5f);
+            const float rr = (i % 3 == 0) ? 12.0f : 23.0f;
+            const float x = cx + rr * std::cos (a), y = cy + rr * std::sin (a);
+            Path tuft;
+            tuft.addCentredArc (x, y, 6.0f, 6.0f, a, -pi * 0.35f, pi * 0.35f, true);
+            d.overCuts.push_back (stroke (tuft, 1.8f));
+        }
+        d.overCuts.push_back (circle (cx, cy, 3.0f));
+    }
+
+    // tre righe di "suono attutito" sopra l'archetto
+    for (int i = 0; i < 3; ++i)
+    {
+        const float y = 22.0f + 8.0f * (float) i;
+        d.fills.push_back (stroke (curve ([y] (float t)
+        {
+            return Point<float> (72.0f + 56.0f * t, y + 2.5f * std::sin (t * twoPi * 2.0f));
+        }, 60), 2.4f));
+    }
+    return d;
+}
+

@@ -43,4 +43,5 @@ namespace Artwork
     Drawing mountainSky();        // montagne sotto un cielo di stelle e la luna (riverbero)
     Drawing diamondEchoes();      // diamante con le copie che sfumano (delay analogico)
     Drawing pixelBounce();        // campioni di un'onda e delle sue ripetizioni (delay digitale)
+    Drawing fuzzyEarmuffs();      // paraorecchie di pelo con l'archetto (fuzz)
 }
