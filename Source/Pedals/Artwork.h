@@ -45,5 +45,10 @@ namespace Artwork
     Drawing pixelBounce();        // campioni di un'onda e delle sue ripetizioni (delay digitale)
     Drawing fuzzyEarmuffs();      // paraorecchie di pelo con l'archetto (fuzz)
     Drawing tapeLoop();           // anello di nastro attorno ai rulli, con la freccia che sale (booster)
-    Drawing cryingMoon();         // luna piena con i crateri che piange e urla, onde del suono (wah)
+    Drawing cryingMoon();
+    Drawing spiralGalaxy();
+    Drawing cheeseWedge();        // fetta di formaggio con i buchi e un morso (distorsore a op-amp)
+    Drawing tulipRow();           // sette tulipani di altezze diverse (equalizzatore grafico)
+    Drawing jetContrail();        // aereo a reazione con la scia a spirale (flanger)
+    Drawing singingBird();        // uccello che canta con il becco aperto e le onde della voce (filtro a inviluppo)       // galassia a spirale con due bracci e stelle (phaser)         // luna piena con i crateri che piange e urla, onde del suono (wah)
 }

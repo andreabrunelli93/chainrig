@@ -144,6 +144,16 @@ namespace
             g.drawRoundedRectangle (r, r.getHeight() * 0.5f, 1.2f);
         }
 
+        // fessure dei cursori
+        for (auto f : l.faders)
+        {
+            const auto slot = juce::Rectangle<float> (6.0f, f.getHeight() + 12.0f).withCentre (f.getCentre());
+            g.setColour (Colours::black.withAlpha (0.75f));
+            g.fillRoundedRectangle (slot, 3.0f);
+            g.setColour (Colours::white.withAlpha (0.18f));
+            g.drawLine (slot.getX(), slot.getBottom() + 0.5f, slot.getRight(), slot.getBottom() + 0.5f, 1.0f);
+        }
+
         // ghiera della spia
         const auto bezel = juce::Rectangle<float> (24.0f, 24.0f).withCentre (l.led);
         g.setGradientFill (ColourGradient (Colour (0xffe8e4da), bezel.getX(), bezel.getY(),
@@ -310,6 +320,35 @@ namespace
             engrave (g, look, pedal.getKnobs()[(int) i]->getName (32).toUpperCase(), PedalArt::labelArea (b),
                      Fonts::display (b.getWidth() < 80.0f ? 14.0f : 16.0f));
         }
+
+        for (size_t i = 0; i < l.faders.size(); ++i)
+        {
+            const auto f = l.faders[i];
+            const auto* param = pedal.getFaders()[(int) i];
+            g.setColour (look.ink.withAlpha (0.8f));
+            for (int t = 0; t <= 6; ++t)   // tacche ogni sesto della corsa, più lunghe agli estremi e al centro
+            {
+                const float y = f.getBottom() - f.getHeight() * (float) t / 6.0f;
+                const float w = (t % 3 == 0) ? 9.0f : 5.0f;
+                g.drawLine (f.getCentreX() - 6.0f - w, y, f.getCentreX() - 6.0f, y, t % 3 == 0 ? 1.8f : 1.1f);
+                g.drawLine (f.getCentreX() + 6.0f, y, f.getCentreX() + 6.0f + w, y, t % 3 == 0 ? 1.8f : 1.1f);
+            }
+            engrave (g, look, param->getName (32).toUpperCase(), PedalArt::faderLabelArea (f), Fonts::display (13.0f));
+
+            // scala del primo cursore (massimo, centro, minimo) a sinistra della fila
+            if (i == 0)
+            {
+                const auto unitText = [] (float v) { return (v > 0.0f ? "+" : "") + String (roundToInt (v)); };
+                const auto& r = param->range;
+                for (auto [frac, v] : { std::pair { 1.0f, r.end }, { 0.5f, (r.start + r.end) * 0.5f }, { 0.0f, r.start } })
+                {
+                    const float y = f.getBottom() - f.getHeight() * frac;
+                    engrave (g, look, unitText (v), { f.getX() - 40.0f, y - 8.0f, 30.0f, 16.0f }, Fonts::mono (12.0f));
+                }
+                if (param->getLabel().isNotEmpty())
+                    engrave (g, look, param->getLabel(), { f.getX() - 40.0f, f.getY() - 34.0f, 30.0f, 14.0f }, Fonts::display (11.0f));
+            }
+        }
     }
 
     /** Inchiostro decorativo (disegno, nome, sottotitolo): può consumarsi molto. */
@@ -429,6 +468,17 @@ PedalArt::Layout PedalArt::layout (const PedalProcessor& pedal)
         y += rowHeight + (single ? 60.0f : 76.0f);   // tra due file: etichetta, valore e tacche della fila sotto
     }
 
+    // cursori in fila: la corsa, poi nome e valore sotto; a sinistra c'è posto per la scala
+    if (const int nf = pedal.getFaders().size(); nf > 0)
+    {
+        const float scaleRoom = 34.0f, travel = 230.0f, top = y + 24.0f;
+        const float step = (span - scaleRoom) / (float) nf;
+        for (int i = 0; i < nf; ++i)
+            l.faders.push_back (juce::Rectangle<float> (step, travel)
+                                    .withPosition (left + scaleRoom + step * (float) i, top));
+        y = top + travel + 66.0f;
+    }
+
     // selettori e interruttori in fila
     const int buttons = (int) pedal.getSelectors().size() + pedal.getSwitches().size();
     if (buttons > 0)
@@ -464,6 +514,37 @@ juce::Rectangle<float> PedalArt::labelArea (juce::Rectangle<float> knob)
 juce::Rectangle<float> PedalArt::valueArea (juce::Rectangle<float> knob)
 {
     return labelArea (knob).translated (0.0f, 20.0f);
+}
+
+juce::Rectangle<float> PedalArt::faderLabelArea (juce::Rectangle<float> travel)
+{
+    return travel.withY (travel.getBottom() + 18.0f).withHeight (16.0f).expanded (6.0f, 0.0f);
+}
+
+juce::Rectangle<float> PedalArt::faderValueArea (juce::Rectangle<float> travel)
+{
+    return faderLabelArea (travel).translated (0.0f, 17.0f);
+}
+
+void PedalArt::drawFader (Graphics& g, juce::Rectangle<float> travel, float position01, const PedalProcessor::Look& look)
+{
+    const float y = travel.getBottom() - jlimit (0.0f, 1.0f, position01) * travel.getHeight();
+    const auto cap = juce::Rectangle<float> (jmin (34.0f, travel.getWidth() - 6.0f), 22.0f).withCentre ({ travel.getCentreX(), y });
+
+    g.setColour (Colours::black.withAlpha (0.4f));
+    g.fillRoundedRectangle (cap.translated (0.0f, 3.0f), 3.0f);
+    g.setGradientFill (ColourGradient (look.knob.brighter (0.5f), cap.getX(), cap.getY(),
+                                       look.knob.darker (0.5f), cap.getX(), cap.getBottom(), false));
+    g.fillRoundedRectangle (cap, 3.0f);
+    g.setColour (Colours::black.withAlpha (0.5f));
+    g.drawRoundedRectangle (cap, 3.0f, 0.8f);
+
+    // righe di presa e la linea di riferimento al centro
+    g.setColour (Colours::white.withAlpha (0.12f));
+    for (float dy : { -6.0f, -3.0f, 3.0f, 6.0f })
+        g.drawLine (cap.getX() + 4.0f, y + dy, cap.getRight() - 4.0f, y + dy, 0.8f);
+    g.setColour (look.pointer);
+    g.drawLine (cap.getX() + 2.0f, y, cap.getRight() - 2.0f, y, 2.2f);
 }
 
 juce::Rectangle<float> PedalArt::fit (juce::Rectangle<float> area)
@@ -577,6 +658,11 @@ void PedalArt::drawThumbnail (Graphics& g, const PedalProcessor& pedal, const Im
     {
         const auto& range = pedal.getKnobs()[(int) i]->range;
         drawKnob (g, l.knobs[i], range.convertTo0to1 (pedal.getKnobDisplayValue ((int) i)), look);
+    }
+    for (size_t i = 0; i < l.faders.size(); ++i)
+    {
+        const auto* f = pedal.getFaders()[(int) i];
+        drawFader (g, l.faders[i], f->range.convertTo0to1 (f->get()), look);
     }
     drawLed (g, l.led, lit, look);
 }

@@ -58,9 +58,14 @@ public:
 
     static juce::PluginDescription describe (const Info&);
     const Info& getInfo() const                               { return info; }
+
+    /** Cambia l'oversampling (2^order) dal prossimo prepareToPlay. Per i plugin AU/VST3: la copia
+        usata nei bounce offline gira con un ordine in più. */
+    void setOversamplingOrder (int order)                     { info.oversamplingOrder = order; }
     const juce::Array<BuiltInParameter*>& getKnobs() const   { return knobs; }
     const juce::Array<BuiltInParameter*>& getSwitches() const { return switches; }
     const std::vector<Selector>& getSelectors() const         { return selectors; }
+    const juce::Array<BuiltInParameter*>& getFaders() const   { return faders; }
 
     /** Tutti i comandi (manopole, interruttori, selettori): per gli strumenti di prova. */
     juce::Array<BuiltInParameter*> getControls() const;
@@ -106,6 +111,11 @@ protected:
     BuiltInParameter* addSelector (const juce::String& id, const juce::String& name,
                                    const juce::StringArray& choices, int defaultIndex);
 
+    /** Cursore verticale (es. le bande di un equalizzatore grafico), da minValue a maxValue; nella
+        finestra una fila di cursori sotto le manopole, con la scala incisa a sinistra. */
+    BuiltInParameter* addFader (const juce::String& id, const juce::String& name, float minValue, float maxValue,
+                                float defaultValue, const juce::String& unit = {});
+
     /** Thread audio fermo. rate = frequenza sovracampionata. */
     virtual void prepareCircuit (double rate) = 0;
     /** Thread audio: n campioni mono alla frequenza sovracampionata, in volt, sul posto. */
@@ -121,7 +131,7 @@ protected:
 
 private:
     Info info;
-    juce::Array<BuiltInParameter*> knobs, switches;
+    juce::Array<BuiltInParameter*> knobs, switches, faders;
     std::vector<Selector> selectors;
     std::unique_ptr<juce::dsp::Oversampling<float>> oversampling;
     int preparedBlock = 0;

@@ -106,6 +106,12 @@ target_sources(ChainRig PRIVATE
     Source/Pedals/EnvelopeDetector.h
     Source/Pedals/OpAmpDistortion.cpp
     Source/Pedals/OpAmpDistortion.h
+    Source/Pedals/SlewDistortion.cpp
+    Source/Pedals/SlewDistortion.h
+    Source/Pedals/GraphicEqualizer.cpp
+    Source/Pedals/GraphicEqualizer.h
+    Source/Pedals/BbdFlanger.cpp
+    Source/Pedals/BbdFlanger.h
     Source/Pedals/OpAmpOverdrive.cpp
     Source/Pedals/OpAmpOverdrive.h
     Source/Pedals/OtaCompressor.cpp
@@ -134,6 +140,10 @@ target_sources(ChainRig PRIVATE
     Source/Pedals/JfetBooster.h
     Source/Pedals/InductorWah.cpp
     Source/Pedals/InductorWah.h
+    Source/Pedals/JfetPhaser.cpp
+    Source/Pedals/JfetPhaser.h
+    Source/Pedals/EnvelopeFilter.cpp
+    Source/Pedals/EnvelopeFilter.h
     Source/Pedals/NonlinearCircuit.h
     Source/Pedals/TapeEcho.cpp
     Source/Pedals/TapeEcho.h
@@ -193,12 +203,17 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/BbdChorus.cpp
         Source/Pedals/StereoChorus.cpp
         Source/Pedals/OpAmpDistortion.cpp
+        Source/Pedals/SlewDistortion.cpp
+        Source/Pedals/GraphicEqualizer.cpp
+        Source/Pedals/BbdFlanger.cpp
         Source/Pedals/OpAmpOverdrive.cpp
         Source/Pedals/OtaCompressor.cpp
         Source/Pedals/TransparentDrive.cpp
         Source/Pedals/TransistorFuzz.cpp
         Source/Pedals/JfetBooster.cpp
         Source/Pedals/InductorWah.cpp
+        Source/Pedals/JfetPhaser.cpp
+        Source/Pedals/EnvelopeFilter.cpp
         Source/Pedals/TapeEcho.cpp
         Source/Pedals/TapeMachine.cpp
         Source/Pedals/VcaTremolo.cpp
@@ -240,12 +255,17 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/BbdChorus.cpp
         Source/Pedals/StereoChorus.cpp
         Source/Pedals/OpAmpDistortion.cpp
+        Source/Pedals/SlewDistortion.cpp
+        Source/Pedals/GraphicEqualizer.cpp
+        Source/Pedals/BbdFlanger.cpp
         Source/Pedals/OpAmpOverdrive.cpp
         Source/Pedals/OtaCompressor.cpp
         Source/Pedals/TransparentDrive.cpp
         Source/Pedals/TransistorFuzz.cpp
         Source/Pedals/JfetBooster.cpp
         Source/Pedals/InductorWah.cpp
+        Source/Pedals/JfetPhaser.cpp
+        Source/Pedals/EnvelopeFilter.cpp
         Source/Pedals/TapeEcho.cpp
         Source/Pedals/TapeMachine.cpp
         Source/Pedals/VcaTremolo.cpp
@@ -277,6 +297,131 @@ if(CHAINRIG_PEDAL_LAB)
         PRIVATE
             nam_core
             juce::juce_audio_formats
+        PUBLIC
+            juce::juce_recommended_config_flags
+            juce::juce_recommended_warning_flags)
+endif()
+
+# I pedali integrati come plugin AU (solo macOS) e VST3, per Logic e gli altri DAW.
+# cmake -B build-plugins -DCMAKE_BUILD_TYPE=Release -DCHAINRIG_PLUGINS=ON && cmake --build build-plugins --target ChainRigPlugins
+# Dopo la compilazione JUCE li copia in ~/Library/Audio/Plug-Ins (Components e VST3).
+option(CHAINRIG_PLUGINS "Compila i pedali integrati come plugin AU/VST3" OFF)
+if(CHAINRIG_PLUGINS)
+    # parti comuni a tutti i pedali (finestra, disegni, base del processore)
+    set(CHAINRIG_PEDAL_COMMON_SOURCES
+        Plugin/PedalPlugin.cpp
+        Source/Look.cpp
+        Source/SlotArt.cpp
+        Source/Pedals/Artwork.cpp
+        Source/Pedals/PedalEditor.cpp
+        Source/Pedals/PedalArt.cpp
+        Source/Pedals/PedalProcessor.cpp)
+
+    if(APPLE)
+        set(CHAINRIG_PLUGIN_FORMATS AU VST3)
+    else()
+        set(CHAINRIG_PLUGIN_FORMATS VST3)
+    endif()
+
+    # Il pedale è la classe in Source/Pedals/<class>.h/.cpp; code = Info::uniqueId (non cambiarlo mai:
+    # i progetti dei DAW lo usano). Ogni plugin compila solo il suo pedale.
+    function(chainrig_pedal_target_setup target class)
+        target_sources(${target} PRIVATE ${CHAINRIG_PEDAL_COMMON_SOURCES} Source/Pedals/${class}.cpp)
+        target_include_directories(${target} PRIVATE Source/Pedals)
+        target_compile_definitions(${target} PRIVATE
+            CHAINRIG_PEDAL_CLASS=${class}
+            CHAINRIG_PEDAL_HEADER="${class}.h"
+            JUCE_WEB_BROWSER=0
+            JUCE_USE_CURL=0
+            JUCE_VST3_CAN_REPLACE_VST2=0
+            JUCE_APPLICATION_VERSION_STRING="${PROJECT_VERSION}")
+    endfunction()
+
+    set(CHAINRIG_PLUGIN_TARGETS "")
+    set(CHAINRIG_PLUGIN_CLASSES "")
+    function(chainrig_add_pedal_plugin target class code name vst3category bundle)
+        juce_add_plugin(${target}
+            PRODUCT_NAME "ChainRig ${name}"
+            PLUGIN_NAME "${name}"
+            COMPANY_NAME "ChainRig"
+            BUNDLE_ID "com.chainrig.pedal.${bundle}"
+            PLUGIN_MANUFACTURER_CODE Chrg
+            PLUGIN_CODE ${code}
+            FORMATS ${CHAINRIG_PLUGIN_FORMATS}
+            IS_SYNTH FALSE
+            NEEDS_MIDI_INPUT FALSE
+            NEEDS_MIDI_OUTPUT FALSE
+            IS_MIDI_EFFECT FALSE
+            AU_MAIN_TYPE kAudioUnitType_Effect
+            VST3_CATEGORIES Fx ${vst3category}
+            COPY_PLUGIN_AFTER_BUILD TRUE)
+        chainrig_pedal_target_setup(${target} ${class})
+        target_link_libraries(${target}
+            PRIVATE
+                juce::juce_audio_utils
+                juce::juce_dsp
+            PUBLIC
+                juce::juce_recommended_config_flags
+                juce::juce_recommended_lto_flags
+                juce::juce_recommended_warning_flags)
+        set(CHAINRIG_PLUGIN_TARGETS ${CHAINRIG_PLUGIN_TARGETS} ${target} PARENT_SCOPE)
+        set(CHAINRIG_PLUGIN_CLASSES ${CHAINRIG_PLUGIN_CLASSES} ${class} PARENT_SCOPE)
+    endfunction()
+
+    chainrig_add_pedal_plugin(ChainRigKlone        TransparentDrive  TDR1 "Centurion Klone"    Distortion    klone)
+    chainrig_add_pedal_plugin(ChainRigTubeScreamer OpAmpOverdrive    OAO1 "Tube Screamer"      Distortion    tubescreamer)
+    chainrig_add_pedal_plugin(ChainRigShredMaster  OpAmpDistortion   DST1 "ShredMaster"        Distortion    shredmaster)
+    chainrig_add_pedal_plugin(ChainRigRAT2         SlewDistortion    SLD1 "RAT2"               Distortion    rat2)
+    chainrig_add_pedal_plugin(ChainRigBigMuff      TransistorFuzz    TFZ1 "Big Muff Pi"        Distortion    bigmuff)
+    chainrig_add_pedal_plugin(ChainRigEPBooster    JfetBooster       JFB1 "EP Booster"         Distortion    epbooster)
+    chainrig_add_pedal_plugin(ChainRigDynaComp     OtaCompressor     OTC1 "Dyna Comp"          Dynamics      dynacomp)
+    chainrig_add_pedal_plugin(ChainRigEmpressComp  VcaCompressor     VCA1 "Empress Compressor" Dynamics      empresscomp)
+    chainrig_add_pedal_plugin(ChainRigSlowGear     AutoSwell         SWL1 "Slow Gear"          Dynamics      slowgear)
+    chainrig_add_pedal_plugin(ChainRigNoiseGate    NoiseGate         NGT1 "Noise Gate"         Dynamics      noisegate)
+    chainrig_add_pedal_plugin(ChainRigCryBaby      InductorWah       WAH1 "Cry Baby"           Filter        crybaby)
+    chainrig_add_pedal_plugin(ChainRigGE7          GraphicEqualizer  GEQ1 "GE-7"               EQ            ge7)
+    chainrig_add_pedal_plugin(ChainRigMuTron       EnvelopeFilter    ENV1 "Mu-Tron III"        Filter        mutron)
+    chainrig_add_pedal_plugin(ChainRigSmallClone   BbdChorus         BBC1 "Small Clone"        Modulation    smallclone)
+    chainrig_add_pedal_plugin(ChainRigSCFChorus    StereoChorus      SBC1 "SCF Chorus"         Modulation    scfchorus)
+    chainrig_add_pedal_plugin(ChainRigM117         BbdFlanger        FLG1 "M-117 Flanger"      Modulation    m117)
+    chainrig_add_pedal_plugin(ChainRigPhase90      JfetPhaser        PHS1 "Phase 90"           Modulation    phase90)
+    chainrig_add_pedal_plugin(ChainRigTR2          VcaTremolo        TRM1 "TR-2 Tremolo"       Modulation    tr2)
+    chainrig_add_pedal_plugin(ChainRigWhammy       PitchPedal        PSH1 "Whammy"             "Pitch Shift" whammy)
+    chainrig_add_pedal_plugin(ChainRigMicroPOG     PolyOctaver       POC1 "Micro POG"          "Pitch Shift" micropog)
+    chainrig_add_pedal_plugin(ChainRigEchoplex     TapeMachine       TAP1 "Echoplex EP-3"      Delay         echoplex)
+    chainrig_add_pedal_plugin(ChainRigSpaceEcho    TapeEcho          TEC1 "Space Echo RE-201"  Delay         spaceecho)
+    chainrig_add_pedal_plugin(ChainRigCarbonCopy   AnalogDelay       BBD1 "Carbon Copy"        Delay         carboncopy)
+    chainrig_add_pedal_plugin(ChainRigDD3          DigitalDelay      DDL1 "DD-3"               Delay         dd3)
+    chainrig_add_pedal_plugin(ChainRigHugeSky      AlgorithmicReverb REV1 "HugeSky"            Reverb        hugesky)
+
+    # ogni pedale dell'elenco (Pedals.cpp) deve avere il suo plugin qui sopra
+    file(READ Source/Pedals/Pedals.cpp CHAINRIG_PEDALS_LIST)
+    string(REGEX MATCHALL "make_unique<[A-Za-z0-9_]+>" CHAINRIG_LISTED_PEDALS "${CHAINRIG_PEDALS_LIST}")
+    foreach(entry ${CHAINRIG_LISTED_PEDALS})
+        string(REGEX REPLACE "make_unique<([A-Za-z0-9_]+)>" "\\1" pedal_class "${entry}")
+        if(NOT pedal_class IN_LIST CHAINRIG_PLUGIN_CLASSES)
+            message(FATAL_ERROR "Il pedale ${pedal_class} non ha un plugin: aggiungi chainrig_add_pedal_plugin(...) in CMakeLists.txt")
+        endif()
+    endforeach()
+
+    # tutti i plugin in un colpo: cmake --build build-plugins --target ChainRigPlugins
+    add_custom_target(ChainRigPlugins)
+    foreach(t ${CHAINRIG_PLUGIN_TARGETS})
+        add_dependencies(ChainRigPlugins ${t}_VST3)
+        if(APPLE)
+            add_dependencies(ChainRigPlugins ${t}_AU)
+        endif()
+    endforeach()
+
+    # La finestra del plugin (trim + pedale) in un PNG, senza DAW: pedal_plugin_snapshot out.png
+    set(CHAINRIG_SNAPSHOT_PEDAL TransparentDrive CACHE STRING "Pedale disegnato da pedal_plugin_snapshot")
+    juce_add_console_app(pedal_plugin_snapshot PRODUCT_NAME "pedal_plugin_snapshot")
+    target_sources(pedal_plugin_snapshot PRIVATE Tools/PedalPluginSnapshot.cpp)
+    chainrig_pedal_target_setup(pedal_plugin_snapshot ${CHAINRIG_SNAPSHOT_PEDAL})
+    target_link_libraries(pedal_plugin_snapshot
+        PRIVATE
+            juce::juce_audio_utils
+            juce::juce_dsp
         PUBLIC
             juce::juce_recommended_config_flags
             juce::juce_recommended_warning_flags)
