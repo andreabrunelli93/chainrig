@@ -7,7 +7,7 @@ All notable changes to ChainRig. Versions follow [semantic versioning](https://s
 ### Added
 - Big Muff Pi: four-transistor fuzz ('73 values) with Volume, Tone and Sustain, under **Built-in effects → Fuzz**.
 - EP Booster: JFET clean boost with Boost, +3dB and Bright, under **Built-in effects → Boost**.
-- Cry Baby: inductor wah under **Built-in effects → Filter**, its treadle driven by the MIDI expression pedal (or the Treadle knob).
+- Cry Baby: inductor wah under **Built-in effects → Filter**, its treadle driven by the MIDI expression pedal (or the Treadle knob). An Auto switch turns it into an auto-wah that opens as you play harder (Sens, Decay).
 - Phase 90: four-stage JFET phaser with Speed and a Block switch, under **Built-in effects → Modulation**.
 - Mu-Tron III: optical envelope filter with Gain, Peak, Level, Mode, Range and Drive, under **Built-in effects → Filter**.
 

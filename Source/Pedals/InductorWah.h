@@ -17,7 +17,9 @@
 
     TREADLE (0 = tallone, scuro; 10 = punta, acuto) passa per una curva tarata su 10 posizioni di un
     GCB-95F catturato (picco da 347 a 1732 Hz, passi quasi uguali in ottave); se arriva il pedale
-    d'espressione MIDI (Expression.h) comanda lui al posto della manopola. */
+    d'espressione MIDI (Expression.h) comanda lui al posto della manopola.
+    AUTO (aggiunta di ChainRig, non nel pedale vero): un rivelatore di livello sull'ingresso apre il pedale
+    da TREADLE verso la punta quando si suona forte; SENS = soglia, DECAY = tempo di ritorno. */
 class InductorWah final : public PedalProcessor
 {
 public:
@@ -41,6 +43,11 @@ private:
     void setWiper (double fraction);
 
     BuiltInParameter* treadle = nullptr;
+    BuiltInParameter* sens = nullptr;
+    BuiltInParameter* decay = nullptr;
+    BuiltInParameter* autoWah = nullptr;
+    std::atomic<float> displayTreadle { 0.5f };
+    double rate = 96000.0, follower = 0.0, autoTarget = 0.5, attackCoeff = 0.0, treadleMin = 1.0, treadleMax = 0.0;
 
     NonlinearCircuit<6, 2, 1, 4> circuit;
     int potTop = 0, potBottom = 0, nodeC1 = 0, nodeB1 = 0, nodeE1 = 0, nodeB2 = 0, nodeE2 = 0, nodeOut = 0;
