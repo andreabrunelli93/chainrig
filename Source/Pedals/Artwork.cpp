@@ -895,3 +895,87 @@ Artwork::Drawing Artwork::cryingMoon()
     }
     return d;
 }
+
+Artwork::Drawing Artwork::spiralGalaxy()
+{
+    Drawing d;
+    const float cx = 100.0f, cy = 100.0f;
+
+    // due bracci: spirali logaritmiche, larghe al centro e sottili in fondo, sfasate di mezzo giro
+    for (int arm = 0; arm < 2; ++arm)
+    {
+        const float a0 = pi * (float) arm;
+        for (int seg = 0; seg < 6; ++seg)
+        {
+            const float t0 = (float) seg / 6.0f, t1 = (float) (seg + 1) / 6.0f;
+            Path p = curve ([=] (float u)
+            {
+                const float t = t0 + (t1 - t0) * u;
+                const float a = a0 + t * 3.3f * pi;
+                const float r = 10.0f * std::exp (t * 2.15f);
+                return Point<float> (cx + r * std::cos (a), cy + r * std::sin (a) * 0.82f);
+            }, 30);
+            d.fills.push_back (stroke (p, 13.0f - 1.7f * (float) seg));
+        }
+    }
+    // nucleo con un anello in negativo
+    d.overs.push_back (circle (cx, cy, 16.0f));
+    d.overCuts.push_back (stroke (circle (cx, cy, 9.0f), 2.0f));
+
+    // stelle intorno
+    const Point<float> stars[] { { 26, 30 }, { 170, 40 }, { 178, 150 }, { 30, 168 }, { 104, 22 }, { 150, 182 } };
+    const float sizes[] { 7, 5, 8, 6, 4, 5 };
+    for (size_t i = 0; i < 6; ++i)
+        d.fills.push_back (sparkle (stars[i].x, stars[i].y, sizes[i]));
+    return d;
+}
+
+Artwork::Drawing Artwork::singingBird()
+{
+    Drawing d;
+
+    // corpo: goccia inclinata; testa; coda a ventaglio
+    {
+        Path body;
+        body.startNewSubPath (40.0f, 150.0f);
+        body.cubicTo (60.0f, 100.0f, 110.0f, 78.0f, 128.0f, 92.0f);
+        body.cubicTo (142.0f, 104.0f, 132.0f, 138.0f, 100.0f, 152.0f);
+        body.cubicTo (78.0f, 162.0f, 56.0f, 160.0f, 40.0f, 150.0f);
+        body.closeSubPath();
+        d.fills.push_back (body);
+        d.fills.push_back (circle (128.0f, 80.0f, 19.0f));
+        for (int i = 0; i < 3; ++i)
+        {
+            const float a = 2.55f + 0.22f * (float) i;
+            Path feather = stroke (line ({ { 48.0f, 148.0f }, { 48.0f + 46.0f * std::cos (a), 148.0f + 46.0f * std::sin (a) } }), 9.0f);
+            d.fills.push_back (feather);
+        }
+        // zampe
+        d.fills.push_back (stroke (line ({ { 88.0f, 154.0f }, { 84.0f, 176.0f }, { 76.0f, 180.0f } }), 3.0f));
+        d.fills.push_back (stroke (line ({ { 102.0f, 150.0f }, { 100.0f, 176.0f }, { 92.0f, 180.0f } }), 3.0f));
+    }
+
+    // becco aperto (due triangoli) e occhio
+    d.fills.push_back (polygon ({ { 140.0f, 70.0f }, { 168.0f, 62.0f }, { 144.0f, 80.0f } }));
+    d.fills.push_back (polygon ({ { 142.0f, 84.0f }, { 166.0f, 94.0f }, { 140.0f, 92.0f } }));
+    d.cuts.push_back (circle (131.0f, 75.0f, 3.5f));
+
+    // ala in negativo
+    {
+        Path wing;
+        wing.startNewSubPath (70.0f, 128.0f);
+        wing.cubicTo (86.0f, 104.0f, 110.0f, 100.0f, 116.0f, 112.0f);
+        wing.cubicTo (104.0f, 126.0f, 88.0f, 134.0f, 70.0f, 128.0f);
+        d.cuts.push_back (stroke (wing, 2.6f));
+    }
+
+    // voce: tre archi che si allargano davanti al becco
+    for (int i = 0; i < 3; ++i)
+    {
+        const float rr = 16.0f + 11.0f * (float) i;
+        Path arc;
+        arc.addCentredArc (166.0f, 78.0f, rr, rr, 0.0f, pi * 0.25f, pi * 0.75f, true);
+        d.fills.push_back (stroke (arc, 3.6f - 0.6f * (float) i));
+    }
+    return d;
+}

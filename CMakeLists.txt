@@ -134,6 +134,10 @@ target_sources(ChainRig PRIVATE
     Source/Pedals/JfetBooster.h
     Source/Pedals/InductorWah.cpp
     Source/Pedals/InductorWah.h
+    Source/Pedals/JfetPhaser.cpp
+    Source/Pedals/JfetPhaser.h
+    Source/Pedals/EnvelopeFilter.cpp
+    Source/Pedals/EnvelopeFilter.h
     Source/Pedals/NonlinearCircuit.h
     Source/Pedals/TapeEcho.cpp
     Source/Pedals/TapeEcho.h
@@ -199,6 +203,8 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/TransistorFuzz.cpp
         Source/Pedals/JfetBooster.cpp
         Source/Pedals/InductorWah.cpp
+        Source/Pedals/JfetPhaser.cpp
+        Source/Pedals/EnvelopeFilter.cpp
         Source/Pedals/TapeEcho.cpp
         Source/Pedals/TapeMachine.cpp
         Source/Pedals/VcaTremolo.cpp
@@ -246,6 +252,8 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/TransistorFuzz.cpp
         Source/Pedals/JfetBooster.cpp
         Source/Pedals/InductorWah.cpp
+        Source/Pedals/JfetPhaser.cpp
+        Source/Pedals/EnvelopeFilter.cpp
         Source/Pedals/TapeEcho.cpp
         Source/Pedals/TapeMachine.cpp
         Source/Pedals/VcaTremolo.cpp
