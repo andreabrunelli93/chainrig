@@ -222,6 +222,7 @@ private:
     juce::String getCurrentVersion() const;
     void checkForUpdates (bool manual);
     void showUpdateDialog();
+    void showUpdateDialogWhenFree();   // come sopra, ma dopo eventuali finestre modali aperte
     UpdateChecker updateChecker;
     UpdateChecker::Result availableUpdate;   // .newer = c'è un avviso da mostrare
 
