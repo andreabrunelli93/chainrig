@@ -18,8 +18,12 @@ namespace
 
     // il pedale d'espressione ha 128 passi: filtro a un polo sulla posizione, come il pitch shifter
     constexpr double smoothSeconds = 0.015;
-    // matrici ricalcolate ogni 32 campioni (con l'oversampling 2x: 0,33 ms a 48 kHz; ogni 16: CPU 2,9% contro 1,7% a pedale fermo)
+    // pedale fermo: matrici ricontrollate ogni 32 campioni (con l'oversampling 2x: 0,33 ms a 48 kHz)
     constexpr int updateInterval = 32;
+    // mentre il pedale si muove (pedale d'espressione, AUTO) ogni 4 campioni: ogni 32 gli scalini della
+    // resistenza davano sopra 8 kHz -37…-68 dB (segnale pulito; pedale fermo -110), ogni 8 -48…-80, ogni 4
+    // -65…-91. CPU: AUTO suonando 2%, pedale d'espressione 0-127-0 in 1 s senza sosta 5,6% (ogni 32: 2,4%)
+    constexpr int movingInterval = 4;
 
     // scala fisica (1,0 = 2,5 V anche in uscita): il wah vero sta sotto il bypass fuori dal picco
     constexpr double outputScale = 1.0 / InductorWah::inputVolts;
@@ -64,6 +68,9 @@ InductorWah::Info InductorWah::getInfo()
 InductorWah::InductorWah() : PedalProcessor (getInfo())
 {
     treadle = addKnob ("treadle", "Treadle", 5.0f);   // a metà: wah fermo intorno a 800 Hz
+    sens    = addKnob ("sens",    "Sens",    5.0f);
+    decay   = addKnob ("decay",   "Decay",   5.0f);
+    autoWah = addSwitch ("auto",  "Auto",    false);
 
     auto& c = circuit;
     const int in = c.addNode(), vcc = c.addNode();
@@ -106,7 +113,10 @@ float InductorWah::currentTreadle() const noexcept
 
 float InductorWah::getKnobDisplayValue (int index) const
 {
-    return index == 0 ? currentTreadle() * 10.0f : PedalProcessor::getKnobDisplayValue (index);
+    // con AUTO la manopola mostra dove sta il pedale in quel momento
+    if (index == 0)
+        return (autoWah->get() > 0.5f ? displayTreadle.load (std::memory_order_relaxed) : currentTreadle()) * 10.0f;
+    return PedalProcessor::getKnobDisplayValue (index);
 }
 
 void InductorWah::setWiper (double fraction)
@@ -116,12 +126,18 @@ void InductorWah::setWiper (double fraction)
     circuit.update();
 }
 
-void InductorWah::prepareCircuit (double rate)
+void InductorWah::prepareCircuit (double sampleRate)
 {
+    rate = sampleRate;
     smoothCoeff = 1.0 - std::exp (-1.0 / (smoothSeconds * rate));
+    attackCoeff = 1.0 - std::exp (-1.0 / (0.002 * rate));   // AUTO: attacco del rivelatore 2 ms
+    follower = 0.0;
+    treadleMin = 1.0;
+    treadleMax = 0.0;
     treadleNow = currentTreadle();
+    autoTarget = treadleNow;
 
-    circuit.prepare (rate);
+    circuit.prepare (sampleRate);
     circuit.setTolerance (1e-6);
     setWiper (wiperForTreadle (treadleNow));
 
@@ -140,18 +156,39 @@ void InductorWah::prepareCircuit (double rate)
 
 void InductorWah::processCircuit (float* samples, int n)
 {
-    const double target = currentTreadle();
+    const double base = currentTreadle();
+    const bool automatic = autoWah->get() > 0.5f;
+
+    // AUTO (aggiunta di ChainRig, non nel pedale vero): un rivelatore di livello sull'ingresso sposta il
+    // pedale da TREADLE (o dal pedale d'espressione) verso la punta. SENS: la soglia va da -20 dBFS (0) a
+    // -60 dBFS (10), il pedale arriva in punta 30 dB sopra la soglia. DECAY: ritorno da 50 ms (0) a 2 s (10)
+    const double threshold = -20.0 - 4.0 * (double) sens->get();
+    const double releaseCoeff = 1.0 - std::exp (-1.0 / (0.05 * std::pow (40.0, (double) decay->get() / 10.0) * rate));
+    // il bersaglio resta da un blocco all'altro: ripartendo da TREADLE a ogni blocco il pedale veniva tirato
+    // verso il tallone fino al primo aggiornamento (scalini di ~1 mV ai confini dei blocchi)
+    if (! automatic)
+        autoTarget = base;
+    double& target = autoTarget;
 
     for (int i = 0; i < n; ++i)
     {
-        treadleNow += smoothCoeff * (target - treadleNow);
+        const double x = std::abs ((double) samples[i]);
+        follower += (x - follower) * (x > follower ? attackCoeff : releaseCoeff);
+
         if (--untilUpdate <= 0)
         {
-            if (std::abs (treadleNow - target) < 1e-5)
+            if (automatic)
+            {
+                const double db = 20.0 * std::log10 (follower + 1.0e-9);
+                target = base + (1.0 - base) * jlimit (0.0, 1.0, (db - threshold) / 30.0);
+            }
+            const bool moving = std::abs (treadleNow - target) >= 1e-5;
+            if (! moving)
                 treadleNow = target;
             setWiper (wiperForTreadle (treadleNow));
-            untilUpdate = updateInterval;
+            untilUpdate = moving ? movingInterval : updateInterval;
         }
+        treadleNow += smoothCoeff * (target - treadleNow);
 
         const double in[] { (double) samples[i] * inputVolts, supply };
         double y = 0.0;
@@ -161,10 +198,13 @@ void InductorWah::processCircuit (float* samples, int n)
         ++newtonSamples;
         samples[i] = (float) ((y - outRest) * outputScale);
     }
+    treadleMin = jmin (treadleMin, treadleNow);
+    treadleMax = jmax (treadleMax, treadleNow);
+    displayTreadle.store ((float) treadleNow, std::memory_order_relaxed);
 }
 
 String InductorWah::getDiagnostics() const
 {
-    return operatingPoint + " | Newton " + String (newtonIterations / jmax ((int64) 1, newtonSamples), 2)
+    return operatingPoint + " | pedale " + String (treadleMin * 10.0, 1) + " … " + String (treadleMax * 10.0, 1) + " | Newton " + String (newtonIterations / jmax ((int64) 1, newtonSamples), 2)
          + " iterazioni medie per campione, massimo " + String (newtonMax);
 }
