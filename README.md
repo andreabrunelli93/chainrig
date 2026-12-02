@@ -113,6 +113,29 @@ On first launch macOS asks for microphone permission. Allow it, otherwise the gu
 
 Only VST3 plugins are hosted. Audio Units are disabled (`JUCE_PLUGINHOST_AU=0`).
 
+### Built-in pedals as AU/VST3 plugins (experimental)
+
+The built-in pedals can also be built as standalone plugins for a DAW: Audio Unit (for Logic Pro, macOS only) and VST3, one plugin per pedal.
+
+```
+cmake -B build-plugins -DCMAKE_BUILD_TYPE=Release -DCHAINRIG_PLUGINS=ON
+cmake --build build-plugins --target ChainRigPlugins -j8
+```
+
+To build a single pedal, use its targets, for example `ChainRigKlone_AU` and `ChainRigKlone_VST3`.
+
+The build copies the plugins to `~/Library/Audio/Plug-Ins/Components` and `~/Library/Audio/Plug-Ins/VST3`. In Logic they should appear under *Audio Units → ChainRig* (if not, rescan in *Plug-in Manager*). The plugin is the same circuit model as in ChainRig, with a few additions for the studio:
+
+- **Input/Output Trim** (±24 dB). The pedal models expect a guitar level: if a DI track sounds too clean or too hot, adjust Input Trim.
+- **Mono, mono→stereo and stereo.** The pedal itself is mono; a stereo input is summed.
+- **Higher quality in offline bounces.** When the DAW renders offline, the pedals that use oversampling run with twice as much. Latency is reported to the host and is the same in both modes.
+
+Differences from the pedals inside ChainRig:
+
+- The footswitch drawn in the window does nothing: use the DAW's bypass.
+- **Noise Gate:** *Input Key* has no effect; the gate always listens to its own input.
+- **Cry Baby, Whammy:** the treadle follows its knob (automate it in the DAW) instead of the MIDI expression pedal.
+
 ## First run
 
 1. **Settings → Audio device...**: choose **ASIO** on Windows or **CoreAudio** on macOS, then your interface. 48 kHz with a 64-256 sample buffer is a good start.

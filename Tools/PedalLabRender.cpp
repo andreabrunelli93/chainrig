@@ -6,7 +6,7 @@
 // Con --list elenca i pedali.
 //
 // Un plugin VST3 esterno al posto del pedale (per misurarlo come riferimento, i file restano in locale):
-//   pedal_lab_render --vst3 plugin.vst3 in.wav out.wav [--block 128] [--stereo-in] [--preroll 1] ["Nome parametro=0.5" "Mode~Plate" ...]
+//   pedal_lab_render --vst3 plugin.vst3 in.wav out.wav [--block 128] [--stereo-in] [--preroll 1] [--offline] ["Nome parametro=0.5" "Mode~Plate" ...]
 //   --preroll S: secondi di silenzio passati al plugin prima del file (predefinito 1)
 //   Nome=0.5 imposta il valore normalizzato 0-1, Nome~testo lo imposta dal testo mostrato dal plugin
 //   (getValueForText). Il nome è quello del parametro o il suo ID, maiuscole indifferenti.
@@ -222,6 +222,8 @@ static int runVst3 (const StringArray& args)
     if (! ok)
         return 2;
 
+    // --offline: come un bounce del DAW (i plugin dei pedali usano allora la copia con più oversampling)
+    plugin->setNonRealtime (args.contains ("--offline"));
     plugin->prepareToPlay (rate, block);
 
     const int length = audio.getNumSamples();

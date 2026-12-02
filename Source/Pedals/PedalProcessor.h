@@ -58,6 +58,10 @@ public:
 
     static juce::PluginDescription describe (const Info&);
     const Info& getInfo() const                               { return info; }
+
+    /** Cambia l'oversampling (2^order) dal prossimo prepareToPlay. Per i plugin AU/VST3: la copia
+        usata nei bounce offline gira con un ordine in più. */
+    void setOversamplingOrder (int order)                     { info.oversamplingOrder = order; }
     const juce::Array<BuiltInParameter*>& getKnobs() const   { return knobs; }
     const juce::Array<BuiltInParameter*>& getSwitches() const { return switches; }
     const std::vector<Selector>& getSelectors() const         { return selectors; }
