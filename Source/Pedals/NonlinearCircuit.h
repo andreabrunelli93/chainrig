@@ -7,12 +7,12 @@
 
 //==============================================================================
 /** Circuito a nodi (metodo nodale DK, regola del trapezio: Yeh, Abel, Smith 2010; Holters, Zölzer
-    2015) con NP porte non lineari accoppiate: coppie di diodi (una porta) e transistor NPN di
-    Ebers-Moll (due porte: vbe e vbc). Accanto a CircuitModel, che resta com'è (una porta sola e
+    2015) con NP porte non lineari accoppiate: coppie di diodi (una porta), transistor NPN di
+    Ebers-Moll (due porte: vbe e vbc) e JFET a canale N con la legge quadratica (due porte: vgs e vds). Accanto a CircuitModel, che resta com'è (una porta sola e
     il suo solutore a intervallo); qui Newton a più dimensioni con la limitazione delle giunzioni
     di SPICE (pnjlim).
 
-    NC condensatori, NU ingressi (sorgenti di tensione ideali verso massa: anche l'alimentazione,
+    NC elementi reattivi (condensatori e induttanze, nell'ordine in cui si aggiungono), NU ingressi (sorgenti di tensione ideali verso massa: anche l'alimentazione,
     come ingresso costante), NY uscite (tensioni di nodo), NP porte. Il nodo 0 è la massa vera.
 
     Convenzione delle porte: la porta j va dal nodo a al nodo b, v_j = v(a) - v(b), e la corrente
@@ -32,7 +32,12 @@ public:
     //==============================================================================
     int addNode()                                       { return ++numNodes; }
     int addResistor (int a, int b, double ohms)         { resistors.push_back ({ a, b, ohms }); return (int) resistors.size() - 1; }
-    void addCapacitor (int a, int b, double farads)     { capacitors.push_back ({ a, b, farads }); }
+    void addCapacitor (int a, int b, double farads)     { capacitors.push_back ({ a, b, farads, false }); }
+
+    /** Induttanza ideale tra a e b (la resistenza in serie va aggiunta a parte). Stesso compagno del
+        condensatore (i = g v - h) con g = T / 2L, ma lo stato si aggiorna con h' = h - 2 g v. In
+        continua è un corto (conduttanza gShort). */
+    void addInductor (int a, int b, double henries)     { capacitors.push_back ({ a, b, henries, true }); }
     void addInput (int node)                            { inputs.push_back (node); }
     void addOutput (int node)                           { outputs.push_back (node); }
 
@@ -65,6 +70,27 @@ public:
         devices[(size_t) numDevices++] = d;
     }
 
+    /** JFET a canale N, modello di Shichman-Hodges: in saturazione id = beta (vgs - vp)^2 (1 + lambda vds),
+        in zona lineare id = beta (2 (vgs - vp) vds - vds^2) (1 + lambda vds), con beta = Idss / vp^2
+        (vp < 0). Simmetrico (con vds < 0 drain e source si scambiano). Diodo di gate verso il source
+        (saturationCurrent, emissione 1): conduce se il gate sale sopra il source. */
+    void addNjfet (int gate, int drain, int source, double idss, double pinchOff, double lambda,
+                   double gateSaturationCurrent = 1.0e-14)
+    {
+        Device d;
+        d.kind = Device::njfet;
+        d.port = addPort (gate, source);
+        d.port2 = addPort (drain, source);
+        d.is = gateSaturationCurrent;
+        d.vt = thermalVoltage;
+        d.vp = pinchOff;
+        d.beta = idss / (pinchOff * pinchOff);
+        d.lambda = lambda;
+        d.vcrit = d.vt * std::log (d.vt / (1.41421356 * d.is));
+        jassert (numDevices < NP);
+        devices[(size_t) numDevices++] = d;
+    }
+
     //==============================================================================
     void prepare (double sampleRate)
     {
@@ -75,7 +101,10 @@ public:
         S.assign ((size_t) (size * size), 0.0);
         P.assign ((size_t) (size * size), 0.0);
         for (int c = 0; c < NC; ++c)
-            gc[(size_t) c] = 2.0 * capacitors[(size_t) c].farads * sampleRate;
+        {
+            const auto& cc = capacitors[(size_t) c];
+            gc[(size_t) c] = cc.inductor ? 1.0 / (2.0 * cc.farads * sampleRate) : 2.0 * cc.farads * sampleRate;
+        }
 
         dirty = true;
         update();
@@ -114,17 +143,19 @@ public:
 
         for (int c = 0; c < NC; ++c)
         {
+            // condensatore: h' = 2 g v - h; induttanza: h' = h - 2 g v (la stessa riga col segno cambiato)
             const auto& cc = capacitors[(size_t) c];
+            const double sign = cc.inductor ? -1.0 : 1.0;
             const double scale = 2.0 * gc[(size_t) c];
             for (int d = 0; d < NC; ++d)
             {
                 const auto& cd = capacitors[(size_t) d];
-                Mxx[(size_t) c][(size_t) d] = scale * pairPair (cc.a, cc.b, cd.a, cd.b) - (c == d ? 1.0 : 0.0);
+                Mxx[(size_t) c][(size_t) d] = sign * (scale * pairPair (cc.a, cc.b, cd.a, cd.b) - (c == d ? 1.0 : 0.0));
             }
             for (int u = 0; u < NU; ++u)
-                Mxu[(size_t) c][(size_t) u] = scale * pairCol (cc.a, cc.b, numNodes + u);
+                Mxu[(size_t) c][(size_t) u] = sign * scale * pairCol (cc.a, cc.b, numNodes + u);
             for (int j = 0; j < NP; ++j)
-                Mxn[(size_t) c][(size_t) j] = -scale * pairPair (cc.a, cc.b, ports[(size_t) j].a, ports[(size_t) j].b);
+                Mxn[(size_t) c][(size_t) j] = -sign * scale * pairPair (cc.a, cc.b, ports[(size_t) j].a, ports[(size_t) j].b);
         }
 
         for (int j = 0; j < NP; ++j)
@@ -210,7 +241,12 @@ public:
         dcNodes = x;
         const auto nodeV = [&] (int n) { return n > 0 ? x[(size_t) (n - 1)] : 0.0; };
         for (int c = 0; c < NC; ++c)
-            h[(size_t) c] = gc[(size_t) c] * (nodeV (capacitors[(size_t) c].a) - nodeV (capacitors[(size_t) c].b));
+        {
+            // corrente nulla nei condensatori (h = g v); nell'induttanza la corrente del corto: h = g v - i
+            const auto& cc = capacitors[(size_t) c];
+            const double vc = nodeV (cc.a) - nodeV (cc.b);
+            h[(size_t) c] = cc.inductor ? (gc[(size_t) c] - gShort) * vc : gc[(size_t) c] * vc;
+        }
 
         dirty = true;   // la matrice ora è quella senza condensatori: ricostruisce quella vera
         update();
@@ -283,17 +319,19 @@ public:
 
 private:
     struct Resistor  { int a, b; double ohms; };
-    struct Capacitor { int a, b; double farads; };
+    struct Capacitor { int a, b; double farads; bool inductor; };   // farads = henry per le induttanze
     struct Port      { int a, b; };
     struct Device
     {
-        enum Kind { diodePair, npn } kind = diodePair;
+        enum Kind { diodePair, npn, njfet } kind = diodePair;
         int port = 0, port2 = 0;
         double is = 1e-14, vt = thermalVoltage, bf = 100.0, br = 1.0;
+        double vp = -1.0, beta = 1.0e-3, lambda = 0.0;   // JFET
         double vcrit = 0.6;   // tensione critica di pnjlim: vt ln(vt / (sqrt2 Is))
     };
 
     static constexpr int maxIterations = 30;
+    static constexpr double gShort = 1.0e3;   // induttanza in continua: 1 mOhm
 
     int addPort (int a, int b)   { ports.push_back ({ a, b }); return (int) ports.size() - 1; }
 
@@ -316,8 +354,13 @@ private:
             for (int c = 0; c < NC; ++c)
                 stamp (capacitors[(size_t) c].a, capacitors[(size_t) c].b, gc[(size_t) c]);
         else
+        {
+            for (int c = 0; c < NC; ++c)
+                if (capacitors[(size_t) c].inductor)
+                    stamp (capacitors[(size_t) c].a, capacitors[(size_t) c].b, gShort);
             for (int n = 1; n <= numNodes; ++n)
                 at (S, n - 1, n - 1) += 1e-12;   // GMIN
+        }
 
         int k = numNodes;
         for (auto node : inputs)
@@ -391,6 +434,52 @@ private:
                 ip[(size_t) d.port] = d.is * (e - ie);
                 if (G != nullptr)
                     (*G)[(size_t) d.port][(size_t) d.port] = d.is * (e + ie) / d.vt;
+            }
+            else if (d.kind == Device::njfet)
+            {
+                const size_t gs = (size_t) d.port, ds = (size_t) d.port2;
+                // diodo di gate
+                const double e = junctionExp (vp[gs] / d.vt);
+                ip[gs] = d.is * (e - 1.0);
+                // canale: con vds < 0 drain e source si scambiano (id = -f (vgd, -vds))
+                const bool reverse = vp[ds] < 0.0;
+                const double vg = reverse ? vp[gs] - vp[ds] : vp[gs];
+                const double vd = std::abs (vp[ds]);
+                double f = 0.0, f1 = 0.0, f2 = 0.0;   // f e le derivate rispetto a vg e vd
+                const double vov = vg - d.vp;
+                if (vov > 0.0)
+                {
+                    const double cl = 1.0 + d.lambda * vd;
+                    if (vd < vov)   // zona lineare
+                    {
+                        const double q = 2.0 * vov * vd - vd * vd;
+                        f = d.beta * q * cl;
+                        f1 = 2.0 * d.beta * vd * cl;
+                        f2 = d.beta * (2.0 * (vov - vd) * cl + q * d.lambda);
+                    }
+                    else            // saturazione
+                    {
+                        f = d.beta * vov * vov * cl;
+                        f1 = 2.0 * d.beta * vov * cl;
+                        f2 = d.beta * vov * vov * d.lambda;
+                    }
+                }
+                ip[ds] = reverse ? -f : f;
+                if (G != nullptr)
+                {
+                    (*G)[gs][gs] = d.is * e / d.vt;
+                    (*G)[gs][ds] = 0.0;
+                    if (reverse)   // id = -f (vgs - vds, -vds)
+                    {
+                        (*G)[ds][gs] = -f1;
+                        (*G)[ds][ds] = f1 + f2;
+                    }
+                    else
+                    {
+                        (*G)[ds][gs] = f1;
+                        (*G)[ds][ds] = f2;
+                    }
+                }
             }
             else
             {
@@ -483,6 +572,17 @@ private:
                 };
                 if (d.kind == Device::diodePair)
                     limitPort ((size_t) d.port, true);
+                else if (d.kind == Device::njfet)
+                {
+                    // gate: giunzione (pnjlim) e mai più di 1 V a passo; canale: mai più di 1 V a passo
+                    const size_t gs = (size_t) d.port, ds = (size_t) d.port2;
+                    const double oldGs = v[gs], oldDs = v[ds];
+                    double ng = limitJunction (oldGs + juce::jlimit (-1.0, 1.0, step[gs]), oldGs, d.vt, d.vcrit);
+                    double nd = oldDs + juce::jlimit (-1.0, 1.0, step[ds]);
+                    largest = std::max (largest, std::max (std::abs (ng - oldGs), std::abs (nd - oldDs)));
+                    v[gs] = ng;
+                    v[ds] = nd;
+                }
                 else
                 {
                     limitPort ((size_t) d.port, false);
