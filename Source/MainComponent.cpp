@@ -1844,8 +1844,9 @@ void MainComponent::checkForUpdates (bool manual)
             self.availableUpdate = result;
             self.updateStatus();
 
-            if (manual)
-                self.showUpdateDialog();
+            // anche al controllo automatico: la sola riga nella barra di stato passava inosservata.
+            // Compare a ogni avvio finché non si aggiorna o si sceglie "Skip this version".
+            self.showUpdateDialogWhenFree();
         }
         else if (manual)
         {
@@ -1855,6 +1856,19 @@ void MainComponent::checkForUpdates (bool manual)
                 nullptr);
         }
     });
+}
+
+void MainComponent::showUpdateDialogWhenFree()
+{
+    // se c'è già una finestra modale (es. "Session restored"), aspetta che venga chiusa
+    if (ModalComponentManager::getInstance()->getNumModalComponents() > 0)
+    {
+        SafePointer<MainComponent> safeThis (this);
+        Timer::callAfterDelay (1000, [safeThis] { if (safeThis != nullptr) safeThis->showUpdateDialogWhenFree(); });
+        return;
+    }
+
+    showUpdateDialog();
 }
 
 void MainComponent::showUpdateDialog()
