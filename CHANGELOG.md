@@ -4,6 +4,8 @@ All notable changes to ChainRig. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-02
+
 ### Added
 - Big Muff Pi: four-transistor fuzz ('73 values) with Volume, Tone and Sustain, under **Built-in effects → Fuzz**.
 - EP Booster: JFET clean boost with Boost, +3dB and Bright, under **Built-in effects → Boost**.
@@ -13,6 +15,13 @@ All notable changes to ChainRig. Versions follow [semantic versioning](https://s
 - RAT2: op-amp distortion with a slow op-amp, Distortion, Filter, Volume and a Clip selector (1N914, LED, Off), under **Built-in effects → Distortion / Overdrive**.
 - GE-7: seven-band graphic EQ with a Level slider, under **Built-in effects → EQ**. Pedals can now have vertical sliders.
 - M-117 Flanger: bucket-brigade flanger with Manual, Width, Speed and Regen, under **Built-in effects → Modulation**.
+- Built-in pedals can be built as separate AU/VST3 plugins for a DAW (experimental, `-DCHAINRIG_PLUGINS=ON`, see the README). They are not in the downloads yet.
+
+### Changed
+- When a new version is out, the update dialog now opens by itself at startup instead of a line in the status bar.
+
+### Fixed
+- Whammy: the upward modes (octave up and the others) sound much less metallic with vibrato, bends and double stops, especially into a distortion.
 
 ## [0.4.0] - 2026-12-01
 
