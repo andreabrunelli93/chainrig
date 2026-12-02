@@ -33,14 +33,23 @@ public:
         search   = std::ceil (0.0125 * rate);          // un periodo del Mi basso (82 Hz) e poco più
         maxFade  = 0.006 * rate;
         fineWindow = juce::jmax (32, (int) (0.005 * rate));
+
+        // salita (ottava sopra ecc.): frammenti corti (vita minima 8 ms) ma ricerca lunga 30 ms, così un
+        // bicordo (Mi-Si: periodo comune ~24 ms) trova una giuntura in fase; tra i candidati buoni si prende
+        // il salto più corto. Prima: vita 16-29 ms e ricerca 12,5 ms, residuo con vibrato -36 dB, power chord -31
+        // (dopo una distorsione -21/-30: "metallico"); ora -44/-49 (misure del 2/12, corde sintetiche)
+        upLife   = 0.008 * rate;
+        upSearch = std::ceil (0.030 * rate);
+        const double upMax = minDelay + upLife + upSearch;
         coarseWindow = juce::jmax (16, (int) (0.008 * rate) / decimation);
 
-        const int needed = (int) (maxDelay + search + 0.010 * rate) + fineWindow + 16;
+        const int needed = (int) (juce::jmax (maxDelay, upMax) + search + 0.010 * rate) + fineWindow + 16;
         size = juce::nextPowerOfTwo (needed);
         mask = size - 1;
         coarseSize = size / decimation;
         coarseMask = coarseSize - 1;
         buffer.assign ((size_t) size, 0.0f);
+        candidates.reserve ((size_t) (juce::jmax (upSearch, search) / decimation) + 16);   // niente allocazioni nel thread audio
         coarse.assign ((size_t) coarseSize, 0.0f);
 
         // passa-basso per la copia sottocampionata: 2,5 kHz fisso (l'ottava bassa della chitarra conta)
@@ -84,7 +93,7 @@ public:
             // entrata e uscita devono starci entrambe, altrimenti il tap vecchio arriva al punto di
             // scrittura prima della fine dell'incrocio e per un attimo si legge alla velocità originale
             double remaining = 1e12, shortestLife = 1e12;
-            if (slope < -1e-9)       { remaining = (delay - minDelay) / -slope;  shortestLife = (maxDelay - search - minDelay) / -slope; }
+            if (slope < -1e-9)       { remaining = (delay - minDelay) / -slope;  shortestLife = upLife / -slope; }
             else if (slope > 1e-9)   { remaining = (maxDelay - delay) / slope;   shortestLife = (maxDelay - minDelay - search) / slope; }
 
             const double wanted = juce::jlimit (16.0, maxFade, 0.45 * shortestLife);
@@ -177,8 +186,9 @@ private:
     {
         const double now = (double) writePos;
         const double fromDelay = now - fromPos;
-        const double lo = towardsOld ? maxDelay - search : minDelay;
-        const double hi = towardsOld ? maxDelay : minDelay + search;
+        // salita: il tap nuovo vive almeno upLife; si cerca su upSearch (abbastanza per il periodo comune di un bicordo)
+        const double lo = towardsOld ? minDelay + upLife : minDelay;
+        const double hi = towardsOld ? minDelay + upLife + upSearch : minDelay + search;
 
         // spostamento D (intero) del tap nuovo rispetto al vecchio: pos nuovo = fromPos - D
         const int dLo = (int) std::ceil (lo - fromDelay), dHi = (int) std::floor (hi - fromDelay);
@@ -187,6 +197,7 @@ private:
         const auto base = (int64_t) std::floor (fromPos / decimation);
         int best = (dLo + dHi) / 2;
         double bestScore = -1e30;
+        candidates.clear();
         for (int d = dLo - (dLo % decimation); d <= dHi; d += decimation)
         {
             if (d < dLo) continue;
@@ -200,7 +211,19 @@ private:
                 e += b * b;
             }
             const double score = c / std::sqrt (e);
+            candidates.push_back ({ d, score });
             if (score > bestScore) { bestScore = score; best = d; }
+        }
+        if (towardsOld && bestScore > 0.0)
+        {
+            // il salto più corto (d più piccolo = meno materiale ripetuto) quasi buono quanto il migliore,
+            // purché sia un massimo locale
+            for (size_t k = 0; k < candidates.size(); ++k)
+            {
+                const auto [d, sc] = candidates[k];
+                const bool peak = (k == 0 || candidates[k - 1].second <= sc) && (k + 1 == candidates.size() || candidates[k + 1].second <= sc);
+                if (peak && sc >= tolerance * bestScore) { best = d; break; }
+            }
         }
 
         // 2) fine a piena frequenza intorno al migliore, poi frazione di campione con una parabola sul
@@ -244,6 +267,9 @@ private:
 
     static constexpr int decimation = 4;
 
+    std::vector<std::pair<int, double>> candidates;
+    double upLife = 0, upSearch = 0;
+    static constexpr double tolerance = 0.97;   // "quasi buono quanto il migliore" (con 0,9 la quarta sopra su un bicordo aveva un picco a -35 dB)
     double sampleRate = 48000.0, minDelay = 0, maxDelay = 0, search = 0, maxFade = 0, fadeLength = 1, lastFilterRatio = -1;
     int fineWindow = 256, coarseWindow = 96, size = 0, mask = 0, coarseSize = 0, coarseMask = 0;
     std::vector<float> buffer, coarse;
