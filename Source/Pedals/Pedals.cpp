@@ -6,6 +6,8 @@
 #include "TransistorFuzz.h"
 #include "JfetBooster.h"
 #include "InductorWah.h"
+#include "JfetPhaser.h"
+#include "EnvelopeFilter.h"
 #include "BbdChorus.h"
 #include "StereoChorus.h"
 #include "VcaCompressor.h"
@@ -34,8 +36,10 @@ namespace Pedals
             { TransistorFuzz::getInfo(),   [] { return std::make_unique<TransistorFuzz>(); } },
             { JfetBooster::getInfo(),      [] { return std::make_unique<JfetBooster>(); } },
             { InductorWah::getInfo(),      [] { return std::make_unique<InductorWah>(); } },
+            { EnvelopeFilter::getInfo(),   [] { return std::make_unique<EnvelopeFilter>(); } },
             { BbdChorus::getInfo(),        [] { return std::make_unique<BbdChorus>(); } },
             { StereoChorus::getInfo(),     [] { return std::make_unique<StereoChorus>(); } },
+            { JfetPhaser::getInfo(),       [] { return std::make_unique<JfetPhaser>(); } },
             { VcaTremolo::getInfo(),       [] { return std::make_unique<VcaTremolo>(); } },
             { TapeMachine::getInfo(),      [] { return std::make_unique<TapeMachine>(); } },
             { TapeEcho::getInfo(),         [] { return std::make_unique<TapeEcho>(); } },
