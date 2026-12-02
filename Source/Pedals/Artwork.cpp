@@ -754,3 +754,144 @@ Artwork::Drawing Artwork::pixelBounce()
     d.fills.push_back (box (6, axis - 1.0f, 188, 2));
     return d;
 }
+
+Artwork::Drawing Artwork::fuzzyEarmuffs()
+{
+    Drawing d;
+
+    // archetto: un arco spesso dall'imbottitura sinistra alla destra, con la cucitura in negativo
+    {
+        Path band;
+        band.addCentredArc (100, 116, 66, 74, 0.0f, -pi * 0.47f, pi * 0.47f, true);
+        d.fills.push_back (stroke (band, 13.0f));
+        Path seam;
+        seam.addCentredArc (100, 116, 66, 74, 0.0f, -pi * 0.42f, pi * 0.42f, true);
+        d.cuts.push_back (stroke (seam, 1.6f));
+    }
+
+    // due imbottiture di pelo: cerchi col bordo a ciuffi, davanti all'archetto
+    for (const float cx : { 40.0f, 160.0f })
+    {
+        const float cy = 128.0f, r = 36.0f;
+        Path pad = curve ([cx, cy, r] (float t)
+        {
+            const float a = t * twoPi;
+            // lobi arrotondati (|sin|^0,6: gobbe larghe, rientri stretti), come il bordo di una nuvola
+            const float rr = r - 3.0f + 6.0f * std::pow (std::abs (std::sin (a * 6.5f)), 0.6f);
+            return Point<float> (cx + rr * std::cos (a), cy + rr * std::sin (a));
+        }, 240);
+        pad.closeSubPath();
+        d.overs.push_back (pad);
+
+        // ciuffi del pelo in negativo, piccoli archi che girano attorno al centro
+        for (int i = 0; i < 9; ++i)
+        {
+            const float a = twoPi * (float) i / 9.0f + (cx < 100 ? 0.2f : 0.5f);
+            const float rr = (i % 3 == 0) ? 12.0f : 23.0f;
+            const float x = cx + rr * std::cos (a), y = cy + rr * std::sin (a);
+            Path tuft;
+            tuft.addCentredArc (x, y, 6.0f, 6.0f, a, -pi * 0.35f, pi * 0.35f, true);
+            d.overCuts.push_back (stroke (tuft, 1.8f));
+        }
+        d.overCuts.push_back (circle (cx, cy, 3.0f));
+    }
+
+    // tre righe di "suono attutito" sopra l'archetto
+    for (int i = 0; i < 3; ++i)
+    {
+        const float y = 22.0f + 8.0f * (float) i;
+        d.fills.push_back (stroke (curve ([y] (float t)
+        {
+            return Point<float> (72.0f + 56.0f * t, y + 2.5f * std::sin (t * twoPi * 2.0f));
+        }, 60), 2.4f));
+    }
+    return d;
+}
+
+
+Artwork::Drawing Artwork::tapeLoop()
+{
+    Drawing d;
+
+    // tre rulli ai vertici di un triangolo, il nastro che li avvolge (un anello sottile: il contorno
+    // del triangolo allargato del raggio dei rulli) e una freccia che sale nel mezzo
+    const Point<float> rollers[] { { 44.0f, 150.0f }, { 156.0f, 150.0f }, { 100.0f, 54.0f } };
+    const float r = 22.0f;
+    Path tri;
+    tri.startNewSubPath (rollers[0]);
+    tri.lineTo (rollers[1]);
+    tri.lineTo (rollers[2]);
+    tri.closeSubPath();
+
+    // banda e triangolo riempiti a parte: uniti in un solo Path lasciavano una riga sui lati
+    d.fills.push_back (stroke (tri, 2.0f * (r + 7.0f)));
+    d.fills.push_back (tri);
+    d.cuts.push_back (stroke (tri, 2.0f * (r + 2.0f)));
+    d.cuts.push_back (tri);
+
+    for (auto c : rollers)
+    {
+        d.overs.push_back (circle (c.x, c.y, r));
+        d.overCuts.push_back (stroke (circle (c.x, c.y, r - 5.0f), 1.6f));
+        d.overCuts.push_back (circle (c.x, c.y, 5.0f));
+        for (int i = 0; i < 3; ++i)
+        {
+            const float a = twoPi * (float) i / 3.0f + 0.3f;
+            d.overCuts.push_back (stroke (line ({ { c.x + 8.0f * std::cos (a), c.y + 8.0f * std::sin (a) },
+                                                  { c.x + 14.0f * std::cos (a), c.y + 14.0f * std::sin (a) } }), 3.0f));
+        }
+    }
+
+    // freccia
+    d.overs.push_back (stroke (line ({ { 100.0f, 138.0f }, { 100.0f, 104.0f } }), 9.0f));
+    d.overs.push_back (polygon ({ { 100.0f, 84.0f }, { 116.0f, 108.0f }, { 84.0f, 108.0f } }));
+    return d;
+}
+
+Artwork::Drawing Artwork::cryingMoon()
+{
+    Drawing d;
+    const float cx = 86.0f, cy = 104.0f, r = 62.0f;
+
+    // luna piena
+    d.fills.push_back (circle (cx, cy, r));
+
+    // crateri (cerchi vuoti) sul bordo
+    d.cuts.push_back (stroke (circle (cx - 38.0f, cy - 28.0f, 9.0f), 2.0f));
+    d.cuts.push_back (stroke (circle (cx - 44.0f, cy + 18.0f, 6.0f), 1.8f));
+    d.cuts.push_back (stroke (circle (cx + 30.0f, cy + 40.0f, 7.0f), 1.8f));
+    d.cuts.push_back (circle (cx + 8.0f, cy - 48.0f, 3.5f));
+
+    // occhi chiusi (archi all'ingiù)
+    for (const float ex : { cx - 18.0f, cx + 20.0f })
+    {
+        Path eye;
+        eye.addCentredArc (ex, cy - 14.0f, 10.0f, 7.0f, 0.0f, pi * 0.6f, pi * 1.4f, true);
+        d.cuts.push_back (stroke (eye, 3.4f));
+    }
+
+    // bocca che urla "aaah": ovale aperto
+    d.cuts.push_back (ellipse (cx - 11.0f, cy + 4.0f, 24.0f, 30.0f));
+
+    // lacrime: gocce sotto gli occhi (punta in alto)
+    for (const float tx : { cx - 26.0f, cx + 30.0f })
+    {
+        Path tear;
+        const float ty = cy + 2.0f;
+        tear.startNewSubPath (tx, ty - 10.0f);
+        tear.quadraticTo (tx + 7.0f, ty + 2.0f, tx, ty + 6.0f);
+        tear.quadraticTo (tx - 7.0f, ty + 2.0f, tx, ty - 10.0f);
+        tear.closeSubPath();
+        d.cuts.push_back (tear);
+    }
+
+    // onde del suono che escono a destra, sempre più larghe
+    for (int i = 0; i < 3; ++i)
+    {
+        const float rr = 74.0f + 14.0f * (float) i;
+        Path arc;
+        arc.addCentredArc (cx, cy + 14.0f, rr, rr, 0.0f, pi * 0.34f, pi * 0.66f, true);
+        d.fills.push_back (stroke (arc, 5.0f - (float) i));
+    }
+    return d;
+}
