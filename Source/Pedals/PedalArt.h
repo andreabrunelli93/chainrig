@@ -21,6 +21,7 @@ namespace PedalArt
         juce::Point<float> led;
         std::vector<juce::Rectangle<float>> knobs;     // la manopola, senza le tacche intorno
         std::vector<juce::Rectangle<float>> buttons;   // prima i selettori, poi gli interruttori
+        std::vector<juce::Rectangle<float>> faders;    // corsa del cappuccio di ogni cursore (centro: dall'alto al basso)
         int nameLines = 1;
     };
 
@@ -33,6 +34,11 @@ namespace PedalArt
     juce::Image renderEnclosure (const PedalProcessor&, float pixelsPerUnit);
 
     void drawKnob (juce::Graphics&, juce::Rectangle<float> knob, float position01, const PedalProcessor::Look&);
+    /** Cappuccio di un cursore nella sua corsa: position01 = 0 in basso, 1 in alto. */
+    void drawFader (juce::Graphics&, juce::Rectangle<float> travel, float position01, const PedalProcessor::Look&);
+    juce::Rectangle<float> faderLabelArea (juce::Rectangle<float> travel);
+    juce::Rectangle<float> faderValueArea (juce::Rectangle<float> travel);
+
     void drawLed (juce::Graphics&, juce::Point<float> centre, bool lit, const PedalProcessor::Look&);
 
     /** Il riquadro 440 x 760 più grande che sta in `area`, centrato. */

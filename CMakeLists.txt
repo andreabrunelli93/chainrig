@@ -106,6 +106,12 @@ target_sources(ChainRig PRIVATE
     Source/Pedals/EnvelopeDetector.h
     Source/Pedals/OpAmpDistortion.cpp
     Source/Pedals/OpAmpDistortion.h
+    Source/Pedals/SlewDistortion.cpp
+    Source/Pedals/SlewDistortion.h
+    Source/Pedals/GraphicEqualizer.cpp
+    Source/Pedals/GraphicEqualizer.h
+    Source/Pedals/BbdFlanger.cpp
+    Source/Pedals/BbdFlanger.h
     Source/Pedals/OpAmpOverdrive.cpp
     Source/Pedals/OpAmpOverdrive.h
     Source/Pedals/OtaCompressor.cpp
@@ -197,6 +203,9 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/BbdChorus.cpp
         Source/Pedals/StereoChorus.cpp
         Source/Pedals/OpAmpDistortion.cpp
+        Source/Pedals/SlewDistortion.cpp
+        Source/Pedals/GraphicEqualizer.cpp
+        Source/Pedals/BbdFlanger.cpp
         Source/Pedals/OpAmpOverdrive.cpp
         Source/Pedals/OtaCompressor.cpp
         Source/Pedals/TransparentDrive.cpp
@@ -246,6 +255,9 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/BbdChorus.cpp
         Source/Pedals/StereoChorus.cpp
         Source/Pedals/OpAmpDistortion.cpp
+        Source/Pedals/SlewDistortion.cpp
+        Source/Pedals/GraphicEqualizer.cpp
+        Source/Pedals/BbdFlanger.cpp
         Source/Pedals/OpAmpOverdrive.cpp
         Source/Pedals/OtaCompressor.cpp
         Source/Pedals/TransparentDrive.cpp
@@ -359,6 +371,7 @@ if(CHAINRIG_PLUGINS)
     chainrig_add_pedal_plugin(ChainRigKlone        TransparentDrive  TDR1 "Centurion Klone"    Distortion    klone)
     chainrig_add_pedal_plugin(ChainRigTubeScreamer OpAmpOverdrive    OAO1 "Tube Screamer"      Distortion    tubescreamer)
     chainrig_add_pedal_plugin(ChainRigShredMaster  OpAmpDistortion   DST1 "ShredMaster"        Distortion    shredmaster)
+    chainrig_add_pedal_plugin(ChainRigRAT2         SlewDistortion    SLD1 "RAT2"               Distortion    rat2)
     chainrig_add_pedal_plugin(ChainRigBigMuff      TransistorFuzz    TFZ1 "Big Muff Pi"        Distortion    bigmuff)
     chainrig_add_pedal_plugin(ChainRigEPBooster    JfetBooster       JFB1 "EP Booster"         Distortion    epbooster)
     chainrig_add_pedal_plugin(ChainRigDynaComp     OtaCompressor     OTC1 "Dyna Comp"          Dynamics      dynacomp)
@@ -366,9 +379,11 @@ if(CHAINRIG_PLUGINS)
     chainrig_add_pedal_plugin(ChainRigSlowGear     AutoSwell         SWL1 "Slow Gear"          Dynamics      slowgear)
     chainrig_add_pedal_plugin(ChainRigNoiseGate    NoiseGate         NGT1 "Noise Gate"         Dynamics      noisegate)
     chainrig_add_pedal_plugin(ChainRigCryBaby      InductorWah       WAH1 "Cry Baby"           Filter        crybaby)
+    chainrig_add_pedal_plugin(ChainRigGE7          GraphicEqualizer  GEQ1 "GE-7"               EQ            ge7)
     chainrig_add_pedal_plugin(ChainRigMuTron       EnvelopeFilter    ENV1 "Mu-Tron III"        Filter        mutron)
     chainrig_add_pedal_plugin(ChainRigSmallClone   BbdChorus         BBC1 "Small Clone"        Modulation    smallclone)
     chainrig_add_pedal_plugin(ChainRigSCFChorus    StereoChorus      SBC1 "SCF Chorus"         Modulation    scfchorus)
+    chainrig_add_pedal_plugin(ChainRigM117         BbdFlanger        FLG1 "M-117 Flanger"      Modulation    m117)
     chainrig_add_pedal_plugin(ChainRigPhase90      JfetPhaser        PHS1 "Phase 90"           Modulation    phase90)
     chainrig_add_pedal_plugin(ChainRigTR2          VcaTremolo        TRM1 "TR-2 Tremolo"       Modulation    tr2)
     chainrig_add_pedal_plugin(ChainRigWhammy       PitchPedal        PSH1 "Whammy"             "Pitch Shift" whammy)

@@ -311,7 +311,7 @@ int main (int argc, char* argv[])
 
     if (args.size() < 3)
     {
-        std::cerr << "uso: pedal_lab_render \"<identifier>\" in.wav out.wav [--block 128] [param=valore ...]\n";
+        std::cerr << "uso: pedal_lab_render \"<identifier>\" in.wav out.wav [--block 128] [--os N] [param=valore ...]\n";
         return 2;
     }
 
@@ -356,6 +356,10 @@ int main (int argc, char* argv[])
 
     auto pedal = entry->create();
     pedal->setPlayConfigDetails (2, 2, rate, block);
+
+    // --os N: ordine di oversampling diverso da quello del pedale (2^N), per scegliere quello giusto
+    if (const int i = args.indexOf ("--os"); i >= 0 && i + 1 < args.size())
+        pedal->setOversamplingOrder (args[i + 1].getIntValue());
 
     for (int i = 3; i < args.size(); ++i)
     {

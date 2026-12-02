@@ -184,8 +184,12 @@ String SlotView::getKnobState() const
 {
     String state;
     if (auto* pedal = dynamic_cast<PedalProcessor*> (owner.getEngine().getSlotProcessor (index)))
+    {
         for (int i = 0; i < pedal->getKnobs().size(); ++i)
             state << String (pedal->getKnobDisplayValue (i), 2) << ";";
+        for (auto* f : pedal->getFaders())
+            state << String (f->get(), 2) << ";";
+    }
     return state;
 }
 

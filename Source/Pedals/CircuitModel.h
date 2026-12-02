@@ -47,6 +47,10 @@ public:
         diodeVt = emission * thermalVoltage;
     }
 
+    /** Tensione massima cercata sui diodi (predefinita 1,5 V: silicio e germanio). Per LED o senza diodi
+        (Is = 0) va alzata; si può cambiare dal thread audio insieme a setDiodePair. */
+    void setDiodeLimit (double volts) noexcept      { diodeLimit = volts; }
+
     //==============================================================================
     /** Alloca e calcola le matrici. Thread dell'interfaccia o prepareToPlay. */
     void prepare (double sampleRate)
@@ -279,7 +283,7 @@ private:
     {
         const double sign = p >= 0.0 ? 1.0 : -1.0;
         const double a = std::abs (p), twoKIs = 2.0 * K * diodeIs;
-        double lo = 0.0, hi = std::min (a, 1.5);   // la radice ha il segno di p e |v| < |p|
+        double lo = 0.0, hi = std::min (a, diodeLimit);   // la radice ha il segno di p e |v| < |p|
 
         // stima iniziale: soluzione del campione prima spostata lungo la pendenza dv/dp di allora
         double v = juce::jlimit (lo, hi, sign * (vDiode + (p - pLast) * slopeLast));
@@ -319,7 +323,7 @@ private:
     int numNodes = 0, size = 0;
     int diodeNode = 0, diodeNodeB = 0;
     bool hasDiodes() const noexcept   { return diodeNode > 0 || diodeNodeB > 0; }
-    double diodeIs = 0.0, diodeVt = 1.0, K = 0.0;
+    double diodeIs = 0.0, diodeVt = 1.0, K = 0.0, diodeLimit = 1.5;
     bool dirty = true;
 
     std::vector<double> S, P;   // solo per update()

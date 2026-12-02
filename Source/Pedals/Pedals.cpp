@@ -3,11 +3,14 @@
 #include "OtaCompressor.h"
 #include "OpAmpOverdrive.h"
 #include "OpAmpDistortion.h"
+#include "SlewDistortion.h"
 #include "TransistorFuzz.h"
 #include "JfetBooster.h"
 #include "InductorWah.h"
 #include "JfetPhaser.h"
+#include "BbdFlanger.h"
 #include "EnvelopeFilter.h"
+#include "GraphicEqualizer.h"
 #include "BbdChorus.h"
 #include "StereoChorus.h"
 #include "VcaCompressor.h"
@@ -33,12 +36,15 @@ namespace Pedals
             { VcaCompressor::getInfo(),    [] { return std::make_unique<VcaCompressor>(); } },
             { OpAmpOverdrive::getInfo(),   [] { return std::make_unique<OpAmpOverdrive>(); } },
             { OpAmpDistortion::getInfo(),  [] { return std::make_unique<OpAmpDistortion>(); } },
+            { SlewDistortion::getInfo(),   [] { return std::make_unique<SlewDistortion>(); } },
             { TransistorFuzz::getInfo(),   [] { return std::make_unique<TransistorFuzz>(); } },
             { JfetBooster::getInfo(),      [] { return std::make_unique<JfetBooster>(); } },
             { InductorWah::getInfo(),      [] { return std::make_unique<InductorWah>(); } },
             { EnvelopeFilter::getInfo(),   [] { return std::make_unique<EnvelopeFilter>(); } },
+            { GraphicEqualizer::getInfo(), [] { return std::make_unique<GraphicEqualizer>(); } },
             { BbdChorus::getInfo(),        [] { return std::make_unique<BbdChorus>(); } },
             { StereoChorus::getInfo(),     [] { return std::make_unique<StereoChorus>(); } },
+            { BbdFlanger::getInfo(),       [] { return std::make_unique<BbdFlanger>(); } },
             { JfetPhaser::getInfo(),       [] { return std::make_unique<JfetPhaser>(); } },
             { VcaTremolo::getInfo(),       [] { return std::make_unique<VcaTremolo>(); } },
             { TapeMachine::getInfo(),      [] { return std::make_unique<TapeMachine>(); } },

@@ -979,3 +979,94 @@ Artwork::Drawing Artwork::singingBird()
     }
     return d;
 }
+
+Artwork::Drawing Artwork::cheeseWedge()
+{
+    Drawing d;
+
+    // fetta vista di tre quarti: faccia di sopra (triangolo) e fianco alto
+    d.fills.push_back (polygon ({ { 30.0f, 120.0f }, { 170.0f, 78.0f }, { 178.0f, 104.0f }, { 44.0f, 132.0f } }));
+    d.fills.push_back (polygon ({ { 44.0f, 132.0f }, { 178.0f, 104.0f }, { 178.0f, 168.0f }, { 44.0f, 186.0f } }));
+
+    // spigolo tra le due facce, buchi sul fianco e sulla faccia di sopra
+    d.cuts.push_back (stroke (line ({ { 44.0f, 132.0f }, { 178.0f, 104.0f } }), 2.4f));
+    for (auto [x, y, r] : { std::tuple { 72.0f, 156.0f, 11.0f }, { 110.0f, 144.0f, 7.0f }, { 140.0f, 158.0f, 13.0f },
+                            { 96.0f, 172.0f, 5.0f }, { 160.0f, 128.0f, 6.0f }, { 120.0f, 104.0f, 4.0f } })
+        d.cuts.push_back (circle (x, y, r));
+
+    // il morso: tre archi tolti dalla punta della fetta
+    for (auto [x, y] : { std::pair { 40.0f, 140.0f }, { 50.0f, 158.0f }, { 46.0f, 176.0f } })
+        d.cuts.push_back (circle (x, y, 10.0f));
+
+    // briciole cadute
+    for (auto [x, y, r] : { std::tuple { 24.0f, 196.0f, 3.0f }, { 36.0f, 202.0f, 2.2f }, { 14.0f, 186.0f, 2.0f } })
+        d.fills.push_back (circle (x, y, r));
+    return d;
+}
+
+Artwork::Drawing Artwork::tulipRow()
+{
+    Drawing d;
+
+    // sette tulipani di altezze diverse, come le bande di un equalizzatore, su una striscia di terra
+    constexpr float heights[] = { 70.0f, 100.0f, 84.0f, 120.0f, 92.0f, 108.0f, 76.0f };
+    for (int i = 0; i < 7; ++i)
+    {
+        const float x = 30.0f + 24.0f * (float) i, top = 180.0f - heights[i];
+        d.fills.push_back (stroke (line ({ { x, 182.0f }, { x, top + 14.0f } }), 3.0f));
+        Path flower;
+        flower.startNewSubPath (x - 9.0f, top);
+        flower.lineTo (x - 4.5f, top + 7.0f);
+        flower.lineTo (x, top - 2.0f);
+        flower.lineTo (x + 4.5f, top + 7.0f);
+        flower.lineTo (x + 9.0f, top);
+        flower.cubicTo (x + 10.0f, top + 12.0f, x + 6.0f, top + 18.0f, x, top + 18.0f);
+        flower.cubicTo (x - 6.0f, top + 18.0f, x - 10.0f, top + 12.0f, x - 9.0f, top);
+        flower.closeSubPath();
+        d.fills.push_back (flower);
+        // una foglia, alternata a destra e a sinistra
+        const float side = (i % 2 == 0) ? 1.0f : -1.0f, ly = 166.0f - 0.25f * heights[i];
+        Path leaf;
+        leaf.startNewSubPath (x, ly + 14.0f);
+        leaf.quadraticTo (x + side * 12.0f, ly + 6.0f, x + side * 10.0f, ly - 6.0f);
+        leaf.quadraticTo (x + side * 2.0f, ly + 2.0f, x, ly + 14.0f);
+        d.fills.push_back (leaf);
+    }
+    d.fills.push_back (polygon ({ { 14.0f, 182.0f }, { 190.0f, 182.0f }, { 186.0f, 192.0f }, { 18.0f, 192.0f } }));
+    return d;
+}
+
+Artwork::Drawing Artwork::jetContrail()
+{
+    Drawing d;
+
+    // aereo a reazione che sale verso destra (fusoliera, ali a freccia, coda)
+    Path jet;
+    jet.startNewSubPath (150.0f, 56.0f);
+    jet.lineTo (184.0f, 40.0f);
+    jet.lineTo (178.0f, 52.0f);
+    jet.lineTo (158.0f, 66.0f);
+    jet.closeSubPath();
+    d.fills.push_back (jet);
+    d.fills.push_back (polygon ({ { 160.0f, 52.0f }, { 150.0f, 30.0f }, { 158.0f, 30.0f }, { 172.0f, 48.0f } }));   // ala sopra
+    d.fills.push_back (polygon ({ { 164.0f, 60.0f }, { 176.0f, 78.0f }, { 168.0f, 80.0f }, { 156.0f, 64.0f } }));   // ala sotto
+    d.fills.push_back (polygon ({ { 150.0f, 56.0f }, { 140.0f, 46.0f }, { 146.0f, 46.0f }, { 156.0f, 54.0f } }));   // coda
+    d.cuts.push_back (stroke (line ({ { 170.0f, 46.0f }, { 178.0f, 43.0f } }), 1.6f));                             // finestrini
+
+    // scia: due nastri che si avvolgono uno sull'altro scendendo verso sinistra (il pettine del flanger)
+    for (int strand = 0; strand < 2; ++strand)
+    {
+        Path trail;
+        const float phase = strand == 0 ? 0.0f : MathConstants<float>::pi;
+        for (int i = 0; i <= 60; ++i)
+        {
+            const float t = (float) i / 60.0f;
+            const float x = 148.0f - 132.0f * t, y = 60.0f + 120.0f * t;
+            const float amp = 4.0f + 14.0f * t;
+            const Point<float> p (x + amp * 0.6f * std::sin (t * 14.0f + phase), y + amp * std::cos (t * 14.0f + phase) * 0.5f);
+            if (i == 0) trail.startNewSubPath (p); else trail.lineTo (p);
+        }
+        d.fills.push_back (stroke (trail, 4.5f - 1.5f * (float) strand));
+    }
+    return d;
+}

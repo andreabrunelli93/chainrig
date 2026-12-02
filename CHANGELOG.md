@@ -10,6 +10,9 @@ All notable changes to ChainRig. Versions follow [semantic versioning](https://s
 - Cry Baby: inductor wah under **Built-in effects → Filter**, its treadle driven by the MIDI expression pedal (or the Treadle knob). An Auto switch turns it into an auto-wah that opens as you play harder (Sens, Decay).
 - Phase 90: four-stage JFET phaser with Speed and a Block switch, under **Built-in effects → Modulation**.
 - Mu-Tron III: optical envelope filter with Gain, Peak, Level, Mode, Range and Drive, under **Built-in effects → Filter**.
+- RAT2: op-amp distortion with a slow op-amp, Distortion, Filter, Volume and a Clip selector (1N914, LED, Off), under **Built-in effects → Distortion / Overdrive**.
+- GE-7: seven-band graphic EQ with a Level slider, under **Built-in effects → EQ**. Pedals can now have vertical sliders.
+- M-117 Flanger: bucket-brigade flanger with Manual, Width, Speed and Regen, under **Built-in effects → Modulation**.
 
 ## [0.4.0] - 2026-12-01
 

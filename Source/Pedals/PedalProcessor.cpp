@@ -52,9 +52,19 @@ BuiltInParameter* PedalProcessor::addSelector (const String& id, const String& n
     return p;
 }
 
+BuiltInParameter* PedalProcessor::addFader (const String& id, const String& name, float minValue, float maxValue,
+                                           float defaultValue, const String& unit)
+{
+    auto* p = new BuiltInParameter (id, name, { minValue, maxValue, 0.1f }, defaultValue, unit);
+    addHostedParameter (std::unique_ptr<HostedParameter> (p));
+    faders.add (p);
+    return p;
+}
+
 Array<BuiltInParameter*> PedalProcessor::getControls() const
 {
     auto all = knobs;
+    all.addArray (faders);
     all.addArray (switches);
     for (auto& s : selectors)
         all.add (s.parameter);
@@ -120,6 +130,8 @@ void PedalProcessor::getStateInformation (MemoryBlock& dest)
     xml.setAttribute ("version", 1);
     for (auto* k : knobs)
         xml.setAttribute (k->getParameterID(), (double) k->get());
+    for (auto* f : faders)
+        xml.setAttribute (f->getParameterID(), (double) f->get());
     for (auto* sw : switches)
         xml.setAttribute (sw->getParameterID(), sw->isOn());
     for (auto& s : selectors)
@@ -136,6 +148,8 @@ void PedalProcessor::setStateInformation (const void* data, int size)
     // manopole mancanti (preset vecchi): valore predefinito; sconosciute: ignorate
     for (auto* k : knobs)
         k->set ((float) xml->getDoubleAttribute (k->getParameterID(), k->getDefaultRealValue()));
+    for (auto* f : faders)
+        f->set ((float) xml->getDoubleAttribute (f->getParameterID(), f->getDefaultRealValue()));
     for (auto* sw : switches)
         sw->set (xml->getBoolAttribute (sw->getParameterID(), sw->getDefaultRealValue() >= 0.5f) ? 1.0f : 0.0f);
     for (auto& s : selectors)

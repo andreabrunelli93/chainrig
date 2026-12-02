@@ -5,11 +5,20 @@ using namespace juce;
 
 namespace
 {
+    constexpr int faderMargin = 14;   // il cappuccio del cursore sporge oltre la corsa
+
     /** Manopola nera da pedale: gonna, faccia con riflesso, linea di riferimento chiara. */
     class PedalKnobLook final : public LookAndFeel_V4
     {
     public:
         explicit PedalKnobLook (const PedalProcessor::Look& l) : look (l) {}
+
+        void drawLinearSlider (Graphics& g, int, int, int, int, float, float, float,
+                               Slider::SliderStyle, Slider& slider) override
+        {
+            const auto travel = slider.getLocalBounds().toFloat().reduced (0.0f, (float) faderMargin);
+            PedalArt::drawFader (g, travel, (float) slider.valueToProportionOfLength (slider.getValue()), look);
+        }
 
         void drawRotarySlider (Graphics& g, int x, int y, int width, int height, float pos,
                                float start, float end, Slider&) override
@@ -147,6 +156,27 @@ public:
             addAndMakeVisible (knob);
         }
 
+        for (auto* param : pedal.getFaders())
+        {
+            auto* fader = faders.add (new Slider());
+            fader->setLookAndFeel (&knobLook);
+            fader->setSliderStyle (Slider::LinearVertical);
+            fader->setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
+            fader->setRange (param->range.start, param->range.end, 0.1);
+            fader->setSliderSnapsToMousePosition (false);   // si trascina il cappuccio, un tocco non lo fa saltare
+            fader->setDoubleClickReturnValue (true, param->getDefaultRealValue());
+            fader->setTitle (param->getName (32));
+            fader->setValue (param->get(), dontSendNotification);
+            fader->onDragStart  = [param] { param->beginChangeGesture(); };
+            fader->onDragEnd    = [param] { param->endChangeGesture(); };
+            fader->onValueChange = [this, fader, param]
+            {
+                param->set ((float) fader->getValue());
+                repaint();
+            };
+            addAndMakeVisible (fader);
+        }
+
         for (auto& s : pedal.getSelectors())
             addAndMakeVisible (selectors.add (new PedalSelector (s, look)));
 
@@ -171,6 +201,8 @@ public:
     {
         for (auto* k : knobs)
             k->setLookAndFeel (nullptr);
+        for (auto* f : faders)
+            f->setLookAndFeel (nullptr);
     }
 
     void paint (Graphics& g) override
@@ -187,6 +219,14 @@ public:
             g.drawText (String (knobs[i]->getValue(), 1), PedalArt::valueArea (knobs[i]->getBounds().toFloat()),
                         Justification::centred);
         }
+        for (auto* f : faders)
+        {
+            const double v = f->getValue();
+            g.setColour (look.ink.withAlpha (0.65f));
+            g.setFont (Fonts::mono (13.0f));
+            g.drawText ((v > 0.05 ? "+" : "") + String (v, 1), PedalArt::faderValueArea (f->getBounds().toFloat().reduced (0.0f, (float) faderMargin)),
+                        Justification::centred);
+        }
     }
 
     void resized() override
@@ -195,6 +235,9 @@ public:
 
         for (int i = 0; i < knobs.size(); ++i)
             knobs[i]->setBounds (layout.knobs[(size_t) i].getSmallestIntegerContainer());
+
+        for (int i = 0; i < faders.size(); ++i)
+            faders[i]->setBounds (layout.faders[(size_t) i].expanded (0.0f, (float) faderMargin).getSmallestIntegerContainer());
 
         Array<Component*> row;
         for (auto* s : selectors) row.add (s);
@@ -221,6 +264,16 @@ private:
             }
         }
 
+        for (int i = 0; i < faders.size(); ++i)
+        {
+            const double v = pedal.getFaders()[i]->get();
+            if (! faders[i]->isMouseButtonDown() && ! approximatelyEqual (faders[i]->getValue(), v))
+            {
+                faders[i]->setValue (v, dontSendNotification);
+                changed = true;
+            }
+        }
+
         for (int i = 0; i < switches.size(); ++i)
             switches[i]->setToggleState (pedal.getSwitches()[i]->isOn(), dontSendNotification);
         for (auto* s : selectors)
@@ -233,7 +286,7 @@ private:
     PedalProcessor& pedal;
     PedalProcessor::Look look;
     PedalKnobLook knobLook;
-    OwnedArray<Slider> knobs;
+    OwnedArray<Slider> knobs, faders;
     OwnedArray<PedalSwitch> switches;
     OwnedArray<PedalSelector> selectors;
     PedalArt::Layout layout;
