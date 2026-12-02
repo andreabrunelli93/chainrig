@@ -67,7 +67,7 @@ SlewDistortion::SlewDistortion() : PedalProcessor (getInfo())
 {
     distortion = addKnob ("distortion", "Distortion", 5.0f);
     filter     = addKnob ("filter",     "Filter",     5.0f);
-    volume     = addKnob ("volume",     "Volume",     6.5f);   // 6,5 = bypass con DISTORTION 5 (sinusoide a -18 dBFS)
+    volume     = addKnob ("volume",     "Volume",     2.2f);   // 2,2 = bypass con DISTORTION e FILTER 5 (sinusoide a -18 dBFS): il RAT è forte
     clip       = addSelector ("clip", "Clip", { "1N914", "LED", "Off" }, 0);
 
     // ingresso: 22 nF, 1M verso Vref, 1k, 1 nF sul (+) dell'LM308
@@ -91,7 +91,7 @@ SlewDistortion::SlewDistortion() : PedalProcessor (getInfo())
         c.addResistor (n1, d, 1 * k);              // R6
         clipNode = d;                              // D1, D2 verso massa
         c.addResistor (d, e, 1.5 * k);             // R7
-        filterR = c.addResistor (e, t, 50 * k);    // FILTER 100k A a reostato
+        filterR = c.addResistor (e, t, 50 * k);    // FILTER 100k B a reostato
         c.addCapacitor (t, 0, 3.3 * nF);           // C8
         c.addCapacitor (t, g, 22 * nF);            // C9
         c.addResistor (g, 0, 1000 * k);            // R8 (gate verso massa come l'originale)
@@ -118,10 +118,12 @@ void SlewDistortion::applyKnobs (bool force)
 
     // DISTORTION in retroazione: in senso orario più resistenza = più guadagno
     gf = 1.0 / (100 * k * Taper::audio (distSmoothed.getCurrentValue()) + potMin);
-    // FILTER: in senso orario più resistenza = più scuro (475 Hz … 32 kHz)
-    clipper.setResistance (filterR, 100 * k * Taper::audio (filterSmoothed.getCurrentValue()) + potMin);
+    // FILTER: in senso orario più resistenza = più scuro. Lineare (B): ElectroSmash e GGG dicono A, ma 23 catture
+    // NAM di un RAT2 vero tornano con frazione = manopola / 10 (vedi scheda del circuito)
+    clipper.setResistance (filterR, 100 * k * filterSmoothed.getCurrentValue() / 10.0 + potMin);
     clipper.update();
-    volumeGain = Taper::audio (volumeSmoothed.getCurrentValue()) * outputScale;
+    // VOLUME lineare anche lui (catture: da 5 a 6 +1,5 dB, come un B; un A darebbe +4,2)
+    volumeGain = volumeSmoothed.getCurrentValue() / 10.0 * outputScale;
 }
 
 void SlewDistortion::prepareCircuit (double sampleRate)
