@@ -73,6 +73,14 @@ public:
                                bool isMouseOverButton, bool isButtonDown) override;
     void drawRotarySlider (juce::Graphics&, int x, int y, int width, int height, float sliderPos,
                            float startAngle, float endAngle, juce::Slider&) override;
+
+    // suggerimenti al passaggio del mouse: pannello scuro, testo su più righe
+    juce::Rectangle<int> getTooltipBounds (const juce::String& tipText, juce::Point<int> screenPos,
+                                           juce::Rectangle<int> parentArea) override;
+    void drawTooltip (juce::Graphics&, const juce::String& text, int width, int height) override;
+
+private:
+    static juce::TextLayout layoutTooltip (const juce::String&, float maxWidth);
 };
 
 //==============================================================================

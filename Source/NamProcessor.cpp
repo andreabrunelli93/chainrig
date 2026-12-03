@@ -112,6 +112,24 @@ File NamProcessor::getTonesFolder()
     return Paths::special (File::userDocumentsDirectory).getChildFile ("ChainRig").getChildFile ("Tones");
 }
 
+NamProcessor::FolderMemory NamProcessor::folderMemory;
+
+File NamProcessor::getStartFolder (bool model, const File& current)
+{
+    // cartella del file caricato -> ultima dello stesso tipo -> ultima dell'altro tipo (catture e IR
+    // stanno spesso vicine) -> Tones -> Documenti
+    Array<File> candidates { current != File() ? current.getParentDirectory() : File() };
+    if (folderMemory.get != nullptr)
+        candidates.addArray ({ folderMemory.get (model), folderMemory.get (! model) });
+    candidates.addArray ({ getTonesFolder(), Paths::special (File::userDocumentsDirectory) });
+
+    for (auto& folder : candidates)
+        if (folder != File() && folder.isDirectory())
+            return folder;
+
+    return Paths::special (File::userHomeDirectory);
+}
+
 bool NamProcessor::isBusesLayoutSupported (const BusesLayout& layout) const
 {
     return layout.getMainInputChannelSet() == AudioChannelSet::stereo()
@@ -795,11 +813,7 @@ private:
 
     void choose (bool model)
     {
-        const auto start = model ? nam.getModelFile() : nam.getImpulseResponseFile();
-        auto folder = start.getParentDirectory();
-        if (! folder.isDirectory())
-            folder = NamProcessor::getTonesFolder().isDirectory() ? NamProcessor::getTonesFolder()
-                                                                  : File::getSpecialLocation (File::userHomeDirectory);
+        const auto folder = NamProcessor::getStartFolder (model, model ? nam.getModelFile() : nam.getImpulseResponseFile());
 
         chooser = std::make_unique<FileChooser> (model ? "Choose a NAM capture" : "Choose an impulse response (IR)",
                                                  folder, model ? "*.nam" : "*.wav;*.aif;*.aiff;*.flac");
@@ -825,6 +839,9 @@ private:
 
             String error;
             const bool ok = model ? safe->nam.loadModel (file, error) : safe->nam.loadImpulseResponse (file, error);
+
+            if (ok && NamProcessor::folderMemory.set != nullptr)
+                NamProcessor::folderMemory.set (model, file.getParentDirectory());
 
             if (! ok)
                 AlertWindow::showAsync (MessageBoxOptions().withIconType (MessageBoxIconType::WarningIcon)

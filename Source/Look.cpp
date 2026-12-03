@@ -293,6 +293,48 @@ void StageLookAndFeel::drawButtonBackground (Graphics& g, Button& button, const 
     }
 }
 
+TextLayout StageLookAndFeel::layoutTooltip (const String& text, float maxWidth)
+{
+    AttributedString s;
+    s.setJustification (Justification::topLeft);
+    s.setLineSpacing (3.0f);
+
+    // prima riga = titolo, il resto = spiegazione
+    const auto title = text.upToFirstOccurrenceOf ("\n", false, false);
+    const auto rest  = text.fromFirstOccurrenceOf ("\n", false, false);
+    s.append (title, Fonts::text (15.0f, true), Palette::text);
+    if (rest.isNotEmpty())
+        s.append ("\n" + rest, Fonts::text (14.0f), Palette::textDim);
+
+    TextLayout layout;
+    layout.createLayoutWithBalancedLineLengths (s, maxWidth);
+    return layout;
+}
+
+Rectangle<int> StageLookAndFeel::getTooltipBounds (const String& tipText, Point<int> screenPos, Rectangle<int> parentArea)
+{
+    constexpr int pad = 12;
+    const auto layout = layoutTooltip (tipText, 360.0f);
+    const int w = (int) std::ceil (layout.getWidth()) + pad * 2;
+    const int h = (int) std::ceil (layout.getHeight()) + pad * 2;
+
+    // sotto e a destra del puntatore, dentro lo schermo
+    return Rectangle<int> (screenPos.x > parentArea.getCentreX() ? screenPos.x - (w + 12) : screenPos.x + 16,
+                           screenPos.y > parentArea.getCentreY() ? screenPos.y - (h + 12) : screenPos.y + 22,
+                           w, h).constrainedWithin (parentArea);
+}
+
+void StageLookAndFeel::drawTooltip (Graphics& g, const String& text, int width, int height)
+{
+    const auto bounds = Rectangle<float> ((float) width, (float) height);
+    // la finestra del suggerimento è opaca: niente angoli arrotondati
+    g.fillAll (Palette::panelLight);
+    g.setColour (Palette::borderLight);
+    g.drawRect (bounds, 1.0f);
+
+    layoutTooltip (text, 360.0f).draw (g, bounds.reduced (12.0f));
+}
+
 void StageLookAndFeel::drawRotarySlider (Graphics& g, int x, int y, int width, int height, float sliderPos,
                                          float startAngle, float endAngle, Slider& slider)
 {

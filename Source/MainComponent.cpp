@@ -204,6 +204,7 @@ void SlotView::repaintIfKnobsChanged()
 void SlotView::mouseDown (const MouseEvent&)
 {
     dragging = false;
+    stopTimer();   // secondo clic: il doppio clic arriva dopo il rilascio
 }
 
 void SlotView::mouseDrag (const MouseEvent& e)
@@ -214,6 +215,7 @@ void SlotView::mouseDrag (const MouseEvent& e)
     if (! dragging && e.getDistanceFromDragStart() > 12)
     {
         dragging = true;
+        stopTimer();
         owner.slotDragStarted (index, e.getMouseDownPosition());
     }
 
@@ -230,8 +232,55 @@ void SlotView::mouseUp (const MouseEvent& e)
         return;
     }
 
-    if (e.mouseWasClicked())
+    if (! e.mouseWasClicked())
+        return;
+
+    // Col dito (Surface) e sui posti vuoti il menu arriva subito. Col mouse su un posto occupato aspetta
+    // il tempo del doppio clic: se arriva il secondo clic si apre l'editor e il menu non compare.
+    if (e.source.isTouch() || e.mods.isPopupMenu() || owner.getEngine().isSlotEmpty (slot()))
+    {
+        stopTimer();
         owner.showSlotMenu (slot());
+    }
+    else if (e.getNumberOfClicks() < 2)
+    {
+        startTimer (MouseEvent::getDoubleClickTimeout());
+    }
+}
+
+void SlotView::mouseDoubleClick (const MouseEvent& e)
+{
+    stopTimer();
+
+    if (e.source.isTouch() || owner.getEngine().isSlotEmpty (slot()))
+        return;
+
+    owner.openSlotEditor (slot());
+}
+
+void SlotView::timerCallback()
+{
+    stopTimer();
+    owner.showSlotMenu (slot());
+}
+
+String SlotView::getTooltip()
+{
+    // prima riga = titolo del suggerimento (StageLookAndFeel::drawTooltip)
+    auto& engine = owner.getEngine();
+    const auto title = (owner.getViewChain() == Engine::voiceChain ? "Voice slot " : "Slot ") + String (index + 1);
+
+    if (engine.isSlotEmpty (slot()))
+        return title + String::fromUTF8 (" · empty\nClick to add a built-in effect or one of your plugins.");
+
+    String state;
+    if (engine.getSlotUserBypass (slot()))
+        state = " (bypassed)";
+    else if (! engine.isSlotActive (slot()))
+        state = " (switched off by a pedal)";
+
+    return title + String::fromUTF8 (" · ") + engine.getSlotName (slot()) + state
+         + "\nDouble-click: open the editor.\nClick: menu (bypass, rename, type, replace, remove).\nDrag: move it along the chain.";
 }
 
 //==============================================================================
@@ -261,7 +310,8 @@ void BigButton::paint (Graphics& g)
     drawLed (g, Rectangle<float> (18.0f, 18.0f).withCentre ({ bounds.getCentreX(), y + 9.0f }), on, colours.accent);
     y += 18.0f + 14.0f;
 
-    g.setColour (on ? Colour (0xfff6efe2) : Palette::textDim);
+    const bool unassigned = button.mode == Engine::ButtonMode::toggle && button.slots.isEmpty();
+    g.setColour (on ? Colour (0xfff6efe2) : (unassigned && ! edit ? Palette::off : Palette::textDim));
     g.setFont (Fonts::display (labelH));
     g.drawFittedText (engine.getButtonDisplayName (this->button()).toUpperCase(),
                       Rectangle<float> (bounds.getX() + 12.0f, y, bounds.getWidth() - 24.0f, labelH + 4.0f).toNearestInt(),
@@ -287,6 +337,9 @@ void BigButton::paint (Graphics& g)
     else
         sub = what;   // pedale senza CC (voce, finché non lo imposti)
 
+    if (unassigned && ! edit)
+        sub = "tap EDIT to assign";   // altrimenti l'etichetta (BOOST...) sembra un comando che non fa niente
+
     g.setColour (edit ? colours.accent : (on ? colours.warmText : Palette::textFaint));
     g.setFont (Fonts::mono (12.0f));
     g.drawText (sub, Rectangle<float> (bounds.getX() + 8.0f, y, bounds.getWidth() - 16.0f, 16.0f), Justification::centred, true);
@@ -302,6 +355,37 @@ void BigButton::mouseDown (const MouseEvent&)
 void BigButton::mouseUp (const MouseEvent&)
 {
     owner.bigButtonReleased (button());
+}
+
+String BigButton::getTooltip()
+{
+    auto& engine = owner.getEngine();
+    const auto& b = engine.getButton (button());
+    const int first = Engine::firstSlot (Engine::chainOfButton (button()));
+    const auto title = "Footswitch " + String (index + 1);
+    const int cc = engine.getButtonCC (button());
+    const auto midi = cc >= 0 ? " MIDI: CC " + String (cc) + "." : String();
+
+    if (owner.isEditMode())
+        return title + "\nTap to choose the slots it switches, rename it, or make it a scene or a kill switch.";
+
+    if (b.mode == Engine::ButtonMode::kill)
+        return title + String::fromUTF8 (" · kill switch\nMutes the input while you hold it; delays and reverbs keep ringing.") + midi;
+
+    if (b.mode == Engine::ButtonMode::scene)
+        return title + String::fromUTF8 (" · scene\nTurns its set of slots on and the others off in one go.") + midi
+             + "\nUse EDIT to change it.";
+
+    if (b.slots.isEmpty())
+        return title + String::fromUTF8 (" · not assigned\nIt does nothing yet. Tap EDIT (top right), then this footswitch, "
+                                         "to choose which slots it turns on and off.") + midi;
+
+    Array<int> local;
+    for (auto s : b.slots)
+        local.add (s - first);
+
+    return title + String::fromUTF8 (" · ") + engine.getButtonDisplayName (button())
+         + "\nTurns " + describeSlots (local) + " on and off." + midi + "\nUse EDIT to change it.";
 }
 
 //==============================================================================
@@ -807,6 +891,7 @@ OutputMeter::OutputMeter (Engine& e) : engine (e)
     volumeKnob.setDoubleClickReturnValue (true, 0.0);
     volumeKnob.setMouseDragSensitivity (300);
     volumeKnob.setTitle ("Output volume");
+    volumeKnob.setTooltip ("Master volume\nAfter both boards; the meter and REC follow it. Double-click: 0 dB.");
     volumeKnob.setValue (engine.getOutputGainDb(), dontSendNotification);
     volumeKnob.onValueChange = [this]
     {
@@ -969,6 +1054,7 @@ InputStrip::InputStrip (Engine& e) : engine (e)
     gainKnob.setDoubleClickReturnValue (true, 0.0);
     gainKnob.setMouseDragSensitivity (300);
     gainKnob.setTitle ("Input gain");
+    gainKnob.setTooltip ("Input gain\nBefore the first slot. Double-click: 0 dB.");
     gainKnob.onValueChange = [this]
     {
         engine.setInputGainDb (chain, (float) gainKnob.getValue());
@@ -977,6 +1063,7 @@ InputStrip::InputStrip (Engine& e) : engine (e)
     addAndMakeVisible (gainKnob);
 
     muteButton.setTitle ("Input mute");
+    muteButton.setTooltip ("Mute\nSilences this input; delay and reverb tails keep ringing.");
     muteButton.onClick = [this] { engine.setInputMuted (chain, ! engine.isInputMuted (chain)); };
     addAndMakeVisible (muteButton);
 
@@ -1560,8 +1647,36 @@ void MainComponent::updateRecButton()
     }
 }
 
+void MainComponent::updateTooltips()
+{
+    const auto cc = [] (int number) { return number >= 0 ? " MIDI: CC " + String (number) + "." : String(); };
+    const bool voice = viewChain == Engine::voiceChain;
+
+    tunerButton.setTooltip ("Tuner\nShows the tuner and mutes the output while it is open." + cc (engine.getTunerCC()));
+    recButton.setTooltip ("Record\nRecords the output (guitar and voice) to a WAV file in your Downloads folder.");
+    tapButton.setTooltip ("Tap tempo\nTap a few times to set the tempo of synced delays. It is stored in the guitar preset when you save it."
+                          + cc (engine.getTapTempoCC()));
+    editButton.setTooltip ("Edit footswitches\nTurn it on, then tap a footswitch to choose the slots it switches, "
+                           "rename it, or make it a scene or a kill switch. Tap EDIT again when done.");
+    settingsButton.setTooltip ("Settings\nAudio device, plugins, inputs, MIDI foot controller, full screen and updates.");
+    chainSwitch.setTooltip ("Guitar | Voice\nSwitches the screen between the two pedalboards. Both always play; "
+                            "the voice board needs a microphone input chosen in Settings.");
+    const int next = engine.getNextPresetCC (viewChain), prev = engine.getPrevPresetCC (viewChain);
+    presetSelector.setTooltip ((voice ? "Voice preset" : "Preset")
+                               + String ("\nArrows: previous / next. Tap the name to save, load or open a setlist.")
+                               + (next >= 0 && prev >= 0 ? " MIDI: CC " + String (next) + " next, CC " + String (prev) + " previous."
+                                                         : String()));
+    statusDisplay.setTooltip ("Status\nAudio device, latency and CPU. Warnings and new versions show up here.");
+    outputMeter.setTooltip ("Output\nLevel of the guitar (G) and voice (V) boards. CLIP stays lit until you tap the meter. "
+                            "The knob is the master volume (double-click: 0 dB).");
+    inputStrip.setTooltip ((voice ? String ("Microphone input") : String ("Guitar input"))
+                           + "\nInput level, gain (double-click: 0 dB) and MUTE. Tap the meter to reset CLIP.");
+}
+
 void MainComponent::refresh()
 {
+    updateTooltips();
+
     const auto dot = String::fromUTF8 ("  ·  ");
     const int chain = viewChain;
     const bool unsaved = engine.hasUnsavedChanges (chain);
@@ -2368,6 +2483,12 @@ void MainComponent::showPluginList()
                                           engine.getDeadMansPedalFile(), &engine.props(), true);
     list->setSize (760, 560);
     launchDialog ("Full plugin list (advanced)", list);
+}
+
+void MainComponent::openSlotEditor (int slot)
+{
+    if (! engine.isSlotEmpty (slot))
+        openPluginWindow (engine.getSlotProcessor (slot));
 }
 
 void MainComponent::openPluginWindow (AudioProcessor* processor)
