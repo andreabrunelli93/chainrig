@@ -2,13 +2,21 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<!-- Google Analytics (GA4) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-B1ND1WX7W7"></script>
+<!-- Google Analytics (GA4): caricato solo dopo il consenso (banner in fondo alla pagina) -->
 <script>
   window.dataLayer = window.dataLayer || [];
   function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-  gtag('config', 'G-B1ND1WX7W7');
+  window.loadAnalytics = function () {
+    if (window.gaLoaded) return;
+    window.gaLoaded = true;
+    var s = document.createElement('script');
+    s.async = true;
+    s.src = 'https://www.googletagmanager.com/gtag/js?id=G-B1ND1WX7W7';
+    document.head.appendChild(s);
+    gtag('js', new Date());
+    gtag('config', 'G-B1ND1WX7W7', { anonymize_ip: true });
+  };
+  try { if (localStorage.getItem('chainrig-consent') === 'granted') window.loadAnalytics(); } catch (e) {}
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ChainRig – analog pedals modelled from their circuits, in a free live rig</title>
@@ -242,6 +250,15 @@
   footer { border-top: 1px solid var(--line); padding: 44px 0 60px; color: var(--muted); font-size: 14px; }
   footer p { margin: 0 0 10px; max-width: 62em; }
   footer .coffee { margin-bottom: 20px; }
+
+  .consent { position: fixed; left: 16px; right: 16px; bottom: 16px; z-index: 50; max-width: 560px; margin: 0 auto; display: none; gap: 14px 18px; align-items: center; flex-wrap: wrap; background: rgba(21,23,26,.96); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid #33363c; border-radius: 16px; padding: 16px 18px; box-shadow: 0 20px 60px rgba(0,0,0,.6); font-size: 14.5px; color: #c7c5bf; }
+  .consent.show { display: flex; animation: rise .45s cubic-bezier(.2,.7,.2,1); }
+  @keyframes rise { from { opacity: 0; transform: translateY(20px); } }
+  .consent p { margin: 0; flex: 1 1 260px; line-height: 1.5; }
+  .consent .act { display: flex; gap: 8px; }
+  .consent button { font: 700 14px/1 var(--sans); padding: 11px 16px; border-radius: 9px; cursor: pointer; border: 1px solid var(--line); background: var(--panel2); color: var(--text); }
+  .consent button.yes { background: var(--amber); border-color: var(--amber); color: #1a1205; }
+  .linkbtn { background: none; border: 0; padding: 0; font: inherit; color: var(--amber); text-decoration: underline; cursor: pointer; }
 
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -649,7 +666,7 @@
     <a class="coffee lg" href="https://buymeacoffee.com/andreabrunelli"><img src="img/coffee.png" alt="" width="26" height="26">Buy me a coffee</a>
     <p>ChainRig is made by Andrea Brunelli and released under the <a href="https://github.com/andreabrunelli93/chainrig/blob/master/LICENSE">GNU AGPL-3.0</a>. It is built on <a href="https://juce.com">JUCE</a> and <a href="https://github.com/sdatkinson/NeuralAmpModelerCore">NeuralAmpModelerCore</a>.</p>
     <p>Product names of the reference pedals are trademarks of their respective owners and are used only to identify the circuits the built-in models are based on. ChainRig is not affiliated with or endorsed by them, and the pedal artwork is original. VST is a trademark of Steinberg Media Technologies GmbH.</p>
-    <p><a href="https://github.com/andreabrunelli93/chainrig">GitHub</a> · <a href="https://github.com/andreabrunelli93/chainrig/releases">Releases</a> · <a href="https://github.com/andreabrunelli93/chainrig/blob/master/CHANGELOG.md">Changelog</a> · <a href="https://github.com/andreabrunelli93/chainrig/issues">Report a problem</a> · <a href="https://buymeacoffee.com/andreabrunelli">Buy me a coffee</a></p>
+    <p><a href="https://github.com/andreabrunelli93/chainrig">GitHub</a> · <a href="https://github.com/andreabrunelli93/chainrig/releases">Releases</a> · <a href="https://github.com/andreabrunelli93/chainrig/blob/master/CHANGELOG.md">Changelog</a> · <a href="https://github.com/andreabrunelli93/chainrig/issues">Report a problem</a> · <button type="button" class="linkbtn" id="cookie-settings">Cookie settings</button> · <a href="https://buymeacoffee.com/andreabrunelli">Buy me a coffee</a></p>
   </div>
 </footer>
 
@@ -847,6 +864,37 @@
       t.addEventListener('pointerleave', () => { t.classList.remove('live'); t.style.setProperty('--rx', '0deg'); t.style.setProperty('--ry', '0deg'); });
     });
   }
+})();
+</script>
+
+<div class="consent" id="consent" role="dialog" aria-live="polite" aria-label="Cookie consent">
+  <p>This site uses Google Analytics cookies to count visits, only if you accept. The ChainRig app itself collects no data.</p>
+  <div class="act"><button type="button" id="c-no">Decline</button><button type="button" class="yes" id="c-yes">Accept</button></div>
+</div>
+
+<script>
+(() => {
+  const box = document.getElementById('consent');
+  const KEY = 'chainrig-consent';
+  let choice = null;
+  try { choice = localStorage.getItem(KEY); } catch (e) {}
+  const set = v => {
+    try { localStorage.setItem(KEY, v); } catch (e) {}
+    box.classList.remove('show');
+    if (v === 'granted') window.loadAnalytics();
+    else if (window.gaLoaded) {
+      // consenso ritirato: cancella i cookie di GA e ricarica senza
+      document.cookie.split(';').map(c => c.split('=')[0].trim()).filter(n => n === '_ga' || n.startsWith('_ga_')).forEach(n => {
+        for (const d of ['', '; domain=' + location.hostname, '; domain=.' + location.hostname.split('.').slice(-2).join('.')])
+          document.cookie = n + '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/' + d;
+      });
+      location.reload();
+    }
+  };
+  document.getElementById('c-yes').addEventListener('click', () => set('granted'));
+  document.getElementById('c-no').addEventListener('click', () => set('denied'));
+  document.getElementById('cookie-settings').addEventListener('click', () => box.classList.add('show'));
+  if (choice !== 'granted' && choice !== 'denied') setTimeout(() => box.classList.add('show'), 900);
 })();
 </script>
 </body>
