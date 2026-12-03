@@ -79,7 +79,7 @@
   .top .wrap { display: flex; align-items: center; gap: 24px; height: 60px; }
   .brand { display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-weight: 700; letter-spacing: .02em; }
   .brand img { width: 30px; height: 30px; }
-  nav { margin-left: auto; display: flex; gap: 22px; font-size: 15px; }
+  nav { margin-left: auto; display: flex; align-items: center; gap: 22px; font-size: 15px; }
   nav a { color: var(--muted); text-decoration: none; }
   nav a:hover { color: var(--text); }
   @media (max-width: 640px) { nav a.opt { display: none; } }
@@ -135,6 +135,23 @@
   summary { cursor: pointer; font-weight: 600; }
   details p { color: var(--muted); margin: 10px 0 0; }
 
+  .coffee {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: #ffdd00; color: #1a1205; text-decoration: none;
+    font-weight: 700; border-radius: 10px; border: 1px solid #ffdd00;
+  }
+  .coffee:hover { background: #ffe74d; color: #1a1205; }
+  .coffee img { width: 22px; height: 22px; border-radius: 5px; }
+  .coffee.sm { font-size: 14px; padding: 6px 12px 6px 7px; border-radius: 8px; }
+  .coffee.sm img { width: 20px; height: 20px; }
+  .coffee.lg { font-size: 16px; padding: 13px 22px 13px 14px; }
+  .coffee.lg img { width: 26px; height: 26px; }
+  nav a.coffee, nav a.coffee:hover { color: #1a1205; }
+  @media (max-width: 420px) { .coffee.sm span { display: none; } }
+  .support { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 32px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 28px 30px; }
+  .support h2 { margin-bottom: 6px; }
+  .support p { margin: 0; color: var(--muted); max-width: 40em; }
+  footer .coffee { margin-bottom: 18px; }
   footer { border-top: 1px solid var(--line); padding: 40px 0 56px; color: var(--muted); font-size: 14px; }
   footer p { margin: 0 0 10px; max-width: 60em; }
 </style>
@@ -149,6 +166,7 @@
       <a class="opt" href="#pedals">Pedals</a>
       <a class="opt" href="#start">Get started</a>
       <a href="https://github.com/andreabrunelli93/chainrig">GitHub</a>
+      <a class="coffee sm" href="https://buymeacoffee.com/andreabrunelli"><img src="img/coffee.png" alt="" width="20" height="20"><span>Buy me a coffee</span></a>
     </nav>
   </div>
 </header>
@@ -163,7 +181,7 @@
         <a class="btn primary" href="https://github.com/andreabrunelli93/chainrig/releases/latest">Download for Windows or macOS</a>
         <a class="btn" href="https://github.com/andreabrunelli93/chainrig">Source code</a>
       </div>
-      <p class="small">AGPL-3.0 · no account, no installer, nothing sent anywhere</p>
+      <p class="small">AGPL-3.0 · no account, no installer, nothing sent anywhere · free forever, <a href="https://buymeacoffee.com/andreabrunelli">tips welcome</a></p>
       <img class="shot" src="img/screenshot.jpg" width="1600" height="1020"
            alt="ChainRig main screen: a signal chain of built-in pedals and a NAM amp, input and output meters, and four large footswitches">
     </div>
@@ -273,6 +291,18 @@
     </div>
   </section>
 
+  <section id="support">
+    <div class="wrap">
+      <div class="support">
+        <div>
+          <h2>Free, and staying free</h2>
+          <p>ChainRig has no paid version, no ads and no account. If it helps you on stage, a coffee keeps the new pedals coming.</p>
+        </div>
+        <a class="coffee lg" href="https://buymeacoffee.com/andreabrunelli"><img src="img/coffee.png" alt="" width="26" height="26">Buy me a coffee</a>
+      </div>
+    </div>
+  </section>
+
   <section id="faq">
     <div class="wrap">
       <h2>Questions</h2>
@@ -287,9 +317,10 @@
 
 <footer>
   <div class="wrap">
+    <a class="coffee lg" href="https://buymeacoffee.com/andreabrunelli"><img src="img/coffee.png" alt="" width="26" height="26">Buy me a coffee</a>
     <p>ChainRig is made by Andrea Brunelli and released under the <a href="https://github.com/andreabrunelli93/chainrig/blob/master/LICENSE">GNU AGPL-3.0</a>. It is built on <a href="https://juce.com">JUCE</a> and <a href="https://github.com/sdatkinson/NeuralAmpModelerCore">NeuralAmpModelerCore</a>.</p>
     <p>Product names of the reference pedals are trademarks of their respective owners and are used only to identify the circuits the built-in models are based on. ChainRig is not affiliated with or endorsed by them. VST is a trademark of Steinberg Media Technologies GmbH.</p>
-    <p><a href="https://github.com/andreabrunelli93/chainrig">GitHub</a> · <a href="https://github.com/andreabrunelli93/chainrig/releases">Releases</a> · <a href="https://github.com/andreabrunelli93/chainrig/blob/master/CHANGELOG.md">Changelog</a> · <a href="https://github.com/andreabrunelli93/chainrig/issues">Report a problem</a></p>
+    <p><a href="https://github.com/andreabrunelli93/chainrig">GitHub</a> · <a href="https://github.com/andreabrunelli93/chainrig/releases">Releases</a> · <a href="https://github.com/andreabrunelli93/chainrig/blob/master/CHANGELOG.md">Changelog</a> · <a href="https://github.com/andreabrunelli93/chainrig/issues">Report a problem</a> · <a href="https://buymeacoffee.com/andreabrunelli">Buy me a coffee</a></p>
   </div>
 </footer>
 
