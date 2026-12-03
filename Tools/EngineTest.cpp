@@ -32,19 +32,21 @@ namespace
     //==============================================================================
     struct FakeDevice final : public AudioIODevice
     {
-        FakeDevice() : AudioIODevice ("Test device", "Test") {}
+        // "Monitor": come un monitor HDMI/DisplayPort, 2 uscite e nessun ingresso
+        explicit FakeDevice (const String& deviceName = "Test device") : AudioIODevice (deviceName, "Test"), monitor (deviceName == "Monitor") {}
         ~FakeDevice() override   { stop(); }
 
-        StringArray getOutputChannelNames() override   { return { "Out 1", "Out 2", "Out 3", "Out 4" }; }
-        StringArray getInputChannelNames() override    { return { "In 1", "In 2" }; }
+        StringArray getOutputChannelNames() override   { return monitor ? StringArray { "Out 1", "Out 2" } : StringArray { "Out 1", "Out 2", "Out 3", "Out 4" }; }
+        StringArray getInputChannelNames() override    { return monitor ? StringArray() : StringArray { "In 1", "In 2" }; }
+        const bool monitor;
         Array<double> getAvailableSampleRates() override { return { sampleRate }; }
         Array<int> getAvailableBufferSizes() override  { return { blockSize }; }
         int getDefaultBufferSize() override            { return blockSize; }
 
         String open (const BigInteger& ins, const BigInteger& outs, double, int) override
         {
-            activeIns = ins;
-            activeOuts = outs;
+            activeIns = monitor ? BigInteger() : ins & BigInteger (3);
+            activeOuts = outs & BigInteger (monitor ? 3 : 15);
             opened = true;
             return {};
         }
@@ -115,14 +117,14 @@ namespace
     {
         FakeType() : AudioIODeviceType ("Test") {}
         void scanForDevices() override                                   {}
-        StringArray getDeviceNames (bool) const override                 { return { "Test device" }; }
+        StringArray getDeviceNames (bool) const override                 { return { "Test device", "Monitor" }; }
         int getDefaultDeviceIndex (bool) const override                  { return 0; }
-        int getIndexOfDevice (AudioIODevice*, bool) const override       { return 0; }
+        int getIndexOfDevice (AudioIODevice* d, bool) const override     { return d != nullptr && d->getName() == "Monitor" ? 1 : 0; }
         bool hasSeparateInputsAndOutputs() const override                { return false; }
 
-        AudioIODevice* createDevice (const String&, const String&) override
+        AudioIODevice* createDevice (const String& outputName, const String&) override
         {
-            currentDevice = new FakeDevice();
+            currentDevice = new FakeDevice (outputName.isNotEmpty() ? outputName : String ("Test device"));
             return currentDevice;
         }
     };
@@ -291,6 +293,39 @@ int main (int argc, char** argv)
             auto out = run (signals (n, guitar, voice));
             const auto sum = [&] (int i) { return guitar (i) + voice (i); };
             expect (maxDiff (out, 0, sum) < 1.0e-6f && maxDiff (out, 1, sum) < 1.0e-6f, "outputs 1-2 = guitar + voice");
+        }
+
+        //==========================================================================
+        std::cout << "Switch to a device without inputs and back" << std::endl;
+        {
+            const auto switchTo = [&] (const String& name, bool defaults)
+            {
+                auto s = engine.deviceManager.getAudioDeviceSetup();
+                s.inputDeviceName = s.outputDeviceName = name;
+                s.useDefaultInputChannels = s.useDefaultOutputChannels = defaults;
+                const auto e = engine.deviceManager.setAudioDeviceSetup (s, true);
+                pump();
+                return e;
+            };
+
+            expect (switchTo ("Monitor", true).isEmpty() && currentDevice != nullptr && currentDevice->monitor, "switched to a monitor (no inputs)");
+            expect (switchTo ("Test device", true).isEmpty() && currentDevice != nullptr && ! currentDevice->monitor, "back to the interface");
+            std::cout << "        active ins " << currentDevice->activeIns.toString (2) << ", outs " << currentDevice->activeOuts.toString (2) << std::endl;
+
+            auto out = run (signals (n, guitar, voice));
+            const auto sum = [&] (int i) { return guitar (i) + voice (i); };
+            const int settle = blockSize * 8;   // dissolvenze dopo il cambio
+            expect (maxDiff (out, 0, sum, settle) < 1.0e-6f && maxDiff (out, 1, sum, settle) < 1.0e-6f,
+                    "after the switch outputs 1-2 = guitar + voice again (max diff "
+                        + String (jmax (maxDiff (out, 0, sum, settle), maxDiff (out, 1, sum, settle))) + ")");
+
+            // come prima della prova (canali scelti a mano)
+            auto s = engine.deviceManager.getAudioDeviceSetup();
+            s.useDefaultInputChannels = s.useDefaultOutputChannels = false;
+            s.inputChannels.clear();  s.inputChannels.setRange (0, 2, true);
+            s.outputChannels.clear(); s.outputChannels.setRange (0, 2, true);
+            engine.deviceManager.setAudioDeviceSetup (s, true);
+            pump();
         }
 
         //==========================================================================

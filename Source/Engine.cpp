@@ -3,6 +3,7 @@
 #include "PluginScanner.h"
 #include "Paths.h"
 #include "BuiltIns.h"
+#include "NamProcessor.h"
 #include "Pedals/PedalProcessor.h"
 
 using namespace juce;
@@ -223,6 +224,18 @@ Engine::Engine()
     addDefaultFormatsToManager (formatManager);
     formatManager.addFormat (std::make_unique<BuiltInPluginFormat>());   // posti integrati (NAM, pedali)
 
+    // la finestra dei file del posto NAM riparte dall'ultima cartella usata, anche dopo un riavvio
+    NamProcessor::folderMemory.get = [this] (bool model)
+    {
+        const auto path = props().getValue (model ? "lastCaptureFolder" : "lastIrFolder");
+        return File::isAbsolutePath (path) ? File (path) : File();
+    };
+    NamProcessor::folderMemory.set = [this] (bool model, const File& folder)
+    {
+        props().setValue (model ? "lastCaptureFolder" : "lastIrFolder", folder.getFullPathName());
+        props().saveIfNeeded();
+    };
+
     if (auto xml = props().getXmlValue ("pluginList"))
         knownPlugins.recreateFromXml (*xml);
 
@@ -323,6 +336,7 @@ Engine::Engine()
 
 Engine::~Engine()
 {
+    NamProcessor::folderMemory = {};
     stopTimer();
     saveSettings();
     getRecoveryFile().deleteFile();   // chiusura normale: niente da ripristinare
@@ -1645,8 +1659,14 @@ void Engine::updateDeviceInfo()
     const int totalLatency = deviceBufferSize * 2 + device->getInputLatencyInSamples() + device->getOutputLatencyInSamples();
     deviceLatencyMs = deviceSampleRate > 0 ? 1000.0 * totalLatency / deviceSampleRate : 0.0;
 
+    // canali attivi della scheda e del grafo: se non coincidono, la catena non arriva alle uscite
+    const auto graphIns  = [this] { auto* n = graph.getNodeForId (inputNode);  return n != nullptr ? n->getProcessor()->getTotalNumOutputChannels() : -1; }();
+    const auto graphOuts = [this] { auto* n = graph.getNodeForId (outputNode); return n != nullptr ? n->getProcessor()->getTotalNumInputChannels()  : -1; }();
+
     PluginScanner::log ("AUDIO  start: " + deviceName + ", " + String (deviceSampleRate, 0) + " Hz, buffer "
-                        + String (deviceBufferSize) + ", latency " + String (deviceLatencyMs, 1) + " ms");
+                        + String (deviceBufferSize) + ", latency " + String (deviceLatencyMs, 1) + " ms, in "
+                        + device->getActiveInputChannels().toString (2) + " out " + device->getActiveOutputChannels().toString (2)
+                        + ", graph " + String (graphIns) + " in " + String (graphOuts) + " out");
 }
 
 void Engine::checkAudioHealth()

@@ -11,7 +11,9 @@ class MainComponent;
 /** Un posto della catena visibile (chitarra o voce): numero, disegno del pedale (o della testata, della
     cartuccia, della scatola del tipo), nome, stato (attivo / bypass / spento).
     `index` è la posizione sullo schermo (0-9); slot() il posto vero nel motore. */
-class SlotView final : public juce::Component
+class SlotView final : public juce::Component,
+                       public juce::TooltipClient,
+                       private juce::Timer
 {
 public:
     SlotView (MainComponent& o, int i) : owner (o), index (i) {}
@@ -20,6 +22,8 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;   // trascinare = spostare il posto
     void mouseUp (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;   // col mouse: apre l'editor del plugin
+    juce::String getTooltip() override;
 
     /** Dal timer: ridisegna se le manopole del pedale integrato sono cambiate (finestra, preset, MIDI). */
     void repaintIfKnobsChanged();
@@ -30,6 +34,7 @@ public:
 private:
     void paintArt (juce::Graphics&, juce::Rectangle<float> area, bool active);
     juce::String getKnobState() const;
+    void timerCallback() override;   // nessun secondo clic arrivato: menu del posto
 
     MainComponent& owner;
     const int index;
@@ -40,12 +45,14 @@ private:
 
 //==============================================================================
 /** Uno dei 4 pedali grandi della catena visibile: LED, nome, posti controllati e CC. */
-class BigButton final : public juce::Component
+class BigButton final : public juce::Component,
+                        public juce::TooltipClient
 {
 public:
     BigButton (MainComponent& o, int i) : owner (o), index (i) {}
     int button() const;   // il pedale vero nel motore
     void paint (juce::Graphics&) override;
+    juce::String getTooltip() override;
     void mouseDown (const juce::MouseEvent&) override;   // reagisce al tocco, non al rilascio
     void mouseUp (const juce::MouseEvent&) override;     // solo per il modo kill (muto finché è premuto)
 
@@ -56,7 +63,8 @@ private:
 
 //==============================================================================
 /** Preset: freccia indietro | numero e nome | freccia avanti, in un unico pannello. */
-class PresetSelector final : public juce::Component
+class PresetSelector final : public juce::Component,
+                             public juce::SettableTooltipClient
 {
 public:
     std::function<void()> onPrev, onNext, onMenu;
@@ -80,7 +88,8 @@ private:
 //==============================================================================
 /** Interruttore GUITAR | VOICE al posto del vecchio TAP: la metà accesa è la pedaliera mostrata.
     Sulla metà VOICE: MUTED se il microfono è muto (si vede anche dalla chitarra), NO INPUT se è spento. */
-class ChainSwitch final : public juce::Component
+class ChainSwitch final : public juce::Component,
+                          public juce::SettableTooltipClient
 {
 public:
     std::function<void (int chain)> onSelect;
@@ -96,7 +105,8 @@ private:
 
 //==============================================================================
 /** Scheda audio e latenza, su due righe compatte allineate a destra. */
-class StatusDisplay final : public juce::Component
+class StatusDisplay final : public juce::Component,
+                            public juce::SettableTooltipClient
 {
 public:
     std::function<void()> onClick;   // tocco sulla seconda riga quando mostra un avviso
@@ -114,7 +124,7 @@ private:
 /** Barra laterale con il livello d'uscita delle due catene (G chitarra, V voce, dopo il volume generale),
     la tenuta del picco, la spia CLIP e la manopola del volume generale. Spia e picco sono quelli
     dell'uscita vera (la somma). La spia resta accesa finché non la tocchi. */
-class OutputMeter final : public juce::Component, private juce::Timer
+class OutputMeter final : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
 {
 public:
     explicit OutputMeter (Engine&);
@@ -137,7 +147,7 @@ private:
 //==============================================================================
 /** Barra a sinistra: livello d'ingresso (dopo il gain) con spia CLIP, manopola del gain e MUTE,
     della catena visibile (chitarra o microfono). */
-class InputStrip final : public juce::Component, private juce::Timer
+class InputStrip final : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
 {
 public:
     explicit InputStrip (Engine&);
@@ -214,6 +224,7 @@ public:
     Palette::ChainColours getColours() const { return Palette::forChain (viewChain); }
 
     void showSlotMenu (int slot);       // posto vero (indice globale)
+    void openSlotEditor (int slot);     // finestra del plugin del posto (se c'è)
 
     // Trascinamento dei posti (coordinate di MainComponent)
     void slotDragStarted (int slot, juce::Point<int> grabOffset);
@@ -246,6 +257,7 @@ private:
     void toggleRecording();
     void updateRecButton();
     void updateStatus();
+    void updateTooltips();   // testi dei suggerimenti che dipendono dai CC e dalla catena mostrata
 
     /** Esegue `switchPreset` subito, oppure prima chiede se salvare le modifiche di ognuna delle catene
         che cambieranno (una canzone della scaletta può cambiare anche la voce). */
@@ -298,6 +310,7 @@ private:
         juce::Image logo;
     } coffeeButton;
     InputStrip inputStrip { engine };
+    juce::TooltipWindow tooltipWindow { nullptr, 700 };   // suggerimenti al passaggio del mouse (non col dito), finestra propria
 
     std::map<juce::AudioProcessor*, std::unique_ptr<PluginWindow>> pluginWindows;
     std::unique_ptr<juce::AlertWindow> textInput;

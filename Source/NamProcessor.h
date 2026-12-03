@@ -29,6 +29,17 @@ public:
         (preset portati da un altro computer). */
     static juce::File getTonesFolder();
 
+    /** Ultima cartella da cui l'utente ha scelto una cattura (model) o una IR: la finestra dei file
+        riparte da lì. La memoria è di chi ospita (Engine la salva nelle impostazioni, chiavi
+        lastCaptureFolder / lastIrFolder); senza (strumenti di prova) non ricorda niente. */
+    struct FolderMemory
+    {
+        std::function<juce::File (bool model)> get;
+        std::function<void (bool model, const juce::File&)> set;
+    };
+    static FolderMemory folderMemory;
+    static juce::File getStartFolder (bool model, const juce::File& current);
+
     //==============================================================================
     /** Thread dell'interfaccia. Restituisce false (e spiega in error) se il file non si carica. */
     bool loadModel (const juce::File&, juce::String& error);

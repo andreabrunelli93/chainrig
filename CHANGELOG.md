@@ -9,9 +9,13 @@ All notable changes to ChainRig. Versions follow [semantic versioning](https://s
 - Vocal Tune: light live pitch correction for the voice (Speed, Amount, Key, Scale) that keeps vibrato and adds only a few milliseconds of delay, under **Built-in effects → Voice**.
 - Vocal Doubler: double tracker for the voice with Double, Detune, Time and Width, under **Built-in effects → Voice**.
 - Duck knob on DD-3 and HugeSky: the echoes or the reverb step back while you sing or play and come back in the pauses. At 0 (default) nothing changes.
+- Double-click a slot (with a mouse) to open its plugin editor. A single click still opens the slot menu; with touch the menu opens right away as before.
+- Hints: hold the mouse over buttons, slots, footswitches and meters to see what they do and their MIDI CC.
 - Vocal Strip: channel strip for the voice board with Low Cut, a one-knob compressor, De-Ess and a four-band EQ (Low, Mid Freq, Mid, Presence, Air), under **Built-in effects → Voice**.
 
 ### Changed
+- The NAM slot's file browser opens in the last folder you picked a capture or IR from (remembered across restarts), instead of your home folder.
+- Footswitches with no slots assigned show their label dimmed and "tap EDIT to assign".
 - TAP moved above the board, next to the chain summary.
 - The output meter shows one bar per board (guitar, voice) instead of left/right.
 - Latency alignment: a chain or a ringing tail that has latency (for example a built-in pedal with oversampling) no longer delays the other sounds at the output.
