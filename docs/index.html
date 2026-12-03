@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ChainRig – free live VST3 host and pedalboard for guitarists</title>
-<meta name="description" content="ChainRig is a free, open-source live VST3 host for guitar and voice: a 10-slot chain, 4 touch footswitches, tuner, MIDI foot controller support, NAM captures and 28 built-in pedal models. Windows (ASIO) and macOS.">
+<title>ChainRig – analog pedals modelled from their circuits, in a free live rig</title>
+<meta name="description" content="28 guitar pedals rebuilt from their schematics, simulated component by component and measured against NAM captures of the real units: Klon, Tube Screamer, Big Muff, RAT, Cry Baby and more. Free, open-source live VST3 host for Windows and macOS.">
 <link rel="canonical" href="https://andreabrunelli93.github.io/chainrig/">
 <meta name="robots" content="index, follow">
-<meta name="theme-color" content="#0f1012">
+<meta name="theme-color" content="#0c0d0f">
 <link rel="icon" href="img/logo.svg" type="image/svg+xml">
 <link rel="icon" href="img/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ChainRig">
-<meta property="og:title" content="ChainRig – free live VST3 host and pedalboard for guitarists">
-<meta property="og:description" content="A touch pedalboard for the stage: 10 VST3 slots, 4 big footswitches, tuner, MIDI, NAM captures and 28 built-in pedals modelled from their circuits. Free and open source.">
+<meta property="og:title" content="ChainRig – analog pedals modelled from their circuits">
+<meta property="og:description" content="28 pedals simulated from their schematics and measured against NAM captures of the real units, in a free live rig with VST3 slots, touch footswitches, tuner and MIDI.">
 <meta property="og:url" content="https://andreabrunelli93.github.io/chainrig/">
 <meta property="og:image" content="https://andreabrunelli93.github.io/chainrig/img/og.jpg">
 <meta property="og:image:width" content="1200">
@@ -28,9 +28,9 @@
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "name": "ChainRig",
-  "description": "Free, open-source live VST3 host and pedalboard for guitarists and singers, with a touch interface, tuner, MIDI foot controller support, Neural Amp Modeler captures and built-in analog pedal models.",
+  "description": "Free, open-source live rig for guitarists: 28 built-in pedals modelled from their analog circuits and measured against NAM captures, a 10-slot VST3 chain, touch footswitches, tuner and MIDI foot controller support.",
   "applicationCategory": "MultimediaApplication",
-  "applicationSubCategory": "Audio plugin host",
+  "applicationSubCategory": "Guitar effects and audio plugin host",
   "operatingSystem": "Windows 10, Windows 11, macOS",
   "url": "https://andreabrunelli93.github.io/chainrig/",
   "downloadUrl": "https://github.com/andreabrunelli93/chainrig/releases/latest",
@@ -46,101 +46,50 @@
 
 <style>
   :root {
-    --bg: #0f1012;
-    --panel: #17191c;
-    --line: #2a2d32;
-    --text: #e8e6e1;
-    --muted: #a3a29d;
+    --bg: #0c0d0f;
+    --panel: #15171a;
+    --panel2: #1b1e22;
+    --line: #272a2f;
+    --text: #ecebe6;
+    --muted: #a19f99;
     --amber: #f2a93b;
+    --amber-hi: #ffc66e;
+    --green: #7fd99a;
     --blue: #5aa9f0;
     --sans: "Avenir Next", "Segoe UI", "Bahnschrift", system-ui, -apple-system, sans-serif;
     --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; }
-  body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    font: 17px/1.6 var(--sans);
-    -webkit-font-smoothing: antialiased;
-  }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.6 var(--sans); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
   a { color: var(--amber); }
-  a:hover { color: #ffc56b; }
+  a:hover { color: var(--amber-hi); }
   img { max-width: 100%; height: auto; display: block; }
-  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
+  .eyebrow { font: 600 12.5px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--amber); }
+  h1, h2, h3 { letter-spacing: -.01em; }
+  h2 { font-size: clamp(28px, 4.4vw, 44px); line-height: 1.1; margin: 14px 0 14px; }
+  .section-lead { color: var(--muted); max-width: 46em; margin: 0 0 40px; font-size: 18px; }
+  code { font-family: var(--mono); font-size: .88em; background: #212328; padding: 2px 6px; border-radius: 5px; }
 
-  header.top {
-    position: sticky; top: 0; z-index: 10;
-    background: rgba(15, 16, 18, .88);
-    backdrop-filter: blur(10px);
-    border-bottom: 1px solid var(--line);
-  }
-  .top .wrap { display: flex; align-items: center; gap: 24px; height: 60px; }
+  /* intestazione */
+  header.top { position: sticky; top: 0; z-index: 20; background: rgba(12,13,15,.82); backdrop-filter: blur(12px) saturate(1.4); -webkit-backdrop-filter: blur(12px) saturate(1.4); border-bottom: 1px solid var(--line); }
+  .top .wrap { display: flex; align-items: center; gap: 24px; height: 62px; }
   .brand { display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-weight: 700; letter-spacing: .02em; }
   .brand img { width: 30px; height: 30px; }
   nav { margin-left: auto; display: flex; align-items: center; gap: 22px; font-size: 15px; }
   nav a { color: var(--muted); text-decoration: none; }
   nav a:hover { color: var(--text); }
-  @media (max-width: 640px) { nav a.opt { display: none; } }
+  @media (max-width: 760px) { nav a.opt { display: none; } }
 
-  .hero { padding: 72px 0 40px; text-align: center; }
-  .eyebrow { font: 600 13px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--amber); }
-  h1 { font-size: clamp(34px, 6vw, 58px); line-height: 1.08; margin: 18px auto 18px; max-width: 16ch; letter-spacing: -.01em; }
-  .lead { font-size: clamp(17px, 2.2vw, 20px); color: var(--muted); max-width: 46em; margin: 0 auto; }
-  .cta { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin: 32px 0 14px; }
-  .btn {
-    display: inline-flex; align-items: center; gap: 10px;
-    padding: 14px 22px; border-radius: 10px;
-    font-weight: 700; text-decoration: none; font-size: 16px;
-    border: 1px solid var(--line); color: var(--text); background: var(--panel);
-  }
-  .btn.primary { background: var(--amber); border-color: var(--amber); color: #1a1205; }
-  .btn.primary:hover { background: #ffbb55; color: #1a1205; }
-  .btn:hover { color: var(--text); border-color: #444; }
-  .small { font-size: 14px; color: var(--muted); }
-
-  .shot { margin: 36px auto 0; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0,0,0,.55); }
-
-  section { padding: 72px 0; border-top: 1px solid var(--line); }
-  h2 { font-size: clamp(26px, 4vw, 36px); line-height: 1.15; margin: 0 0 12px; }
-  .section-lead { color: var(--muted); max-width: 44em; margin: 0 0 36px; }
-
-  .grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 22px 22px 18px; }
-  .card h3 { margin: 0 0 6px; font-size: 18px; }
-  .card p { margin: 0; color: var(--muted); font-size: 15.5px; }
-
-  .pedals-img { border-radius: 12px; border: 1px solid var(--line); margin: 0 0 36px; }
-  .cats { display: grid; gap: 18px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
-  .cat h3 { font: 600 13px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--amber); margin: 0 0 10px; }
-  .cat ul { list-style: none; margin: 0; padding: 0; }
-  .cat li { padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 15.5px; color: var(--muted); }
-  .cat li:last-child { border-bottom: 0; }
-  .cat li b { color: var(--text); font-weight: 600; }
-  .voice h3 { color: var(--blue); }
-  .soon { font: 600 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--blue); border: 1px solid currentColor; border-radius: 99px; padding: 3px 8px; margin-left: 6px; vertical-align: 2px; white-space: nowrap; }
-
-  .steps { counter-reset: s; list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
-  .steps li { counter-increment: s; position: relative; padding: 18px 20px 18px 64px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
-  .steps li::before {
-    content: counter(s); position: absolute; left: 20px; top: 18px;
-    width: 28px; height: 28px; border-radius: 50%;
-    background: var(--amber); color: #1a1205; font-weight: 800; font-size: 15px;
-    display: grid; place-items: center;
-  }
-  code { font-family: var(--mono); font-size: .88em; background: #222428; padding: 2px 6px; border-radius: 5px; }
-
-  details { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; margin-bottom: 12px; }
-  summary { cursor: pointer; font-weight: 600; }
-  details p { color: var(--muted); margin: 10px 0 0; }
-
-  .coffee {
-    display: inline-flex; align-items: center; gap: 8px;
-    background: #ffdd00; color: #1a1205; text-decoration: none;
-    font-weight: 700; border-radius: 10px; border: 1px solid #ffdd00;
-  }
-  .coffee:hover { background: #ffe74d; color: #1a1205; }
+  /* pulsanti */
+  .btn { display: inline-flex; align-items: center; gap: 10px; padding: 14px 22px; border-radius: 11px; font-weight: 700; text-decoration: none; font-size: 16px; border: 1px solid var(--line); color: var(--text); background: var(--panel); transition: transform .15s, box-shadow .2s, background .2s; }
+  .btn:hover { color: var(--text); border-color: #444; transform: translateY(-1px); }
+  .btn.primary { background: var(--amber); border-color: var(--amber); color: #1a1205; box-shadow: 0 0 0 0 rgba(242,169,59,.5); animation: ping 3.2s ease-out infinite; }
+  .btn.primary:hover { background: var(--amber-hi); color: #1a1205; }
+  @keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(242,169,59,.45); } 70%, 100% { box-shadow: 0 0 0 16px rgba(242,169,59,0); } }
+  .coffee { display: inline-flex; align-items: center; gap: 8px; background: #ffdd00; color: #1a1205; text-decoration: none; font-weight: 700; border-radius: 10px; border: 1px solid #ffdd00; transition: transform .15s, background .2s; }
+  .coffee:hover { background: #ffe74d; color: #1a1205; transform: translateY(-1px) rotate(-1deg); }
   .coffee img { width: 22px; height: 22px; border-radius: 5px; }
   .coffee.sm { font-size: 14px; padding: 6px 12px 6px 7px; border-radius: 8px; }
   .coffee.sm img { width: 20px; height: 20px; }
@@ -148,12 +97,149 @@
   .coffee.lg img { width: 26px; height: 26px; }
   nav a.coffee, nav a.coffee:hover { color: #1a1205; }
   @media (max-width: 420px) { .coffee.sm span { display: none; } }
-  .support { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 32px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 28px 30px; }
-  .support h2 { margin-bottom: 6px; }
+
+  /* hero */
+  .hero { position: relative; padding: 70px 0 90px; overflow: hidden; }
+  #scope { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .8; pointer-events: none; }
+  .hero::after { content: ""; position: absolute; inset: 0; background: radial-gradient(70% 60% at 30% 40%, rgba(12,13,15,.2), rgba(12,13,15,.92) 75%); pointer-events: none; }
+  .hero .wrap { position: relative; z-index: 1; display: grid; grid-template-columns: 1.08fr .92fr; gap: 40px; align-items: center; }
+  h1 { font-size: clamp(38px, 6.2vw, 70px); line-height: 1.02; margin: 18px 0 20px; }
+  h1 em { font-style: normal; background: linear-gradient(100deg, var(--amber) 10%, #ffe0a8 45%, var(--amber) 80%); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shine 6s linear infinite; }
+  @keyframes shine { to { background-position: -220% 0; } }
+  .lead { font-size: clamp(17px, 2vw, 20px); color: #c7c5bf; max-width: 34em; margin: 0; }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; margin: 32px 0 14px; }
+  .small { font-size: 14px; color: var(--muted); }
+  .fan { position: relative; height: 520px; perspective: 1200px; }
+  .fan .ped { position: absolute; top: 50%; left: 50%; width: 196px; margin: -175px 0 0 -98px; border-radius: 16px; box-shadow: 0 40px 70px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.04); animation: float 7s ease-in-out infinite; transform-origin: 50% 120%; }
+  .fan .ped img { border-radius: 16px; }
+  .fan .ped .led { position: absolute; left: 50%; top: 4.4%; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: radial-gradient(circle, rgba(255,70,50,.95), rgba(255,40,30,.35) 40%, transparent 70%); mix-blend-mode: screen; animation: led 2.4s ease-in-out infinite; }
+  .fan .p1 { --r: -14deg; --x: -118px; --y: 26px; animation-delay: -2s; z-index: 1; }
+  .fan .p2 { --r: 0deg; --x: 0px; --y: -14px; z-index: 3; animation-delay: -4s; }
+  .fan .p3 { --r: 13deg; --x: 118px; --y: 30px; animation-delay: -1s; z-index: 2; }
+  .fan .p1 .led { animation-delay: -.8s; } .fan .p3 .led { animation-delay: -1.6s; }
+  @keyframes float { 0%, 100% { transform: translate(var(--x), var(--y)) rotate(var(--r)); } 50% { transform: translate(var(--x), calc(var(--y) - 16px)) rotate(calc(var(--r) * 1.12)); } }
+  @keyframes led { 0%, 100% { opacity: .55; transform: scale(.85); } 50% { opacity: 1; transform: scale(1.25); } }
+  @media (max-width: 900px) {
+    .hero .wrap { grid-template-columns: 1fr; }
+    .fan { height: 400px; transform: scale(.8); margin: -20px 0 -40px; }
+  }
+
+  /* sezioni */
+  section { position: relative; padding: 96px 0; border-top: 1px solid var(--line); }
+  .reveal { opacity: 0; transform: translateY(28px); transition: opacity .7s cubic-bezier(.2,.7,.2,1) var(--d, 0ms), transform .7s cubic-bezier(.2,.7,.2,1) var(--d, 0ms); }
+  .reveal.in { opacity: 1; transform: none; }
+
+  /* dal circuito al suono */
+  .lab { display: grid; grid-template-columns: 1.15fr .85fr; gap: 28px; align-items: stretch; }
+  .bench { background: linear-gradient(180deg, #121417, #0f1113); border: 1px solid var(--line); border-radius: 18px; padding: 22px; display: grid; gap: 16px; }
+  .bench .bar { display: flex; justify-content: space-between; align-items: center; font: 600 12px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .bench .bar b { color: var(--amber); font-weight: 600; }
+  #schem { width: 100%; height: auto; }
+  #schem .wire { fill: none; stroke: #8c8a84; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: var(--len); stroke-dashoffset: var(--len); }
+  #schem.in .wire { transition: stroke-dashoffset 1.6s cubic-bezier(.6,.1,.2,1) var(--wd, 0s); stroke-dashoffset: 0; }
+  #schem .flow { fill: none; stroke: var(--amber); stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 2 16; opacity: 0; filter: drop-shadow(0 0 4px rgba(242,169,59,.9)); }
+  #schem.in .flow { opacity: .9; transition: opacity .6s 2s; animation: flow 1.1s linear infinite; }
+  @keyframes flow { to { stroke-dashoffset: -18; } }
+  #schem text { font: 600 13px var(--mono); fill: #c9c7c1; }
+  #schem text.lbl { fill: var(--muted); font-size: 11.5px; }
+  #schem .part { fill: none; stroke: #d9d6cf; stroke-width: 2; opacity: 0; transition: opacity .5s 1.2s; }
+  #schem.in .part { opacity: 1; }
+  #schem .diode { fill: #d9d6cf; transition: fill .15s, filter .15s; }
+  .scopebox { position: relative; border-radius: 12px; overflow: hidden; background: #0a0b0c; border: 1px solid #22252a; }
+  #scope2 { display: block; width: 100%; height: 190px; }
+  .knob { display: flex; align-items: center; gap: 16px; }
+  .knob label { font: 700 13px/1 var(--mono); letter-spacing: .12em; color: var(--text); }
+  .knob output { font: 600 14px/1 var(--mono); color: var(--amber); min-width: 3.2em; text-align: right; }
+  input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; height: 6px; border-radius: 6px; background: linear-gradient(90deg, var(--amber) var(--p, 50%), #2a2d32 var(--p, 50%)); outline: none; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #555, #1b1c1f 70%); border: 2px solid var(--amber); box-shadow: 0 0 14px rgba(242,169,59,.5); cursor: grab; }
+  input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; background: #1b1c1f; border: 2px solid var(--amber); cursor: grab; }
+  .note { font-size: 13px; color: var(--muted); margin: 0; }
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; counter-reset: s; }
+  .steps li { counter-increment: s; position: relative; padding: 18px 20px 18px 64px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+  .steps li::before { content: counter(s, decimal-leading-zero); position: absolute; left: 18px; top: 19px; font: 700 15px/1 var(--mono); color: var(--amber); }
+  .steps h3 { margin: 0 0 4px; font-size: 17px; }
+  .steps p { margin: 0; color: var(--muted); font-size: 15px; }
+  @media (max-width: 900px) { .lab { grid-template-columns: 1fr; } }
+
+  /* misure */
+  .stats { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); margin-bottom: 28px; }
+  .stat { display: grid; grid-template-columns: 74px 1fr; gap: 18px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px; transition: border-color .3s, transform .3s; }
+  .stat:hover { border-color: rgba(127,217,154,.45); transform: translateY(-3px); }
+  .stat img { border-radius: 8px; box-shadow: 0 10px 24px rgba(0,0,0,.5); }
+  .snum { font: 700 clamp(26px, 3vw, 32px)/1.1 var(--sans); color: var(--green); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .stat h3 { margin: 4px 0 2px; font-size: 16px; }
+  .stat p { margin: 0; color: var(--muted); font-size: 14.5px; line-height: 1.5; }
+  .chart { background: linear-gradient(180deg, #121417, #0f1113); border: 1px solid var(--line); border-radius: 18px; padding: 24px 24px 18px; }
+  .chart-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; align-items: baseline; margin-bottom: 8px; }
+  .chart-head h3 { margin: 0; font-size: 20px; }
+  .legend { display: flex; gap: 18px; font-size: 14px; color: var(--muted); }
+  .legend i { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; }
+  .legend .lc i { border-radius: 50%; background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+  .legend .lm i { background: var(--green); transform: rotate(45deg) scale(.85); }
+  #wah { width: 100%; height: auto; display: block; }
+  #wah .grid line { stroke: #24272c; }
+  #wah .grid text { font: 12px var(--mono); fill: #7d7b76; }
+  #wah .cap { fill: none; stroke: var(--amber); stroke-width: 2.5; filter: drop-shadow(0 0 6px rgba(242,169,59,.7)); }
+  #wah .resp { fill: url(#respfill); stroke: rgba(242,169,59,.35); stroke-width: 1.5; }
+  .honest { margin-top: 26px; padding: 18px 22px; border-left: 3px solid var(--green); background: rgba(127,217,154,.05); border-radius: 0 12px 12px 0; color: #c7c5bf; font-size: 15.5px; }
+  .honest b { color: var(--text); }
+
+  /* galleria */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 30px; }
+  .chip { font: 600 14px/1 var(--sans); color: var(--muted); background: var(--panel); border: 1px solid var(--line); padding: 10px 15px; border-radius: 99px; cursor: pointer; transition: all .2s; }
+  .chip:hover { color: var(--text); border-color: #3a3d43; }
+  .chip.on { color: #1a1205; background: var(--amber); border-color: var(--amber); }
+  .gallery { list-style: none; margin: 0; padding: 0; display: grid; gap: 30px 22px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+  .pcard { text-align: left; }
+  @media (max-width: 520px) { .gallery { grid-template-columns: 1fr 1fr; gap: 24px 14px; } .pcard h3 { font-size: 15px; } .pcard p { font-size: 13.5px; } .stat { grid-template-columns: 56px 1fr; } }
+  .pcard.hide { display: none; }
+  .tilt { position: relative; border-radius: 14px; transform-style: preserve-3d; transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .5s cubic-bezier(.2,.7,.2,1), box-shadow .4s; box-shadow: 0 22px 40px rgba(0,0,0,.5); }
+  .tilt img { border-radius: 14px; width: 100%; }
+  .tilt.live { transition: transform .08s linear, box-shadow .4s; box-shadow: 0 34px 60px rgba(0,0,0,.65); }
+  .glare { position: absolute; inset: 0; border-radius: 14px; pointer-events: none; background: radial-gradient(circle at var(--gx, 50%) var(--gy, 0%), rgba(255,255,255,.32), rgba(255,255,255,0) 55%); mix-blend-mode: overlay; opacity: 0; transition: opacity .3s; }
+  .tilt.live .glare { opacity: 1; }
+  .pcard h3 { margin: 16px 0 4px; font-size: 17px; }
+  .pcard p { margin: 0 0 10px; color: var(--muted); font-size: 14.5px; line-height: 1.5; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag { font: 600 10.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; padding: 5px 8px; border-radius: 99px; border: 1px solid currentColor; }
+  .tag.circuit { color: var(--amber); }
+  .tag.physical { color: #e7b9ff; }
+  .tag.original { color: #9aa0a8; }
+  .tag.nam { color: var(--green); }
+  .tag.soon { color: var(--blue); }
+
+  /* il rig */
+  .shot { border-radius: 16px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 40px 100px rgba(0,0,0,.6); transform: perspective(1400px) rotateX(18deg) scale(.94); transform-origin: 50% 0; transition: transform 1.2s cubic-bezier(.2,.7,.2,1); margin-bottom: 48px; }
+  .shot.in { transform: none; }
+  .grid3 { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 22px 22px 18px; transition: border-color .3s, transform .3s; }
+  .card:hover { border-color: #3a3d43; transform: translateY(-2px); }
+  .card h3 { margin: 0 0 6px; font-size: 17px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; }
+  .soonb { font: 600 10.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--blue); border: 1px solid currentColor; border-radius: 99px; padding: 4px 7px; margin-left: 6px; vertical-align: 2px; white-space: nowrap; }
+
+  .start { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; counter-reset: s; }
+  .start li { counter-increment: s; position: relative; padding: 18px 20px 18px 64px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+  .start li::before { content: counter(s); position: absolute; left: 20px; top: 18px; width: 28px; height: 28px; border-radius: 50%; background: var(--amber); color: #1a1205; font-weight: 800; font-size: 15px; display: grid; place-items: center; }
+
+  .support { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 32px; background: radial-gradient(120% 140% at 0% 0%, rgba(255,221,0,.10), transparent 55%), var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 30px 32px; }
+  .support h2 { margin: 0 0 6px; font-size: clamp(24px, 3vw, 32px); }
   .support p { margin: 0; color: var(--muted); max-width: 40em; }
-  footer .coffee { margin-bottom: 18px; }
-  footer { border-top: 1px solid var(--line); padding: 40px 0 56px; color: var(--muted); font-size: 14px; }
-  footer p { margin: 0 0 10px; max-width: 60em; }
+
+  details { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 20px; margin-bottom: 12px; }
+  summary { cursor: pointer; font-weight: 600; }
+  details p { color: var(--muted); margin: 10px 0 0; }
+
+  footer { border-top: 1px solid var(--line); padding: 44px 0 60px; color: var(--muted); font-size: 14px; }
+  footer p { margin: 0 0 10px; max-width: 62em; }
+  footer .coffee { margin-bottom: 20px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    .reveal { opacity: 1; transform: none; }
+    .shot { transform: none; }
+    #schem .wire { stroke-dashoffset: 0; }
+  }
 </style>
 </head>
 <body>
@@ -162,9 +248,10 @@
   <div class="wrap">
     <a class="brand" href="#"><img src="img/logo.svg" alt="" width="30" height="30">ChainRig</a>
     <nav aria-label="Sections">
-      <a class="opt" href="#features">Features</a>
+      <a class="opt" href="#circuits">How they're made</a>
+      <a class="opt" href="#measured">Measured</a>
       <a class="opt" href="#pedals">Pedals</a>
-      <a class="opt" href="#start">Get started</a>
+      <a class="opt" href="#rig">The rig</a>
       <a href="https://github.com/andreabrunelli93/chainrig">GitHub</a>
       <a class="coffee sm" href="https://buymeacoffee.com/andreabrunelli"><img src="img/coffee.png" alt="" width="20" height="20"><span>Buy me a coffee</span></a>
     </nav>
@@ -173,130 +260,362 @@
 
 <main>
   <div class="hero">
+    <canvas id="scope" aria-hidden="true"></canvas>
     <div class="wrap">
-      <div class="eyebrow">Free · open source · Windows &amp; macOS</div>
-      <h1>A live pedalboard for your VST3 plugins</h1>
-      <p class="lead">ChainRig turns a laptop or a touch tablet into a stage rig: chain your amp captures, IRs, delays and reverbs, switch them with four big footswitches or a MIDI foot controller, and play. No DAW, no menus on stage.</p>
-      <div class="cta">
-        <a class="btn primary" href="https://github.com/andreabrunelli93/chainrig/releases/latest">Download for Windows or macOS</a>
-        <a class="btn" href="https://github.com/andreabrunelli93/chainrig">Source code</a>
+      <div>
+        <div class="eyebrow">Free · open source · Windows &amp; macOS</div>
+        <h1>Analog pedals, <em>rebuilt from the schematic up.</em></h1>
+        <p class="lead">28 pedals simulated component by component from their circuits, then measured against NAM captures of the real units. Played live in a free rig with your own VST3 plugins, four touch footswitches, a tuner and MIDI.</p>
+        <div class="cta">
+          <a class="btn primary" href="https://github.com/andreabrunelli93/chainrig/releases/latest">Download for Windows or macOS</a>
+          <a class="btn" href="#circuits">See how they're made</a>
+        </div>
+        <p class="small">AGPL-3.0 · no account, no installer, nothing sent anywhere · free forever, <a href="https://buymeacoffee.com/andreabrunelli">tips welcome</a></p>
       </div>
-      <p class="small">AGPL-3.0 · no account, no installer, nothing sent anywhere · free forever, <a href="https://buymeacoffee.com/andreabrunelli">tips welcome</a></p>
-      <img class="shot" src="img/screenshot.jpg" width="1600" height="1020"
-           alt="ChainRig main screen: a signal chain of built-in pedals and a NAM amp, input and output meters, and four large footswitches">
+      <div class="fan" aria-hidden="true">
+        <div class="ped p1"><img src="img/pedals/tube-screamer.jpg" width="418" height="744" alt=""><span class="led"></span></div>
+        <div class="ped p3"><img src="img/pedals/big-muff.jpg" width="418" height="744" alt=""><span class="led"></span></div>
+        <div class="ped p2"><img src="img/pedals/klone.jpg" width="418" height="744" alt=""><span class="led"></span></div>
+      </div>
     </div>
   </div>
 
-  <section id="features">
+  <section id="circuits">
     <div class="wrap">
-      <h2>Made for the stage</h2>
-      <p class="section-lead">Every control is big enough for a finger, and everything you need during a song is on one screen.</p>
-      <div class="grid">
-        <div class="card"><h3>10-slot VST3 chain</h3><p>Pick any VST3 plugin for each slot, bypass it, rename it, drag it to reorder. Empty slots are skipped.</p></div>
-        <div class="card"><h3>4 touch footswitches</h3><p>Each one switches the slots you assign, recalls a scene, or works as a momentary kill switch. They show the names of the slots they control.</p></div>
-        <div class="card"><h3>MIDI foot controllers</h3><p>USB or Bluetooth: control changes for the footswitches, tuner, presets and tap tempo, Program Change for songs, and an expression pedal for wah and pitch.</p></div>
-        <div class="card"><h3>Tuner</h3><p>A precise YIN tuner with a large note display. It mutes the guitar while you tune.</p></div>
-        <div class="card"><h3>Gapless preset switching</h3><p>Plugins already in the chain are kept and only get new settings, and delay and reverb tails ring out across the change.</p></div>
-        <div class="card"><h3>Built-in NAM slot</h3><p>Play Neural Amp Modeler captures (<code>.nam</code>, A1 and A2) with an optional cab IR, without a separate plugin.</p></div>
-        <div class="card"><h3>Guitar and voice <span class="soon">next release</span></h3><p>A second board for a microphone on the second input, with its own slots, footswitches and presets, mixed with the guitar or sent to outputs 3-4.</p></div>
-        <div class="card"><h3>Setlists and presets</h3><p>Readable JSON presets, setlists for the gig, tempo per preset for synced delays, and crash recovery every 10 seconds.</p></div>
-        <div class="card"><h3>Meters and recorder</h3><p>Input and output meters with latching CLIP lights, and a REC button that writes the whole mix to a 24-bit WAV file.</p></div>
-        <div class="card"><h3>Low latency</h3><p>ASIO on Windows, Core Audio on macOS. The top bar shows latency, CPU and the load of the slowest audio block.</p></div>
-        <div class="card"><h3>Safe plugin scan</h3><p>Each plugin is scanned in its own process: one that hangs or crashes is skipped, not your session. Tick only the plugins you use live.</p></div>
-        <div class="card"><h3>Update notice</h3><p>A quiet note in the status bar when a new version is out. No popups, and you can turn it off.</p></div>
+      <div class="eyebrow reveal">From schematic to sound</div>
+      <h2 class="reveal">Not a curve fit. The circuit itself.</h2>
+      <p class="section-lead reveal">Every resistor, capacitor, diode, transistor and JFET of the reference pedal becomes part of an equation that ChainRig solves for every sample you play. Turn a knob and you change a component value, just like on the real board.</p>
+      <div class="lab">
+        <div class="bench reveal">
+          <div class="bar"><span>Tube Screamer · clipping stage</span><b>live</b></div>
+          <svg id="schem" viewBox="0 0 600 290" role="img" aria-label="Schematic of the Tube Screamer clipping stage: an op-amp with 51k plus the 500k Drive pot, 51 pF and two antiparallel 1N914 diodes in the feedback loop, and 4.7k with 47 nF to the reference voltage on the inverting input">
+            <defs>
+              <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+            </defs>
+            <!-- fili -->
+            <path class="wire" style="--wd:0s" d="M20 200 H250"/>
+            <path class="wire" style="--wd:.15s" d="M250 160 H200 V40 H300 M356 40 H440 V180"/>
+            <path class="wire" style="--wd:.3s" d="M330 180 H580"/>
+            <path class="wire" style="--wd:.35s" d="M200 80 H316 M326 80 H440"/>
+            <path class="wire" style="--wd:.45s" d="M200 120 H280 M280 108 V132 M280 108 H300 M318 108 H360 M280 132 H302 M318 132 H360 M360 108 V132 M360 120 H440"/>
+            <path class="wire" style="--wd:.5s" d="M200 160 V198 M200 232 V252"/>
+            <path class="flow" d="M20 200 H250"/>
+            <path class="flow" d="M330 180 H580"/>
+            <path class="flow" d="M440 180 V40 H356 M300 40 H200 V160 H250"/>
+            <!-- op-amp -->
+            <path class="part" d="M250 140 L250 220 L330 180 Z" style="fill:#16181b"/>
+            <text x="256" y="166">−</text><text x="255" y="206">+</text>
+            <!-- 51k + DRIVE -->
+            <path class="part" d="M300 40 l4 -7 l8 14 l8 -14 l8 14 l8 -14 l8 14 l8 -14 l4 7"/>
+            <text class="lbl" x="268" y="22">51k + DRIVE 500k</text>
+            <!-- 51 pF -->
+            <path class="part" d="M316 68 V92 M326 68 V92" style="stroke-width:3"/>
+            <text class="lbl" x="334" y="74">51p</text>
+            <!-- 1N914 antiparalleli -->
+            <polygon id="d1" class="diode" points="300,100 300,116 316,108"/><path class="part" d="M317 100 V116" style="stroke-width:2.5"/>
+            <polygon id="d2" class="diode" points="318,124 318,140 302,132"/><path class="part" d="M301 124 V140" style="stroke-width:2.5"/>
+            <text class="lbl" x="372" y="136">1N914 ×2</text>
+            <!-- 4.7k + 47n verso il riferimento -->
+            <path class="part" d="M200 198 l-7 3 l14 6 l-14 6 l14 6 l-14 6 l7 5"/>
+            <path class="part" d="M190 252 h20 M186 258 h28" style="stroke-width:3"/>
+            <path class="part" d="M200 258 V268 M190 268 h20 M194 274 h12 M197 280 h6"/>
+            <text class="lbl" x="110" y="220">4.7k + 47n</text>
+            <text x="22" y="192">IN</text><text x="546" y="170">OUT</text>
+          </svg>
+          <div class="scopebox"><canvas id="scope2" aria-label="Oscilloscope: the input sine and the clipped output"></canvas></div>
+          <div class="knob"><label for="drive">DRIVE</label><input id="drive" type="range" min="0" max="10" step="0.1" value="5"><output id="dval">5.0</output></div>
+          <p class="note">Interactive illustration of what this stage does: the clean signal always passes, the diodes round off what the Drive adds on top. In ChainRig the whole circuit is solved, oversampled, with real diode equations.</p>
+        </div>
+        <ol class="steps">
+          <li class="reveal" style="--d:0ms"><h3>Schematic</h3><p>Factory schematics, traced boards and well-documented DIY builds. Component values and pot tapers are cross-checked between sources.</p></li>
+          <li class="reveal" style="--d:90ms"><h3>Netlist and reference</h3><p>The circuit is written as a netlist and analysed on its own. Its frequency response becomes the target the model must hit.</p></li>
+          <li class="reveal" style="--d:180ms"><h3>Real-time simulation</h3><p>Nodal state-space models: the linear parts become matrices, the diodes, transistors and JFETs are solved with Newton's method every sample, 2–4× oversampled.</p></li>
+          <li class="reveal" style="--d:270ms"><h3>Measured</h3><p>Small-signal response within 0.1–0.6 dB of the netlist. Then gain, filter sweeps and compression are compared with NAM captures of real hardware.</p></li>
+        </ol>
       </div>
+    </div>
+  </section>
+
+  <section id="measured">
+    <div class="wrap">
+      <div class="eyebrow reveal">Measured, not marketed</div>
+      <h2 class="reveal">Checked against captures of the real pedals.</h2>
+      <p class="section-lead reveal">Neural Amp Modeler captures of real units, shared by the community, are a precise way to listen to hardware you don't own. Seven of the models have been rendered side by side with them, at the same knob settings, and corrected where they differed.</p>
+      <div class="stats">
+        <div class="stat reveal" style="--d:0ms">
+          <img src="img/pedals/klone.jpg" width="418" height="744" loading="lazy" alt="">
+          <div><div class="snum"><span class="count" data-v="0.06" data-dec="2">0.06</span>–<span class="count" data-v="0.7" data-dec="1">0.7</span> dB</div><h3>Centurion Klone</h3><p>rms difference in tone shape from 12 calibrated captures of a Klon-style clone, with the same knob settings.</p></div>
+        </div>
+        <div class="stat reveal" style="--d:90ms">
+          <img src="img/pedals/tube-screamer.jpg" width="418" height="744" loading="lazy" alt="">
+          <div><div class="snum">±<span class="count" data-v="0.2" data-dec="1">0.2</span> dB</div><h3>Tube Screamer</h3><p>drive range compared with captures of a 1981 original; diodes fitted to a calibrated capture (THD 0.88% vs 0.90%).</p></div>
+        </div>
+        <div class="stat reveal" style="--d:180ms">
+          <img src="img/pedals/cry-baby.jpg" width="418" height="744" loading="lazy" alt="">
+          <div><div class="snum">≤<span class="count" data-v="1" data-dec="0">1</span>%</div><h3>Cry Baby</h3><p>error on the resonant peak along the treadle, against 10 captured positions of a GCB-95F.</p></div>
+        </div>
+        <div class="stat reveal" style="--d:0ms">
+          <img src="img/pedals/big-muff.jpg" width="418" height="744" loading="lazy" alt="">
+          <div><div class="snum"><span class="count" data-v="0.9" data-dec="1">0.9</span>–<span class="count" data-v="1.3" data-dec="1">1.3</span> dB</div><h3>Big Muff Pi</h3><p>rms difference in the average spectrum of a riff, against 4 captures of a &#x27;76 Ram&#x27;s Head.</p></div>
+        </div>
+        <div class="stat reveal" style="--d:90ms">
+          <img src="img/pedals/ge7.jpg" width="418" height="744" loading="lazy" alt="">
+          <div><div class="snum"><span class="count" data-v="0.11" data-dec="2">0.11</span>–<span class="count" data-v="0.36" data-dec="2">0.36</span> dB</div><h3>GE-7</h3><p>rms fit of the seven sliders to 15 captures of the hardware EQ.</p></div>
+        </div>
+        <div class="stat reveal" style="--d:180ms">
+          <img src="img/pedals/ep-booster.jpg" width="418" height="744" loading="lazy" alt="">
+          <div><div class="snum"><span class="count" data-v="0.16" data-dec="2">0.16</span> dB</div><h3>EP Booster</h3><p>rms difference in the compression curve over 21 levels, against 14 captures.</p></div>
+        </div>
+        <div class="stat reveal" style="--d:0ms">
+          <img src="img/pedals/rat2.jpg" width="418" height="744" loading="lazy" alt="">
+          <div><div class="snum"><span class="count" data-v="24" data-dec="0">24</span> captures</div><h3>RAT2</h3><p>used to rebuild the Filter and Volume curves; compression within 0.3–1.2 dB.</p></div>
+        </div>
+      </div>
+      <div class="chart reveal">
+        <div class="chart-head">
+          <h3>Cry Baby: where the wah peaks, heel to toe</h3>
+          <div class="legend"><span class="lc"><i></i>NAM capture of a GCB-95F</span><span class="lm"><i></i>ChainRig model</span></div>
+        </div>
+        <svg id="wah" viewBox="0 0 720 340" role="img" aria-label="Peak frequency of the wah at ten treadle positions. Capture: 347, 402, 478, 588, 729, 890, 1040, 1258, 1548 and 1732 Hz. Model at positions 1, 3, 6, 8 and 10: 351, 474, 884, 1250 and 1728 Hz.">
+          <defs>
+            <linearGradient id="respfill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(242,169,59,.28)"/><stop offset="1" stop-color="rgba(242,169,59,0)"/></linearGradient>
+          </defs>
+        </svg>
+        <p class="note">Points are measured. The glowing band behind them sweeps the treadle to show where the resonance moves.</p>
+      </div>
+      <div class="honest reveal"><b>Where they still differ, we say so.</b> The captured Klon clone clips a little asymmetrically and the model doesn't; the Big Muff model has 2–3 dB more low end than the captured '76 unit; the real wah has 4–6 dB more bass below its peak. The notes for every pedal are in the <a href="https://github.com/andreabrunelli93/chainrig">repository</a>.</div>
     </div>
   </section>
 
   <section id="pedals">
     <div class="wrap">
-      <h2>28 built-in pedals</h2>
-      <p class="section-lead">Most are simulated from their schematics, component by component, and checked against measurements and captures of the real units. Each one opens in a window drawn like a pedal, with the same knobs as the hardware. They are also available as AU and VST3 plugins for your DAW (macOS, experimental).</p>
-      <img class="pedals-img" src="img/pedals.jpg" width="1404" height="1972" loading="lazy"
-           alt="The built-in pedals of ChainRig, each with original artwork: overdrives, fuzz, compressors, choruses, phaser, flanger, tremolo, delays, reverb, pitch and voice effects">
-      <div class="cats">
-        <div class="cat">
-          <h3>Overdrive · Distortion · Fuzz · Boost</h3>
-          <ul>
-            <li><b>Centurion Klone</b>: transparent overdrive with germanium diodes</li>
-            <li><b>Tube Screamer</b>: op-amp overdrive with the classic mid hump</li>
-            <li><b>ShredMaster</b>: high-gain distortion with a contour control</li>
-            <li><b>RAT2</b>: slew-limited op-amp distortion, three clipping modes</li>
-            <li><b>Big Muff Pi</b>: four-transistor sustaining fuzz</li>
-            <li><b>EP Booster</b>: JFET clean boost from a tape-echo preamp</li>
-          </ul>
-        </div>
-        <div class="cat">
-          <h3>Dynamics · Filter · EQ</h3>
-          <ul>
-            <li><b>Dyna Comp</b>: OTA compressor, with a blend control</li>
-            <li><b>Empress Compressor</b>: transparent studio-style VCA compressor</li>
-            <li><b>Slow Gear</b>: auto swell, like a volume pedal on every note</li>
-            <li><b>Noise Gate</b>: keyed on the clean guitar input</li>
-            <li><b>Cry Baby</b>: inductor wah, with expression pedal or auto mode</li>
-            <li><b>Mu-Tron III</b>: envelope filter with light-dependent resistors</li>
-            <li><b>GE-7</b>: seven-band graphic EQ with sliders</li>
-          </ul>
-        </div>
-        <div class="cat">
-          <h3>Modulation</h3>
-          <ul>
-            <li><b>Small Clone</b>: bucket-brigade chorus, reissue or vintage</li>
-            <li><b>SCF Chorus</b>: stereo chorus with compander</li>
-            <li><b>Phase 90</b>: four-stage JFET phaser, script or block logo</li>
-            <li><b>M-117 Flanger</b>: bucket-brigade flanger with regeneration</li>
-            <li><b>TR-2 Tremolo</b>: VCA tremolo from triangle to square</li>
-          </ul>
-        </div>
-        <div class="cat">
-          <h3>Delay · Reverb · Tape · Pitch</h3>
-          <ul>
-            <li><b>Space Echo RE-201</b>: three-head tape echo</li>
-            <li><b>Echoplex EP-3</b>: tape machine with hysteresis, wow and echo</li>
-            <li><b>Carbon Copy</b>: analog bucket-brigade delay, 20-600 ms</li>
-            <li><b>DD-3</b>: digital delay with tempo sync</li>
-            <li><b>HugeSky</b>: hall, plate and room reverb</li>
-            <li><b>Whammy</b>: pitch shifter driven by an expression pedal</li>
-            <li><b>Micro POG</b>: polyphonic octave generator</li>
-          </ul>
-        </div>
-        <div class="cat voice">
-          <h3>Voice <span class="soon">next release</span></h3>
-          <ul>
-            <li><b>Vocal Strip</b>: low cut, four-band EQ, compressor, de-esser</li>
-            <li><b>Vocal Tune</b>: light live pitch correction</li>
-            <li><b>Vocal Doubler</b>: natural double tracking</li>
-          </ul>
-        </div>
-        <div class="cat">
-          <h3>Amp / Cab</h3>
-          <ul>
-            <li><b>NAM</b>: Neural Amp Modeler captures with a cab IR</li>
-          </ul>
-        </div>
+      <div class="eyebrow reveal">The pedalboard</div>
+      <h2 class="reveal">28 pedals, each with its own artwork.</h2>
+      <p class="section-lead reveal">Pick them from <b>Built-in effects</b> in any slot. They open in a window drawn like the pedal, with the same knobs as the hardware, and they also run as AU and VST3 plugins in your DAW (macOS, experimental).</p>
+      <div class="chips" role="group" aria-label="Filter pedals">
+        <button type="button" class="chip on" data-f="all" aria-pressed="true">All 28</button>
+        <button type="button" class="chip" data-f="drive" aria-pressed="false">Drive &amp; fuzz</button>
+        <button type="button" class="chip" data-f="filter" aria-pressed="false">Wah, filter &amp; EQ</button>
+        <button type="button" class="chip" data-f="dynamics" aria-pressed="false">Dynamics</button>
+        <button type="button" class="chip" data-f="modulation" aria-pressed="false">Modulation</button>
+        <button type="button" class="chip" data-f="time" aria-pressed="false">Delay, tape &amp; reverb</button>
+        <button type="button" class="chip" data-f="pitch" aria-pressed="false">Pitch</button>
+        <button type="button" class="chip" data-f="voice" aria-pressed="false">Voice</button>
+      </div>
+      <ul class="gallery">
+        <li class="pcard reveal" data-f="drive" style="--d:0ms">
+          <div class="tilt"><img src="img/pedals/klone.jpg" width="418" height="744" loading="lazy" alt="Centurion Klone pedal in ChainRig"><span class="glare"></span></div>
+          <h3>Centurion Klone</h3>
+          <p>Transparent overdrive: germanium diodes under a clean blend, 18 V of headroom.</p>
+          <div class="tags"><span class="tag circuit">Circuit model</span><span class="tag nam">NAM-checked</span></div>
+        </li>
+        <li class="pcard reveal" data-f="drive" style="--d:70ms">
+          <div class="tilt"><img src="img/pedals/tube-screamer.jpg" width="418" height="744" loading="lazy" alt="Tube Screamer pedal in ChainRig"><span class="glare"></span></div>
+          <h3>Tube Screamer</h3>
+          <p>Op-amp overdrive with diodes in the feedback loop and the famous mid hump.</p>
+          <div class="tags"><span class="tag circuit">Circuit model</span><span class="tag nam">NAM-checked</span></div>
+        </li>
+        <li class="pcard reveal" data-f="drive" style="--d:140ms">
+          <div class="tilt"><img src="img/pedals/shredmaster.jpg" width="418" height="744" loading="lazy" alt="ShredMaster pedal in ChainRig"><span class="glare"></span></div>
+          <h3>ShredMaster</h3>
+          <p>Two op-amp gain stages clipping on the rails, with a Contour control.</p>
+          <div class="tags"><span class="tag circuit">Circuit model</span></div>
+        </li>
+        <li class="pcard reveal" data-f="drive" style="--d:210ms">
+          <div class="tilt"><img src="img/pedals/rat2.jpg" width="418" height="744" loading="lazy" alt="RAT2 pedal in ChainRig"><span class="glare"></span></div>
+          <h3>RAT2</h3>
+          <p>Slew-limited LM308 distortion: 1N914, LED or no clipping.</p>
+          <div class="tags"><span class="tag circuit">Circuit model</span><span class="tag nam">NAM-checked</span></div>
+        </li>
+        <li class="pcard reveal" data-f="drive" style="--d:0ms">
+          <div class="tilt"><img src="img/pedals/big-muff.jpg" width="418" height="744" loading="lazy" alt="Big Muff Pi pedal in ChainRig"><span class="glare"></span></div>
+          <h3>Big Muff Pi</h3>
+          <p>&#x27;73 Violet fuzz: four transistors solved every sample.</p>
+          <div class="tags"><span class="tag circuit">Circuit model</span><span class="tag nam">NAM-checked</span></div>
+        </li>
+        <li class="pcard reveal" data-f="drive" style="--d:70ms">
+          <div class="tilt"><img src="img/pedals/ep-booster.jpg" width="418" height="744" loading="lazy" alt="EP Booster pedal in ChainRig"><span class="glare"></span></div>
+          <h3>EP Booster</h3>
+          <p>JFET clean boost born from a tape-echo preamp.</p>
+          <div class="tags"><span class="tag circuit">Circuit model</span><span class="tag nam">NAM-checked</span></div>
+        </li>
+        <li class="pcard reveal" data-f="filter" style="--d:140ms">
+          <div class="tilt"><img src="img/pedals/cry-baby.jpg" width="418" height="744" loading="lazy" alt="Cry Baby pedal in ChainRig"><span class="glare"></span></div>
+          <h3>Cry Baby</h3>
+          <p>660 mH inductor wah, on an expression pedal or in auto mode.</p>
+          <div class="tags"><span class="tag circuit">Circuit model</span><span class="tag nam">NAM-checked</span></div>
+        </li>
+        <li class="pcard reveal" data-f="filter" style="--d:210ms">
+          <div class="tilt"><img src="img/pedals/mu-tron.jpg" width="418" height="744" loading="lazy" alt="Mu-Tron III pedal in ChainRig"><span class="glare"></span></div>
+          <h3>Mu-Tron III</h3>
+          <p>Envelope filter: a state-variable filter tuned by light-dependent resistors.</p>
+          <div class="tags"><span class="tag circuit">Circuit model</span></div>
+        </li>
+        <li class="pcard reveal" data-f="filter" style="--d:0ms">
+          <div class="tilt"><img src="img/pedals/ge7.jpg" width="418" height="744" loading="lazy" alt="GE-7 pedal in ChainRig"><span class="glare"></span></div>
+          <h3>GE-7</h3>
+          <p>Seven gyrator bands with real sliders.</p>
+          <div class="tags"><span class="tag circuit">Circuit model</span><span class="tag nam">NAM-checked</span></div>
+        </li>
+        <li class="pcard reveal" data-f="dynamics" style="--d:70ms">
+          <div class="tilt"><img src="img/pedals/dyna-comp.jpg" width="418" height="744" loading="lazy" alt="Dyna Comp pedal in ChainRig"><span class="glare"></span></div>
+          <h3>Dyna Comp</h3>
+          <p>OTA compressor with its attack click, plus a Blend knob.</p>
+          <div class="tags"><span class="tag circuit">Circuit model</span></div>
+        </li>
+        <li class="pcard reveal" data-f="dynamics" style="--d:140ms">
+          <div class="tilt"><img src="img/pedals/empress.jpg" width="418" height="744" loading="lazy" alt="Empress Compressor pedal in ChainRig"><span class="glare"></span></div>
+          <h3>Empress Compressor</h3>
+          <p>Transparent studio VCA compressor with the reference pedal&#x27;s controls.</p>
+          <div class="tags"><span class="tag original">Original design</span></div>
+        </li>
+        <li class="pcard reveal" data-f="dynamics" style="--d:210ms">
+          <div class="tilt"><img src="img/pedals/slow-gear.jpg" width="418" height="744" loading="lazy" alt="Slow Gear pedal in ChainRig"><span class="glare"></span></div>
+          <h3>Slow Gear</h3>
+          <p>Auto swell: a JFET fades every note in.</p>
+          <div class="tags"><span class="tag circuit">Circuit model</span></div>
+        </li>
+        <li class="pcard reveal" data-f="dynamics" style="--d:0ms">
+          <div class="tilt"><img src="img/pedals/noise-gate.jpg" width="418" height="744" loading="lazy" alt="Noise Gate pedal in ChainRig"><span class="glare"></span></div>
+          <h3>Noise Gate</h3>
+          <p>Keyed on the clean guitar input, so it never chokes your tails.</p>
+          <div class="tags"><span class="tag original">Original design</span></div>
+        </li>
+        <li class="pcard reveal" data-f="modulation" style="--d:70ms">
+          <div class="tilt"><img src="img/pedals/small-clone.jpg" width="418" height="744" loading="lazy" alt="Small Clone pedal in ChainRig"><span class="glare"></span></div>
+          <h3>Small Clone</h3>
+          <p>1024-stage bucket-brigade chorus, reissue or vintage.</p>
+          <div class="tags"><span class="tag circuit">Circuit model</span></div>
+        </li>
+        <li class="pcard reveal" data-f="modulation" style="--d:140ms">
+          <div class="tilt"><img src="img/pedals/scf-chorus.jpg" width="418" height="744" loading="lazy" alt="SCF Chorus pedal in ChainRig"><span class="glare"></span></div>
+          <h3>SCF Chorus</h3>
+          <p>Stereo bucket-brigade chorus with an NE570 compander.</p>
+          <div class="tags"><span class="tag circuit">Circuit model</span></div>
+        </li>
+        <li class="pcard reveal" data-f="modulation" style="--d:210ms">
+          <div class="tilt"><img src="img/pedals/phase90.jpg" width="418" height="744" loading="lazy" alt="Phase 90 pedal in ChainRig"><span class="glare"></span></div>
+          <h3>Phase 90</h3>
+          <p>Four JFET all-pass stages, script or block logo.</p>
+          <div class="tags"><span class="tag circuit">Circuit model</span></div>
+        </li>
+        <li class="pcard reveal" data-f="modulation" style="--d:0ms">
+          <div class="tilt"><img src="img/pedals/m117.jpg" width="418" height="744" loading="lazy" alt="M-117 Flanger pedal in ChainRig"><span class="glare"></span></div>
+          <h3>M-117 Flanger</h3>
+          <p>MN3007 bucket-brigade flanger with regeneration.</p>
+          <div class="tags"><span class="tag circuit">Circuit model</span></div>
+        </li>
+        <li class="pcard reveal" data-f="modulation" style="--d:70ms">
+          <div class="tilt"><img src="img/pedals/tr2.jpg" width="418" height="744" loading="lazy" alt="TR-2 Tremolo pedal in ChainRig"><span class="glare"></span></div>
+          <h3>TR-2 Tremolo</h3>
+          <p>VCA tremolo from triangle to square.</p>
+          <div class="tags"><span class="tag circuit">Circuit model</span></div>
+        </li>
+        <li class="pcard reveal" data-f="time" style="--d:140ms">
+          <div class="tilt"><img src="img/pedals/carbon-copy.jpg" width="418" height="744" loading="lazy" alt="Carbon Copy pedal in ChainRig"><span class="glare"></span></div>
+          <h3>Carbon Copy</h3>
+          <p>Analog delay: four BL3208 chips and a compander, 20 to 600 ms.</p>
+          <div class="tags"><span class="tag circuit">Circuit model</span></div>
+        </li>
+        <li class="pcard reveal" data-f="time" style="--d:210ms">
+          <div class="tilt"><img src="img/pedals/space-echo.jpg" width="418" height="744" loading="lazy" alt="Space Echo RE-201 pedal in ChainRig"><span class="glare"></span></div>
+          <h3>Space Echo RE-201</h3>
+          <p>Three playback heads on a magnetic tape model.</p>
+          <div class="tags"><span class="tag physical">Physical model</span></div>
+        </li>
+        <li class="pcard reveal" data-f="time" style="--d:0ms">
+          <div class="tilt"><img src="img/pedals/echoplex.jpg" width="418" height="744" loading="lazy" alt="Echoplex EP-3 pedal in ChainRig"><span class="glare"></span></div>
+          <h3>Echoplex EP-3</h3>
+          <p>Tape hysteresis, head bump, wow, flutter and a moving echo head.</p>
+          <div class="tags"><span class="tag physical">Physical model</span></div>
+        </li>
+        <li class="pcard reveal" data-f="time" style="--d:70ms">
+          <div class="tilt"><img src="img/pedals/dd3.jpg" width="418" height="744" loading="lazy" alt="DD-3 pedal in ChainRig"><span class="glare"></span></div>
+          <h3>DD-3</h3>
+          <p>Digital delay with its published specs and tempo sync.</p>
+          <div class="tags"><span class="tag original">Original design</span></div>
+        </li>
+        <li class="pcard reveal" data-f="time" style="--d:140ms">
+          <div class="tilt"><img src="img/pedals/hugesky.jpg" width="418" height="744" loading="lazy" alt="HugeSky pedal in ChainRig"><span class="glare"></span></div>
+          <h3>HugeSky</h3>
+          <p>Hall, plate and room on a 16-line feedback delay network.</p>
+          <div class="tags"><span class="tag original">Original design</span></div>
+        </li>
+        <li class="pcard reveal" data-f="pitch" style="--d:210ms">
+          <div class="tilt"><img src="img/pedals/whammy.jpg" width="418" height="744" loading="lazy" alt="Whammy pedal in ChainRig"><span class="glare"></span></div>
+          <h3>Whammy</h3>
+          <p>Pitch shift on an expression pedal, from dive bomb to two octaves up.</p>
+          <div class="tags"><span class="tag original">Original design</span></div>
+        </li>
+        <li class="pcard reveal" data-f="pitch" style="--d:0ms">
+          <div class="tilt"><img src="img/pedals/micro-pog.jpg" width="418" height="744" loading="lazy" alt="Micro POG pedal in ChainRig"><span class="glare"></span></div>
+          <h3>Micro POG</h3>
+          <p>Polyphonic octaves in 65 bands: chords track.</p>
+          <div class="tags"><span class="tag original">Original design</span></div>
+        </li>
+        <li class="pcard reveal" data-f="voice" style="--d:70ms">
+          <div class="tilt"><img src="img/pedals/vocal-strip.jpg" width="418" height="744" loading="lazy" alt="Vocal Strip pedal in ChainRig"><span class="glare"></span></div>
+          <h3>Vocal Strip</h3>
+          <p>Low cut, four-band EQ, one-knob compressor and de-esser.</p>
+          <div class="tags"><span class="tag original">Original design</span><span class="tag soon">Next release</span></div>
+        </li>
+        <li class="pcard reveal" data-f="voice" style="--d:140ms">
+          <div class="tilt"><img src="img/pedals/vocal-tune.jpg" width="418" height="744" loading="lazy" alt="Vocal Tune pedal in ChainRig"><span class="glare"></span></div>
+          <h3>Vocal Tune</h3>
+          <p>Light live pitch correction that keeps your vibrato.</p>
+          <div class="tags"><span class="tag original">Original design</span><span class="tag soon">Next release</span></div>
+        </li>
+        <li class="pcard reveal" data-f="voice" style="--d:210ms">
+          <div class="tilt"><img src="img/pedals/vocal-doubler.jpg" width="418" height="744" loading="lazy" alt="Vocal Doubler pedal in ChainRig"><span class="glare"></span></div>
+          <h3>Vocal Doubler</h3>
+          <p>Natural double tracking, like a second take.</p>
+          <div class="tags"><span class="tag original">Original design</span><span class="tag soon">Next release</span></div>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="rig">
+    <div class="wrap">
+      <div class="eyebrow reveal">The live rig</div>
+      <h2 class="reveal">And a whole stage rig around them.</h2>
+      <p class="section-lead reveal">Every control is big enough for a finger, and everything you need during a song is on one screen.</p>
+      <img class="shot reveal-shot" src="img/screenshot.jpg" width="1600" height="1020" loading="lazy"
+           alt="ChainRig main screen: a signal chain of built-in pedals and a NAM amp, input and output meters, and four large footswitches">
+      <div class="grid3">
+        <div class="card reveal"><h3>10-slot VST3 chain</h3><p>Any VST3 plugin or built-in pedal in each slot: bypass, rename, drag to reorder. Empty slots are skipped.</p></div>
+        <div class="card reveal" style="--d:70ms"><h3>4 touch footswitches</h3><p>Switch the slots you assign, recall a scene, or hold for a kill switch. They show the names of what they control.</p></div>
+        <div class="card reveal" style="--d:140ms"><h3>MIDI foot controllers</h3><p>USB or Bluetooth: CCs for footswitches, tuner, presets and tap tempo, Program Change for songs, an expression pedal for wah and pitch.</p></div>
+        <div class="card reveal"><h3>Built-in NAM slot</h3><p>Play Neural Amp Modeler captures (<code>.nam</code>, A1 and A2) with a cab IR, no separate plugin needed.</p></div>
+        <div class="card reveal" style="--d:70ms"><h3>Tuner</h3><p>A precise YIN tuner with a big note display. It mutes the guitar while you tune.</p></div>
+        <div class="card reveal" style="--d:140ms"><h3>Gapless preset switching</h3><p>Plugins already in the chain only receive new settings, and delay and reverb tails ring out across the change.</p></div>
+        <div class="card reveal"><h3>Guitar and voice <span class="soonb">next release</span></h3><p>A second board for a microphone, with its own slots, footswitches and presets, mixed with the guitar or sent to outputs 3-4.</p></div>
+        <div class="card reveal" style="--d:70ms"><h3>Setlists, presets, recovery</h3><p>Readable JSON presets, setlists for the gig, tempo per preset, and crash recovery every 10 seconds.</p></div>
+        <div class="card reveal" style="--d:140ms"><h3>Meters, REC, low latency</h3><p>Latching CLIP lights, a REC button that writes the mix to a 24-bit WAV, ASIO on Windows and Core Audio on macOS.</p></div>
       </div>
     </div>
   </section>
 
   <section id="start">
     <div class="wrap">
-      <h2>Get started</h2>
-      <p class="section-lead">You need your own VST3 plugins and, on Windows, your audio interface's ASIO driver.</p>
-      <ol class="steps">
-        <li><b>Download</b> the latest release from <a href="https://github.com/andreabrunelli93/chainrig/releases/latest">GitHub</a>: <code>ChainRig-Windows-x64.zip</code> or <code>ChainRig-macOS.zip</code>, and unzip it. No installer.</li>
-        <li><b>Open it.</b> The app is not code-signed. On Windows choose <i>More info → Run anyway</i>; on macOS right-click <code>ChainRig.app</code> and choose <i>Open</i> the first time.</li>
-        <li><b>Pick your audio interface</b> and buffer size in Settings, then choose which plugins to scan.</li>
-        <li><b>Fill the slots</b> with your plugins or the built-in pedals, assign the footswitches, save a preset and play.</li>
+      <div class="eyebrow reveal">Get started</div>
+      <h2 class="reveal">Plugged in in two minutes.</h2>
+      <p class="section-lead reveal">The built-in pedals and the NAM slot work out of the box. For your own plugins you need VST3 versions and, on Windows, your audio interface's ASIO driver.</p>
+      <ol class="start">
+        <li class="reveal"><b>Download</b> the latest release from <a href="https://github.com/andreabrunelli93/chainrig/releases/latest">GitHub</a>: <code>ChainRig-Windows-x64.zip</code> or <code>ChainRig-macOS.zip</code>, and unzip it. No installer.</li>
+        <li class="reveal" style="--d:70ms"><b>Open it.</b> The app is not code-signed: on Windows choose <i>More info → Run anyway</i>; on macOS right-click <code>ChainRig.app</code> and choose <i>Open</i> the first time.</li>
+        <li class="reveal" style="--d:140ms"><b>Pick your audio interface</b> and buffer size in Settings, then tick the plugins you use live.</li>
+        <li class="reveal" style="--d:210ms"><b>Fill the slots</b>, assign the footswitches, save a preset and play.</li>
       </ol>
     </div>
   </section>
 
   <section id="support">
     <div class="wrap">
-      <div class="support">
+      <div class="support reveal">
         <div>
           <h2>Free, and staying free</h2>
-          <p>ChainRig has no paid version, no ads and no account. If it helps you on stage, a coffee keeps the new pedals coming.</p>
+          <p>No paid version, no ads, no account. Every pedal takes days of schematics, simulation and measurements: if ChainRig helps you on stage, a coffee keeps the next one coming.</p>
         </div>
         <a class="coffee lg" href="https://buymeacoffee.com/andreabrunelli"><img src="img/coffee.png" alt="" width="26" height="26">Buy me a coffee</a>
       </div>
@@ -305,12 +624,13 @@
 
   <section id="faq">
     <div class="wrap">
-      <h2>Questions</h2>
-      <details><summary>Is ChainRig really free?</summary><p>Yes. It is open-source software under the GNU AGPL-3.0 licence, with no paid version, no account and no tracking. If it helps you on stage, you can <a href="https://buymeacoffee.com/andreabrunelli">buy me a coffee</a>.</p></details>
-      <details><summary>Which plugin formats does it load?</summary><p>VST3 on Windows and macOS, plus its own built-in pedals and NAM slot. Audio Units are not loaded as plugins.</p></details>
-      <details><summary>What computer do I need?</summary><p>A Windows 10/11 PC or tablet, or a Mac with Apple Silicon or Intel, and an audio interface. ChainRig is designed around a touch tablet such as a Surface Pro, but works with a mouse too.</p></details>
-      <details><summary>Can I use my MIDI foot controller?</summary><p>Yes: any USB or Bluetooth MIDI controller that sends control changes or program changes. The CC numbers are set in Settings, and an expression pedal can drive the wah and pitch pedals.</p></details>
-      <details><summary>Does it replace a hardware multi-effects unit?</summary><p>It can: chain an amp capture, a cab IR and your effects, and switch them live with a foot controller. Since it uses your plugins, you choose the sound.</p></details>
+      <h2 class="reveal">Questions</h2>
+      <details class="reveal"><summary>How are the pedals made?</summary><p>Most are circuit models: the schematic of the reference pedal is turned into a nodal state-space model, and the nonlinear parts (diodes, transistors, JFETs, op-amp rails) are solved every sample. The tape machines are physical models of magnetic tape. A few pedals whose originals are digital (DD-3, Whammy, Micro POG) and the voice effects are original designs in the same spirit. Each card above says which is which.</p></details>
+      <details class="reveal"><summary>Do they sound exactly like the originals?</summary><p>They are measured to be close: small-signal response within a fraction of a dB of the circuit, and gain, sweeps and compression checked against NAM captures of real units where captures exist. Real pedals vary from unit to unit, and the remaining differences are written down in the pedal notes rather than hidden.</p></details>
+      <details class="reveal"><summary>Is ChainRig really free?</summary><p>Yes. It is open-source software under the GNU AGPL-3.0 licence, with no paid version, no account and no tracking. If it helps you, you can <a href="https://buymeacoffee.com/andreabrunelli">buy me a coffee</a>.</p></details>
+      <details class="reveal"><summary>Can I use the pedals in my DAW?</summary><p>On macOS, each built-in pedal can be built as an AU and VST3 plugin (experimental). In offline bounces the oversampled pedals run at twice the quality.</p></details>
+      <details class="reveal"><summary>What computer do I need?</summary><p>A Windows 10/11 PC or tablet, or a Mac with Apple Silicon or Intel, and an audio interface. ChainRig is designed around a touch tablet such as a Surface Pro, but works with a mouse too. Each pedal uses between 0.1% and about 2–3% of an audio block on a recent laptop.</p></details>
+      <details class="reveal"><summary>Can I use my MIDI foot controller?</summary><p>Yes: any USB or Bluetooth MIDI controller that sends control changes or program changes. The CC numbers are set in Settings, and an expression pedal can drive the wah and pitch pedals.</p></details>
     </div>
   </section>
 </main>
@@ -319,10 +639,206 @@
   <div class="wrap">
     <a class="coffee lg" href="https://buymeacoffee.com/andreabrunelli"><img src="img/coffee.png" alt="" width="26" height="26">Buy me a coffee</a>
     <p>ChainRig is made by Andrea Brunelli and released under the <a href="https://github.com/andreabrunelli93/chainrig/blob/master/LICENSE">GNU AGPL-3.0</a>. It is built on <a href="https://juce.com">JUCE</a> and <a href="https://github.com/sdatkinson/NeuralAmpModelerCore">NeuralAmpModelerCore</a>.</p>
-    <p>Product names of the reference pedals are trademarks of their respective owners and are used only to identify the circuits the built-in models are based on. ChainRig is not affiliated with or endorsed by them. VST is a trademark of Steinberg Media Technologies GmbH.</p>
+    <p>Product names of the reference pedals are trademarks of their respective owners and are used only to identify the circuits the built-in models are based on. ChainRig is not affiliated with or endorsed by them, and the pedal artwork is original. VST is a trademark of Steinberg Media Technologies GmbH.</p>
     <p><a href="https://github.com/andreabrunelli93/chainrig">GitHub</a> · <a href="https://github.com/andreabrunelli93/chainrig/releases">Releases</a> · <a href="https://github.com/andreabrunelli93/chainrig/blob/master/CHANGELOG.md">Changelog</a> · <a href="https://github.com/andreabrunelli93/chainrig/issues">Report a problem</a> · <a href="https://buymeacoffee.com/andreabrunelli">Buy me a coffee</a></p>
   </div>
 </footer>
 
+<script>
+(() => {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const dpr = () => Math.min(window.devicePixelRatio || 1, 2);
+
+  // comparsa allo scorrimento + numeri che contano
+  const countUp = el => {
+    const v = parseFloat(el.dataset.v), dec = +el.dataset.dec, t0 = performance.now(), dur = 1400;
+    const step = now => {
+      const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = (v * e).toFixed(dec);
+      if (k < 1) requestAnimationFrame(step);
+    };
+    if (reduce) el.textContent = v.toFixed(dec); else requestAnimationFrame(step);
+  };
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    e.target.classList.add('in');
+    e.target.querySelectorAll('.count').forEach(countUp);
+    if (e.target.id === 'wah' || e.target.querySelector?.('#wah')) drawWah();
+    io.unobserve(e.target);
+  }), { threshold: .15, rootMargin: '0px 0px -40px 0px' });
+  document.querySelectorAll('.reveal, .reveal-shot, #schem').forEach(el => io.observe(el));
+
+  // lunghezze dei fili per il disegno del circuito
+  document.querySelectorAll('#schem .wire').forEach(p => p.style.setProperty('--len', Math.ceil(p.getTotalLength()) + 1));
+
+  // oscilloscopio di sfondo nell'intestazione
+  const sc = document.getElementById('scope');
+  const sctx = sc.getContext('2d');
+  let heroVisible = true;
+  new IntersectionObserver(es => heroVisible = es[0].isIntersecting).observe(sc);
+  const sizeCanvas = (c, ctx) => {
+    const r = c.getBoundingClientRect(), d = dpr();
+    c.width = Math.max(1, r.width * d); c.height = Math.max(1, r.height * d);
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+    return r;
+  };
+  let sr = sizeCanvas(sc, sctx);
+  const clip = (x, g) => Math.tanh(g * x) / Math.tanh(g);
+  function drawHero(t) {
+    const w = sr.width, h = sr.height;
+    sctx.clearRect(0, 0, w, h);
+    sctx.strokeStyle = 'rgba(255,255,255,.045)'; sctx.lineWidth = 1;
+    for (let x = 0; x < w; x += 48) { sctx.beginPath(); sctx.moveTo(x, 0); sctx.lineTo(x, h); sctx.stroke(); }
+    for (let y = 0; y < h; y += 48) { sctx.beginPath(); sctx.moveTo(0, y); sctx.lineTo(w, y); sctx.stroke(); }
+    const g = 0.6 + 7 * (0.5 - 0.5 * Math.cos(t * 0.00035));
+    const lines = [[h * 0.62, 1, 'rgba(242,169,59,.9)', 0.0], [h * 0.62, 0.35, 'rgba(242,169,59,.25)', 1.3]];
+    for (const [cy, a, col, ph] of lines) {
+      sctx.beginPath();
+      for (let x = 0; x <= w; x += 3) {
+        const p = x / w * Math.PI * 7 - t * 0.0016 + ph;
+        const y = cy - clip(Math.sin(p) * a, g) * h * 0.16;
+        x ? sctx.lineTo(x, y) : sctx.moveTo(x, y);
+      }
+      sctx.strokeStyle = col; sctx.lineWidth = 2.2; sctx.shadowColor = '#f2a93b'; sctx.shadowBlur = a > .5 ? 18 : 0;
+      sctx.stroke();
+    }
+    sctx.shadowBlur = 0;
+  }
+
+  // banco: oscilloscopio con DRIVE
+  const s2 = document.getElementById('scope2'), c2 = s2.getContext('2d');
+  let r2 = sizeCanvas(s2, c2);
+  const drive = document.getElementById('drive'), dval = document.getElementById('dval');
+  const d1 = document.getElementById('d1'), d2 = document.getElementById('d2');
+  let bench = false;
+  new IntersectionObserver(es => bench = es[0].isIntersecting).observe(s2);
+  function stage(x, k) {
+    // uscita = ingresso + tensione dei diodi (limite morbido); il guadagno cresce con DRIVE
+    const g = 1 + Math.pow(k / 10, 2) * 117, L = 0.32;
+    return x + L * Math.tanh((g - 1) * x / L);
+  }
+  function drawBench(t) {
+    const w = r2.width, h = r2.height, k = +drive.value, a = 0.42;
+    c2.clearRect(0, 0, w, h);
+    c2.strokeStyle = 'rgba(127,217,154,.08)'; c2.lineWidth = 1;
+    for (let x = 0; x < w; x += w / 10) { c2.beginPath(); c2.moveTo(x, 0); c2.lineTo(x, h); c2.stroke(); }
+    for (let y = 0; y < h; y += h / 6) { c2.beginPath(); c2.moveTo(0, y); c2.lineTo(w, y); c2.stroke(); }
+    const norm = a + 0.32, cy = h / 2, amp = h * 0.42;
+    let peak = 0;
+    for (const [fn, col, lw, blur] of [[x => x / norm, 'rgba(200,200,200,.35)', 1.5, 0], [x => stage(x, k) / norm, '#f2a93b', 2.4, 14]]) {
+      c2.beginPath();
+      for (let x = 0; x <= w; x += 2) {
+        const v = fn(a * Math.sin(x / w * Math.PI * 4 - t * 0.003));
+        if (blur) peak = Math.max(peak, Math.abs(stage(a * Math.sin(x / w * Math.PI * 4 - t * 0.003), k) - a * Math.sin(x / w * Math.PI * 4 - t * 0.003)));
+        const y = cy - v * amp;
+        x ? c2.lineTo(x, y) : c2.moveTo(x, y);
+      }
+      c2.strokeStyle = col; c2.lineWidth = lw; c2.shadowColor = col; c2.shadowBlur = blur; c2.stroke();
+    }
+    c2.shadowBlur = 0;
+    // i diodi si accendono quando conducono
+    const on = Math.min(1, peak / 0.3);
+    const ph = Math.sin(t * 0.003 * 2);
+    for (const [el, s] of [[d1, ph], [d2, -ph]]) {
+      const lit = on * Math.max(0, s);
+      el.style.fill = `rgb(${217 + 38 * lit | 0},${214 - 45 * lit | 0},${207 - 148 * lit | 0})`;
+      el.style.filter = lit > .2 ? 'url(#glow)' : 'none';
+    }
+  }
+  const setP = () => { drive.style.setProperty('--p', drive.value * 10 + '%'); dval.textContent = (+drive.value).toFixed(1); };
+  drive.addEventListener('input', () => { setP(); if (reduce) drawBench(0); });
+  setP();
+
+  function loop(t) {
+    if (heroVisible) drawHero(t);
+    if (bench) drawBench(t);
+    requestAnimationFrame(loop);
+  }
+  if (reduce) { drawHero(9000); drawBench(0); } else requestAnimationFrame(loop);
+  addEventListener('resize', () => { sr = sizeCanvas(sc, sctx); r2 = sizeCanvas(s2, c2); if (reduce) { drawHero(9000); drawBench(0); } });
+
+  // grafico del wah (dati misurati)
+  const cap = [347, 402, 478, 588, 729, 890, 1040, 1258, 1548, 1732];
+  const mod = [[1, 351], [3, 474], [6, 884], [8, 1250], [10, 1728]];
+  const W = 720, H = 340, L = 64, R = 24, T = 20, B = 46, fmin = 250, fmax = 2400;
+  const X = p => L + (p - 1) / 9 * (W - L - R);
+  const Y = f => T + (1 - Math.log(f / fmin) / Math.log(fmax / fmin)) * (H - T - B);
+  let wahDone = false;
+  function drawWah() {
+    if (wahDone) return; wahDone = true;
+    const svg = document.getElementById('wah'), NS = 'http://www.w3.org/2000/svg';
+    const el = (n, a, p = svg) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; };
+    const grid = el('g', { class: 'grid' });
+    for (const f of [300, 500, 1000, 2000]) {
+      el('line', { x1: L, x2: W - R, y1: Y(f), y2: Y(f) }, grid);
+      el('text', { x: L - 10, y: Y(f) + 4, 'text-anchor': 'end' }, grid).textContent = f >= 1000 ? f / 1000 + 'k' : f;
+    }
+    for (let p = 1; p <= 10; p++) el('text', { x: X(p), y: H - B + 22, 'text-anchor': 'middle' }, grid).textContent = p;
+    el('text', { x: (L + W - R) / 2, y: H - 6, 'text-anchor': 'middle' }, grid).textContent = 'treadle position (heel → toe)';
+    el('text', { x: 14, y: T + (H - T - B) / 2, 'text-anchor': 'middle', transform: `rotate(-90 14 ${T + (H - T - B) / 2})` }, grid).textContent = 'peak (Hz)';
+    // banda che si muove: posizione corrente del pedale
+    const band = el('rect', { x: L, y: T, width: 2, height: H - T - B, fill: 'rgba(242,169,59,.12)' });
+    const glow = el('circle', { r: 16, fill: 'rgba(242,169,59,.18)' });
+    // curva della cattura
+    const d = cap.map((f, i) => (i ? 'L' : 'M') + X(i + 1).toFixed(1) + ' ' + Y(f).toFixed(1)).join(' ');
+    const path = el('path', { class: 'cap', d });
+    const len = path.getTotalLength();
+    path.style.strokeDasharray = len; path.style.strokeDashoffset = reduce ? 0 : len;
+    path.getBoundingClientRect();
+    path.style.transition = 'stroke-dashoffset 1.8s cubic-bezier(.6,.1,.2,1)';
+    path.style.strokeDashoffset = 0;
+    cap.forEach((f, i) => {
+      const c = el('circle', { cx: X(i + 1), cy: Y(f), r: 0, fill: '#f2a93b' });
+      el('title', {}, c).textContent = `capture, position ${i + 1}: ${f} Hz`;
+      setTimeout(() => { c.style.transition = 'r .4s'; c.setAttribute('r', 5); }, reduce ? 0 : 180 * i);
+    });
+    mod.forEach(([p, f], i) => {
+      const g = el('g', { transform: `translate(${X(p)} ${Y(f)})` });
+      const s = el('rect', { x: -6, y: -6, width: 12, height: 12, fill: 'none', stroke: '#7fd99a', 'stroke-width': 2.5, transform: 'rotate(45) scale(0)' }, g);
+      el('title', {}, g).textContent = `ChainRig, position ${p}: ${f} Hz (capture ${cap[p - 1]} Hz)`;
+      setTimeout(() => { s.style.transition = 'transform .5s cubic-bezier(.3,1.6,.5,1)'; s.setAttribute('transform', 'rotate(45) scale(1)'); }, reduce ? 0 : 1900 + 160 * i);
+    });
+    if (reduce) return;
+    const t0 = performance.now();
+    const sweep = now => {
+      const k = 0.5 - 0.5 * Math.cos((now - t0) / 1800);
+      const p = 1 + 9 * k, i = Math.min(8, Math.floor(p - 1)), fr = p - 1 - i;
+      const f = Math.exp(Math.log(cap[i]) * (1 - fr) + Math.log(cap[i + 1]) * fr);
+      band.setAttribute('x', X(p) - 1); glow.setAttribute('cx', X(p)); glow.setAttribute('cy', Y(f));
+      requestAnimationFrame(sweep);
+    };
+    requestAnimationFrame(sweep);
+  }
+  io.observe(document.getElementById('wah'));
+
+  // filtri della galleria
+  const chips = document.querySelectorAll('.chip'), cards = document.querySelectorAll('.pcard');
+  chips.forEach(c => c.addEventListener('click', () => {
+    chips.forEach(x => { x.classList.toggle('on', x === c); x.setAttribute('aria-pressed', x === c); });
+    let n = 0;
+    cards.forEach(card => {
+      const show = c.dataset.f === 'all' || card.dataset.f === c.dataset.f;
+      card.classList.toggle('hide', !show);
+      if (show && !reduce) { card.classList.remove('in'); card.style.setProperty('--d', (n++ % 8) * 50 + 'ms'); requestAnimationFrame(() => requestAnimationFrame(() => card.classList.add('in'))); }
+      else if (show) card.classList.add('in');
+    });
+  }));
+
+  // inclinazione 3D con riflesso
+  if (!reduce && matchMedia('(hover: hover)').matches) {
+    document.querySelectorAll('.tilt').forEach(t => {
+      t.addEventListener('pointermove', e => {
+        const r = t.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+        t.classList.add('live');
+        t.style.setProperty('--ry', (x - .5) * 22 + 'deg');
+        t.style.setProperty('--rx', (.5 - y) * 22 + 'deg');
+        t.style.setProperty('--gx', x * 100 + '%');
+        t.style.setProperty('--gy', y * 100 + '%');
+      });
+      t.addEventListener('pointerleave', () => { t.classList.remove('live'); t.style.setProperty('--rx', '0deg'); t.style.setProperty('--ry', '0deg'); });
+    });
+  }
+})();
+</script>
 </body>
 </html>
