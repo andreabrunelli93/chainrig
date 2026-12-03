@@ -25,6 +25,7 @@
 #include "AnalogDelay.h"
 #include "DigitalDelay.h"
 #include "VocalStrip.h"
+#include "VocalDoubler.h"
 
 namespace Pedals
 {
@@ -58,6 +59,7 @@ namespace Pedals
             { AnalogDelay::getInfo(),      [] { return std::make_unique<AnalogDelay>(); } },
             { DigitalDelay::getInfo(),     [] { return std::make_unique<DigitalDelay>(); } },
             { VocalStrip::getInfo(),       [] { return std::make_unique<VocalStrip>(); } },
+            { VocalDoubler::getInfo(),     [] { return std::make_unique<VocalDoubler>(); } },
         };
         return entries;
     }

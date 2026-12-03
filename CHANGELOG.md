@@ -6,6 +6,8 @@ All notable changes to ChainRig. Versions follow [semantic versioning](https://s
 
 ### Added
 - Voice board: a second chain for a microphone on another input, with its own 10 slots, 4 footswitches, input gain and MUTE, and its own presets (`Documents/ChainRig/Voice Presets`). **GUITAR | VOICE** in the top bar (where TAP was) switches the screen; both always play. The voice is off until you pick its input in **Settings → Voice input**, and goes mixed on outputs 1-2 or alone on 3-4 (**Settings → Voice output**). Tuner and kill act on the guitar only; REC records the whole mix. Setlist songs can also pick a voice preset. Voice footswitches, MUTE and preset changes can be mapped to MIDI CCs in the settings file.
+- Vocal Doubler: double tracker for the voice with Double, Detune, Time and Width, under **Built-in effects → Voice**.
+- Duck knob on DD-3 and HugeSky: the echoes or the reverb step back while you sing or play and come back in the pauses. At 0 (default) nothing changes.
 - Vocal Strip: channel strip for the voice board with Low Cut, a one-knob compressor, De-Ess and a four-band EQ (Low, Mid Freq, Mid, Presence, Air), under **Built-in effects → Voice**.
 - Big Muff Pi: four-transistor fuzz ('73 values) with Volume, Tone and Sustain, under **Built-in effects → Fuzz**.
 - EP Booster: JFET clean boost with Boost, +3dB and Bright, under **Built-in effects → Boost**.

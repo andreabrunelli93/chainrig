@@ -1107,3 +1107,43 @@ Artwork::Drawing Artwork::vintageMic()
     }
     return d;
 }
+
+Artwork::Drawing Artwork::twinNotes()
+{
+    Drawing d;
+
+    // una croma: testa ovale inclinata, gambo e coda ricurva; (cx, cy) = centro della testa
+    const auto note = [] (float cx, float cy)
+    {
+        std::vector<Path> parts;
+        Path head;
+        head.addEllipse (-17.0f, -12.0f, 34.0f, 24.0f);
+        head.applyTransform (AffineTransform::rotation (-0.38f).translated (cx, cy));
+        parts.push_back (head);
+        parts.push_back (box (cx + 11.0f, cy - 92.0f, 6.0f, 90.0f, 2.0f));
+        Path flag;
+        flag.startNewSubPath (cx + 14.0f, cy - 92.0f);
+        flag.cubicTo (cx + 20.0f, cy - 66.0f, cx + 50.0f, cy - 62.0f, cx + 40.0f, cy - 30.0f);
+        parts.push_back (stroke (flag, 7.0f));
+        return parts;
+    };
+
+    // la copia dietro, spostata in alto a sinistra; davanti la voce, con un margine scavato attorno
+    for (auto& p : note (74.0f, 136.0f))
+        d.fills.push_back (p);
+    for (auto& p : note (104.0f, 158.0f))
+    {
+        d.cuts.push_back (stroke (p, 9.0f));
+        d.overs.push_back (p);
+    }
+
+    // le onde della voce a destra
+    for (int i = 0; i < 2; ++i)
+    {
+        const float rr = 26.0f + 12.0f * (float) i;
+        Path arc;
+        arc.addCentredArc (150.0f, 96.0f, rr, rr, 0.0f, pi * 0.2f, pi * 0.8f, true);
+        d.fills.push_back (stroke (arc, 3.4f - 0.8f * (float) i));
+    }
+    return d;
+}

@@ -110,8 +110,11 @@ target_sources(ChainRig PRIVATE
     Source/Pedals/SlewDistortion.h
     Source/Pedals/GraphicEqualizer.cpp
     Source/Pedals/VocalStrip.cpp
+    Source/Pedals/VocalDoubler.cpp
     Source/Pedals/GraphicEqualizer.h
     Source/Pedals/VocalStrip.h
+    Source/Pedals/VocalDoubler.h
+    Source/Pedals/Ducker.h
     Source/Pedals/BbdFlanger.cpp
     Source/Pedals/BbdFlanger.h
     Source/Pedals/OpAmpOverdrive.cpp
@@ -209,6 +212,7 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/SlewDistortion.cpp
         Source/Pedals/GraphicEqualizer.cpp
         Source/Pedals/VocalStrip.cpp
+        Source/Pedals/VocalDoubler.cpp
         Source/Pedals/BbdFlanger.cpp
         Source/Pedals/OpAmpOverdrive.cpp
         Source/Pedals/OtaCompressor.cpp
@@ -285,6 +289,7 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/SlewDistortion.cpp
         Source/Pedals/GraphicEqualizer.cpp
         Source/Pedals/VocalStrip.cpp
+        Source/Pedals/VocalDoubler.cpp
         Source/Pedals/BbdFlanger.cpp
         Source/Pedals/OpAmpOverdrive.cpp
         Source/Pedals/OtaCompressor.cpp
@@ -420,6 +425,7 @@ if(CHAINRIG_PLUGINS)
     chainrig_add_pedal_plugin(ChainRigSpaceEcho    TapeEcho          TEC1 "Space Echo RE-201"  Delay         spaceecho)
     chainrig_add_pedal_plugin(ChainRigCarbonCopy   AnalogDelay       BBD1 "Carbon Copy"        Delay         carboncopy)
     chainrig_add_pedal_plugin(ChainRigDD3          DigitalDelay      DDL1 "DD-3"               Delay         dd3)
+    chainrig_add_pedal_plugin(ChainRigVocalDoubler VocalDoubler      DBL1 "Vocal Doubler"      Fx            vocaldoubler)
     chainrig_add_pedal_plugin(ChainRigVocalStrip   VocalStrip        VOX1 "Vocal Strip"        EQ            vocalstrip)
     chainrig_add_pedal_plugin(ChainRigHugeSky      AlgorithmicReverb REV1 "HugeSky"            Reverb        hugesky)
 
