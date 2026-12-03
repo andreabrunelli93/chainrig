@@ -1147,3 +1147,31 @@ Artwork::Drawing Artwork::twinNotes()
     }
     return d;
 }
+
+Artwork::Drawing Artwork::tunedWave()
+{
+    Drawing d;
+
+    // diapason: due rebbi, la curva in basso, il gambo
+    d.fills.push_back (box (36.0f, 40.0f, 9.0f, 82.0f, 3.0f));
+    d.fills.push_back (box (65.0f, 40.0f, 9.0f, 82.0f, 3.0f));
+    {
+        Path u;
+        u.addCentredArc (55.0f, 120.0f, 14.5f, 14.5f, 0.0f, pi * 0.5f, pi * 1.5f, true);
+        d.fills.push_back (stroke (u, 9.0f, false));
+    }
+    d.fills.push_back (box (51.0f, 132.0f, 8.0f, 40.0f, 3.0f));
+    d.fills.push_back (circle (55.0f, 174.0f, 6.0f));
+
+    // la voce: un'onda che oscilla attorno alla nota e si raddrizza sulla riga
+    d.fills.push_back (stroke (curve ([] (float t)
+    {
+        const float x = 92.0f + 84.0f * t;
+        const float wobble = 18.0f * std::exp (-3.5f * t) * std::sin (twoPi * 3.2f * t + 0.6f);
+        return Point<float> (x, 96.0f + wobble);
+    }, 140), 4.5f));
+    d.fills.push_back (stroke (line ({ { 92.0f, 96.0f }, { 176.0f, 96.0f } }), 1.4f));
+    for (const float y : { 60.0f, 132.0f })   // righe del pentagramma sopra e sotto, leggere
+        d.fills.push_back (stroke (line ({ { 112.0f, y }, { 176.0f, y } }), 1.2f));
+    return d;
+}

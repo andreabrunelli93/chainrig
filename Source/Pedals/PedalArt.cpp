@@ -445,6 +445,7 @@ PedalArt::Layout PedalArt::layout (const PedalProcessor& pedal)
         widest = jmax (widest, count);
     // con più file le manopole sono più piccole, così resta posto per il disegno
     const bool single = rows.size() <= 1;
+    const bool hasButtons = ! pedal.getSelectors().empty() || ! pedal.getSwitches().isEmpty();
     const float base = widest <= 1 ? 130.0f : widest == 2 ? (single ? 112.0f : 96.0f)
                      : widest == 3 ? (single ? 96.0f : 80.0f) : 64.0f;
 
@@ -465,7 +466,9 @@ PedalArt::Layout PedalArt::layout (const PedalProcessor& pedal)
             const float s = sizeOf (k);
             l.knobs.push_back (juce::Rectangle<float> (s, s).withCentre ({ left + step * ((float) i + 0.5f), y + rowHeight * 0.5f }));
         }
-        y += rowHeight + (single ? 60.0f : 76.0f);   // tra due file: etichetta, valore e tacche della fila sotto
+        // tra due file: etichetta, valore e tacche della fila sotto; con una fila sola basta meno, ma non se
+        // sotto ci sono selettori o interruttori (coprivano il valore: Whammy, Vocal Tune)
+        y += rowHeight + (single && ! hasButtons ? 60.0f : 76.0f);
     }
 
     // cursori in fila: la corsa, poi nome e valore sotto; a sinistra c'è posto per la scala
