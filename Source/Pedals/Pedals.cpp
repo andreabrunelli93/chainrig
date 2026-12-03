@@ -24,6 +24,7 @@
 #include "AlgorithmicReverb.h"
 #include "AnalogDelay.h"
 #include "DigitalDelay.h"
+#include "VocalStrip.h"
 
 namespace Pedals
 {
@@ -56,6 +57,7 @@ namespace Pedals
             { AlgorithmicReverb::getInfo(), [] { return std::make_unique<AlgorithmicReverb>(); } },
             { AnalogDelay::getInfo(),      [] { return std::make_unique<AnalogDelay>(); } },
             { DigitalDelay::getInfo(),     [] { return std::make_unique<DigitalDelay>(); } },
+            { VocalStrip::getInfo(),       [] { return std::make_unique<VocalStrip>(); } },
         };
         return entries;
     }
