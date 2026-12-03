@@ -1,13 +1,14 @@
 #pragma once
 
 #include "PedalProcessor.h"
+#include "Ducker.h"
 
 //==============================================================================
 /** Delay digitale "nello stile" del pedale di riferimento (digitale: nessun circuito da copiare;
     progetto originale con le specifiche del manuale): 12,5-800 ms in tre gamme (S 12,5-50, M 50-200,
     L 200-800), banda 40 Hz - 7 kHz (-3 dB) dentro l'anello, così ogni ripetizione è un po' più scura.
     In più (come la versione con il tap): tempo dal BPM del preset / TAP di ChainRig con suddivisioni.
-    Comandi: E.LEVEL, F.BACK, D.TIME, MODE. */
+    Comandi: E.LEVEL, F.BACK, D.TIME, MODE; in più DUCK (non c'è sul pedale vero: per la voce). */
 class DigitalDelay final : public PedalProcessor
 {
 public:
@@ -39,6 +40,8 @@ private:
     BuiltInParameter* feedback = nullptr;
     BuiltInParameter* time = nullptr;
     BuiltInParameter* mode = nullptr;
+    BuiltInParameter* duck = nullptr;
+    Ducker ducker;
     juce::SmoothedValue<float> levelSmoothed, feedbackSmoothed;
     juce::SmoothedValue<double> delaySmoothed;
 

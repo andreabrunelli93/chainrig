@@ -2,12 +2,13 @@
 
 #include "PedalProcessor.h"
 #include "ReverbEngine.h"
+#include "Ducker.h"
 
 //==============================================================================
 /** Riverbero integrato (progetto originale, `ReverbEngine`), con le modalità tarate su IR misurate di
     un riverbero digitale da pedale (tempo di decadimento per banda, timbro, attacco, pre-delay:
     nota locale). Ingresso mono (sinistro), uscita stereo decorrelata. Comandi: DECAY (T60 a 1 kHz),
-    PRE-DELAY, TONE, MOD, MIX e il selettore della modalità. */
+    PRE-DELAY, TONE, MOD, MIX, il selettore della modalità e DUCK (abbassa il bagnato mentre suoni o canti). */
 class AlgorithmicReverb final : public PedalProcessor
 {
 public:
@@ -32,6 +33,8 @@ private:
     BuiltInParameter* mod = nullptr;
     BuiltInParameter* mix = nullptr;
     BuiltInParameter* mode = nullptr;
+    BuiltInParameter* duck = nullptr;
+    Ducker ducker;
 
     ReverbEngine engine;
     juce::SmoothedValue<float> dryGain, wetGain;

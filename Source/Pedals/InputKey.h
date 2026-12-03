@@ -5,10 +5,11 @@
 #include <cstdint>
 
 //==============================================================================
-/** Il segnale della chitarra all'ingresso della catena (dopo il gain d'ingresso), per i pedali che
+/** Il segnale all'ingresso di ogni catena (dopo il gain d'ingresso), per i pedali che
     vogliono decidere in base al suono pulito anche se stanno dopo una distorsione (il noise gate,
     come il loop send/return dei noise suppressor a pedale).
 
+    Uno per catena (0 chitarra, 1 voce): un noise gate sulla voce si apre con il microfono, non con la chitarra.
     Lo scrive lo stadio d'ingresso (TunerProcessor) all'inizio di ogni blocco; i posti lo leggono nello
     stesso blocco, dopo, sullo stesso thread audio (il grafo elabora i nodi in ordine). `serial` cambia a
     ogni blocco: chi legge riparte dall'inizio quando lo vede cambiare. Nessuna allocazione. */
@@ -23,10 +24,13 @@ namespace InputKey
         std::atomic<std::uint64_t> serial { 0 };   // 0 = mai scritto (strumenti senza stadio d'ingresso)
     };
 
-    inline Block block;
+    constexpr int numSources = 2;
+    inline std::array<Block, numSources> blocks;
 
-    inline void publish (const float* data, int n) noexcept
+    inline void publish (int source, const float* data, int n) noexcept
     {
+        auto& block = blocks[(size_t) source];
+
         if (n <= capacity)
         {
             for (int i = 0; i < n; ++i)

@@ -50,5 +50,8 @@ namespace Artwork
     Drawing cheeseWedge();        // fetta di formaggio con i buchi e un morso (distorsore a op-amp)
     Drawing tulipRow();           // sette tulipani di altezze diverse (equalizzatore grafico)
     Drawing jetContrail();        // aereo a reazione con la scia a spirale (flanger)
+    Drawing tunedWave();          // diapason e un'onda che si raddrizza sulla nota (correzione dell'intonazione)
+    Drawing twinNotes();          // due crome, una dietro l'altra come un doppio (doppiatore per la voce)
+    Drawing vintageMic();         // microfono d'epoca a capsula nella forcella, con le onde della voce (canale per la voce)
     Drawing singingBird();        // uccello che canta con il becco aperto e le onde della voce (filtro a inviluppo)       // galassia a spirale con due bracci e stelle (phaser)         // luna piena con i crateri che piange e urla, onde del suono (wah)
 }

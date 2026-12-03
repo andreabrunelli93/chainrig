@@ -1070,3 +1070,108 @@ Artwork::Drawing Artwork::jetContrail()
     }
     return d;
 }
+
+Artwork::Drawing Artwork::vintageMic()
+{
+    Drawing d;
+
+    // testa a capsula, con la griglia in negativo e la fascia centrale
+    d.fills.push_back (box (70.0f, 18.0f, 60.0f, 104.0f, 30.0f));
+    for (float y = 34.0f; y < 112.0f; y += 9.0f)
+        if (std::abs (y - 70.0f) > 6.0f)
+            d.cuts.push_back (stroke (line ({ { 78.0f, y }, { 122.0f, y } }), 3.0f));
+    d.overs.push_back (box (66.0f, 64.0f, 68.0f, 12.0f, 3.0f));
+    d.overCuts.push_back (circle (100.0f, 70.0f, 2.6f));
+
+    // forcella che tiene la capsula, asta e base
+    {
+        Path yoke;
+        yoke.addCentredArc (100.0f, 82.0f, 44.0f, 50.0f, 0.0f, pi * 0.5f, pi * 1.5f, true);
+        d.fills.push_back (stroke (yoke, 5.0f));
+        d.fills.push_back (circle (56.0f, 82.0f, 5.0f));
+        d.fills.push_back (circle (144.0f, 82.0f, 5.0f));
+    }
+    d.fills.push_back (box (96.0f, 130.0f, 8.0f, 36.0f, 2.0f));
+    d.fills.push_back (box (66.0f, 164.0f, 68.0f, 12.0f, 6.0f));
+
+    // la voce: archi ai due lati
+    for (int i = 0; i < 3; ++i)
+    {
+        const float rr = 62.0f + 12.0f * (float) i;
+        for (const float side : { 0.0f, pi })
+        {
+            Path arc;
+            arc.addCentredArc (100.0f, 70.0f, rr, rr, 0.0f, side + pi * 0.36f, side + pi * 0.64f, true);
+            d.fills.push_back (stroke (arc, 3.6f - 0.7f * (float) i));
+        }
+    }
+    return d;
+}
+
+Artwork::Drawing Artwork::twinNotes()
+{
+    Drawing d;
+
+    // una croma: testa ovale inclinata, gambo e coda ricurva; (cx, cy) = centro della testa
+    const auto note = [] (float cx, float cy)
+    {
+        std::vector<Path> parts;
+        Path head;
+        head.addEllipse (-17.0f, -12.0f, 34.0f, 24.0f);
+        head.applyTransform (AffineTransform::rotation (-0.38f).translated (cx, cy));
+        parts.push_back (head);
+        parts.push_back (box (cx + 11.0f, cy - 92.0f, 6.0f, 90.0f, 2.0f));
+        Path flag;
+        flag.startNewSubPath (cx + 14.0f, cy - 92.0f);
+        flag.cubicTo (cx + 20.0f, cy - 66.0f, cx + 50.0f, cy - 62.0f, cx + 40.0f, cy - 30.0f);
+        parts.push_back (stroke (flag, 7.0f));
+        return parts;
+    };
+
+    // la copia dietro, spostata in alto a sinistra; davanti la voce, con un margine scavato attorno
+    for (auto& p : note (74.0f, 136.0f))
+        d.fills.push_back (p);
+    for (auto& p : note (104.0f, 158.0f))
+    {
+        d.cuts.push_back (stroke (p, 9.0f));
+        d.overs.push_back (p);
+    }
+
+    // le onde della voce a destra
+    for (int i = 0; i < 2; ++i)
+    {
+        const float rr = 26.0f + 12.0f * (float) i;
+        Path arc;
+        arc.addCentredArc (150.0f, 96.0f, rr, rr, 0.0f, pi * 0.2f, pi * 0.8f, true);
+        d.fills.push_back (stroke (arc, 3.4f - 0.8f * (float) i));
+    }
+    return d;
+}
+
+Artwork::Drawing Artwork::tunedWave()
+{
+    Drawing d;
+
+    // diapason: due rebbi, la curva in basso, il gambo
+    d.fills.push_back (box (36.0f, 40.0f, 9.0f, 82.0f, 3.0f));
+    d.fills.push_back (box (65.0f, 40.0f, 9.0f, 82.0f, 3.0f));
+    {
+        Path u;
+        u.addCentredArc (55.0f, 120.0f, 14.5f, 14.5f, 0.0f, pi * 0.5f, pi * 1.5f, true);
+        d.fills.push_back (stroke (u, 9.0f, false));
+    }
+    d.fills.push_back (box (51.0f, 132.0f, 8.0f, 40.0f, 3.0f));
+    d.fills.push_back (circle (55.0f, 174.0f, 6.0f));
+
+    // la voce: un'onda che oscilla attorno alla nota e si raddrizza sulla riga
+    d.fills.push_back (stroke (curve ([] (float t)
+    {
+        const float x = 92.0f + 84.0f * t;
+        const float wobble = 18.0f * std::exp (-3.5f * t) * std::sin (twoPi * 3.2f * t + 0.6f);
+        return Point<float> (x, 96.0f + wobble);
+    }, 140), 4.5f));
+    d.fills.push_back (stroke (line ({ { 92.0f, 96.0f }, { 176.0f, 96.0f } }), 1.4f));
+    for (const float y : { 60.0f, 132.0f })   // righe del pentagramma sopra e sotto, leggere
+        d.fills.push_back (stroke (line ({ { 112.0f, y }, { 176.0f, y } }), 1.2f));
+    return d;
+}

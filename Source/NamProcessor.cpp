@@ -1,4 +1,5 @@
 #include "NamProcessor.h"
+#include "Paths.h"
 #include "Look.h"
 #include "PluginScanner.h"
 
@@ -108,7 +109,7 @@ void NamProcessor::fillInPluginDescription (PluginDescription& d) const
 
 File NamProcessor::getTonesFolder()
 {
-    return File::getSpecialLocation (File::userDocumentsDirectory).getChildFile ("ChainRig").getChildFile ("Tones");
+    return Paths::special (File::userDocumentsDirectory).getChildFile ("ChainRig").getChildFile ("Tones");
 }
 
 bool NamProcessor::isBusesLayoutSupported (const BusesLayout& layout) const

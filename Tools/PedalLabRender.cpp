@@ -395,7 +395,7 @@ int main (int argc, char* argv[])
             ExpressionPedal::value = (float) cc / 127.0f;
         }
         if (keyAudio.getNumSamples() > 0)
-            InputKey::publish (keyAudio.getReadPointer (0, start), n);
+            InputKey::publish (pedal->getInputKeySource(), keyAudio.getReadPointer (0, start), n);
         const auto t0 = Time::getHighResolutionTicks();
         pedal->processBlock (view, midi);
         const double seconds = Time::highResolutionTicksToSeconds (Time::getHighResolutionTicks() - t0);

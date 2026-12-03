@@ -57,6 +57,7 @@ DigitalDelay::DigitalDelay() : PedalProcessor (getInfo())
     feedback = addKnob ("feedback", "F.Back",  4.0f);
     time     = addKnob ("time",     "D.Time",  5.0f);
     mode     = addSelector ("mode", "Mode", modeNames, 2);   // nuovi modi solo in fondo: i preset salvano l'indice
+    duck     = addKnob ("duck",     "Duck",    0.0f);   // dopo tutti gli altri: l'ordine dei parametri non cambia
 }
 
 double DigitalDelay::delaySeconds (int m, double knob, double bpm) noexcept
@@ -94,6 +95,7 @@ void DigitalDelay::prepareCircuit (double rate)
     delaySmoothed.reset (rate, 0.12);
     delaySmoothed.setCurrentAndTargetValue (delaySeconds (roundToInt (mode->get()), time->get(), lastBpm) * rate);
     loopState = 0.0;
+    ducker.prepare (rate);
 }
 
 double DigitalDelay::read (double d) const noexcept
@@ -120,6 +122,7 @@ void DigitalDelay::processCircuit (float* samples, int n)
     delaySmoothed.setTargetValue (lastDelay * sampleRate);
     levelSmoothed.setTargetValue (level->get());
     feedbackSmoothed.setTargetValue (feedback->get());
+    const float duckKnob = duck->get();
 
     for (int i = 0; i < n; ++i)
     {
@@ -134,7 +137,7 @@ void DigitalDelay::processCircuit (float* samples, int n)
         write = (write + 1) & mask;
 
         const double e = levelSmoothed.getNextValue() / 10.0;
-        samples[i] = (float) (x + maxEchoGain * e * e * echo);
+        samples[i] = (float) (x + maxEchoGain * e * e * echo * ducker.process (x, duckKnob));
     }
 }
 

@@ -46,6 +46,8 @@ namespace
 }
 
 //==============================================================================
+int SlotView::slot() const   { return owner.getViewSlot (index); }
+
 Rectangle<float> SlotView::getPedalArea() const
 {
     // sotto il pedale resta una riga sottile: il cartellino dei pedali grandi ci si appoggia a cavallo
@@ -57,7 +59,7 @@ void SlotView::paint (Graphics& g)
     auto& engine = owner.getEngine();
     const auto pedalArea = getPedalArea();
 
-    if (engine.isSlotEmpty (index))
+    if (engine.isSlotEmpty (slot()))
     {
         paintedKnobs.clear();   // niente da seguire: altrimenti il timer ridisegnerebbe di continuo
         art = {};
@@ -82,16 +84,16 @@ void SlotView::paint (Graphics& g)
         return;
     }
 
-    const bool active = engine.isSlotActive (index);
+    const bool active = engine.isSlotActive (slot());
     paintArt (g, pedalArea, active);
 
     // nome proprio del posto: un pezzo di nastro di carta sul pedale, come sulle pedaliere vere
     // (sulle scatole neutre e sulle testate è l'unico modo di distinguerle)
-    const auto custom = engine.getSlotCustomName (index);
-    const bool needsLabel = custom.isNotEmpty() || dynamic_cast<PedalProcessor*> (engine.getSlotProcessor (index)) == nullptr;
+    const auto custom = engine.getSlotCustomName (slot());
+    const bool needsLabel = custom.isNotEmpty() || dynamic_cast<PedalProcessor*> (engine.getSlotProcessor (slot())) == nullptr;
     if (needsLabel)
     {
-        const auto text = engine.getSlotName (index).toUpperCase();
+        const auto text = engine.getSlotName (slot()).toUpperCase();
         const auto font = Fonts::display (jlimit (10.0f, 13.0f, pedalArea.getWidth() * 0.11f));
         const float w = jmin (pedalArea.getWidth() + 16.0f, GlyphArrangement::getStringWidth (font, text) + 16.0f);
         const auto tape = Rectangle<float> (w, 20.0f).withCentre ({ pedalArea.getCentreX(), pedalArea.getBottom() - pedalArea.getHeight() * 0.3f });
@@ -107,10 +109,10 @@ void SlotView::paint (Graphics& g)
         g.drawFittedText (text, tape.reduced (6.0f, 0.0f).toNearestInt(), Justification::centred, 1, 0.6f);
     }
 
-    // pedali grandi che comandano questo posto
+    // pedali grandi (della stessa catena) che comandano questo posto
     StringArray controllers;
     for (int b = 0; b < Engine::numButtons; ++b)
-        if (engine.getButton (b).slots.contains (index))
+        if (engine.getButton (owner.getViewButton (b)).slots.contains (slot()))
             controllers.add (String (b + 1));
 
     if (! controllers.isEmpty())
@@ -119,7 +121,7 @@ void SlotView::paint (Graphics& g)
         const auto font = Fonts::display (11.0f);
         const float w = GlyphArrangement::getStringWidth (font, text) + 18.0f;
         const auto chip = Rectangle<float> (w, 18.0f).withCentre ({ pedalArea.getCentreX(), pedalArea.getBottom() + 5.0f });
-        g.setColour (active ? Palette::accent : Palette::off);
+        g.setColour (active ? owner.getColours().accent : Palette::off);
         g.fillRoundedRectangle (chip, 9.0f);
         g.setColour (active ? Palette::background : Palette::textDim);
         g.setFont (font);
@@ -130,8 +132,8 @@ void SlotView::paint (Graphics& g)
 void SlotView::paintArt (Graphics& g, Rectangle<float> area, bool active)
 {
     auto& engine = owner.getEngine();
-    auto* processor = engine.getSlotProcessor (index);
-    const auto kind = engine.getSlotKind (index);
+    auto* processor = engine.getSlotProcessor (slot());
+    const auto kind = engine.getSlotKind (slot());
     const float pixelScale = g.getInternalContext().getPhysicalPixelScaleFactor();
     const auto fitted = PedalArt::fit (area);
     const String size = String (roundToInt (fitted.getWidth() * pixelScale)) + "x" + String (roundToInt (fitted.getHeight() * pixelScale));
@@ -160,7 +162,7 @@ void SlotView::paintArt (Graphics& g, Rectangle<float> area, bool active)
     else
     {
         // nell'ordine: il produttore (es. le catture TONE3000), NAM integrato o tipo amp/IR, gli altri
-        auto choice = SlotArt::forManufacturer (engine.getSlotManufacturer (index), engine.getSlotPluginName (index));
+        auto choice = SlotArt::forManufacturer (engine.getSlotManufacturer (slot()), engine.getSlotPluginName (slot()));
         if (! choice.has_value())
             choice = (dynamic_cast<NamProcessor*> (processor) != nullptr || kind == Engine::SlotKind::amp
                       || kind == Engine::SlotKind::ir) ? SlotArt::Art::ampCab : SlotArt::Art::generic;
@@ -183,7 +185,7 @@ void SlotView::paintArt (Graphics& g, Rectangle<float> area, bool active)
 String SlotView::getKnobState() const
 {
     String state;
-    if (auto* pedal = dynamic_cast<PedalProcessor*> (owner.getEngine().getSlotProcessor (index)))
+    if (auto* pedal = dynamic_cast<PedalProcessor*> (owner.getEngine().getSlotProcessor (slot())))
     {
         for (int i = 0; i < pedal->getKnobs().size(); ++i)
             state << String (pedal->getKnobDisplayValue (i), 2) << ";";
@@ -206,7 +208,7 @@ void SlotView::mouseDown (const MouseEvent&)
 
 void SlotView::mouseDrag (const MouseEvent& e)
 {
-    if (owner.getEngine().isSlotEmpty (index))
+    if (owner.getEngine().isSlotEmpty (slot()))
         return;
 
     if (! dragging && e.getDistanceFromDragStart() > 12)
@@ -229,65 +231,77 @@ void SlotView::mouseUp (const MouseEvent& e)
     }
 
     if (e.mouseWasClicked())
-        owner.showSlotMenu (index);
+        owner.showSlotMenu (slot());
 }
 
 //==============================================================================
 void BigButton::paint (Graphics& g)
 {
     auto& engine = owner.getEngine();
-    const auto& button = engine.getButton (index);
+    const auto& button = engine.getButton (this->button());
+    const auto colours = owner.getColours();
     auto bounds = getLocalBounds().toFloat().reduced (1.0f);
     const bool on   = button.active;
     const bool edit = owner.isEditMode();
 
     if (on)
-        g.setGradientFill (ColourGradient (Palette::warm, 0.0f, bounds.getY(), Colour (0xff16140f), 0.0f, bounds.getBottom(), false));
+        g.setGradientFill (ColourGradient (colours.warm, 0.0f, bounds.getY(), owner.getViewChain() == Engine::voiceChain ? Colour (0xff0d121c) : Colour (0xff16140f),
+                                           0.0f, bounds.getBottom(), false));
     else
         g.setColour (Palette::cardOff);
 
     g.fillRoundedRectangle (bounds, 18.0f);
-    g.setColour (edit ? Palette::accent : (on ? Palette::warmBorder : Palette::border));
+    g.setColour (edit ? colours.accent : (on ? colours.warmBorder : Palette::border));
     g.drawRoundedRectangle (bounds, 18.0f, edit ? 2.0f : 1.0f);
 
     const float labelH = jlimit (22.0f, 36.0f, bounds.getHeight() * 0.18f);
     const float blockH = 18.0f + 14.0f + labelH + 14.0f + 14.0f;
     float y = bounds.getCentreY() - blockH * 0.5f;
 
-    drawLed (g, Rectangle<float> (18.0f, 18.0f).withCentre ({ bounds.getCentreX(), y + 9.0f }), on, Palette::accent);
+    drawLed (g, Rectangle<float> (18.0f, 18.0f).withCentre ({ bounds.getCentreX(), y + 9.0f }), on, colours.accent);
     y += 18.0f + 14.0f;
 
     g.setColour (on ? Colour (0xfff6efe2) : Palette::textDim);
     g.setFont (Fonts::display (labelH));
-    g.drawFittedText (engine.getButtonDisplayName (index).toUpperCase(),
+    g.drawFittedText (engine.getButtonDisplayName (this->button()).toUpperCase(),
                       Rectangle<float> (bounds.getX() + 12.0f, y, bounds.getWidth() - 24.0f, labelH + 4.0f).toNearestInt(),
                       Justification::centred, 1, 0.45f);
     y += labelH + 14.0f;
 
     const bool isScene = button.mode == Engine::ButtonMode::scene;
     const bool isKill  = button.mode == Engine::ButtonMode::kill;
+
+    // numeri dei posti come sullo schermo (1-10 in ogni catena)
+    Array<int> localSlots;
+    for (auto slot : button.slots)
+        localSlots.add (slot - Engine::firstSlot (Engine::chainOfButton (this->button())));
+
     const String what = isScene ? "scene  " + String::fromUTF8 ("·  ") + String (button.sceneOn.size()) + " on"
-                                : (isKill ? String ("hold to mute") : describeSlots (button.slots));
+                                : (isKill ? String ("hold to mute") : describeSlots (localSlots));
     String sub;
     if (edit)
         sub = (! isScene && ! isKill && button.slots.isEmpty()) ? String ("tap to assign slots")
                                                     : what + String::fromUTF8 ("  ·  tap to edit");
+    else if (const int cc = engine.getButtonCC (this->button()); cc >= 0)
+        sub = what + String::fromUTF8 ("  ·  CC ") + String (cc);
     else
-        sub = what + String::fromUTF8 ("  ·  CC ") + String (engine.getButtonCC (index));
+        sub = what;   // pedale senza CC (voce, finché non lo imposti)
 
-    g.setColour (edit ? Palette::accent : (on ? Palette::warmText : Palette::textFaint));
+    g.setColour (edit ? colours.accent : (on ? colours.warmText : Palette::textFaint));
     g.setFont (Fonts::mono (12.0f));
     g.drawText (sub, Rectangle<float> (bounds.getX() + 8.0f, y, bounds.getWidth() - 16.0f, 16.0f), Justification::centred, true);
 }
 
+int BigButton::button() const   { return owner.getViewButton (index); }
+
 void BigButton::mouseDown (const MouseEvent&)
 {
-    owner.bigButtonPressed (index);
+    owner.bigButtonPressed (button());
 }
 
 void BigButton::mouseUp (const MouseEvent&)
 {
-    owner.bigButtonReleased (index);
+    owner.bigButtonReleased (button());
 }
 
 //==============================================================================
@@ -300,6 +314,15 @@ void PresetSelector::setPreset (const String& newName, const String& newPosition
     position = newPosition;
     unsaved = newUnsaved;
     repaint();
+}
+
+void PresetSelector::setAccent (Colour newAccent)
+{
+    if (newAccent != accent)
+    {
+        accent = newAccent;
+        repaint();
+    }
 }
 
 int PresetSelector::zoneAt (Point<int> p) const
@@ -369,7 +392,7 @@ void PresetSelector::paint (Graphics& g)
     if (unsaved)
     {
         const float x = topLine.getX() + positionW + 10.0f;
-        g.setColour (Palette::accent);
+        g.setColour (accent);
         g.drawText (String::fromUTF8 ("·  UNSAVED"), topLine.withLeft (x), Justification::centredLeft);
     }
 
@@ -377,7 +400,7 @@ void PresetSelector::paint (Graphics& g)
     if (unsaved)   // pallino ambra prima del nome
     {
         auto dot = nameArea.removeFromLeft (18.0f);
-        g.setColour (Palette::accent);
+        g.setColour (accent);
         g.fillEllipse (Rectangle<float> (9.0f, 9.0f).withCentre ({ dot.getX() + 4.5f, dot.getCentreY() }));
     }
 
@@ -416,6 +439,73 @@ void StatusDisplay::paint (Graphics& g)
     g.drawText (line1, top.withTrimmedBottom (2.0f), Justification::bottomRight, true);
     g.setColour (secondHighlighted ? Palette::accent : Palette::textDim);
     g.drawText (line2, area.withTrimmedTop (2.0f), Justification::topRight, true);
+}
+
+//==============================================================================
+void ChainSwitch::setState (int shownChain, bool voiceMuted, bool voiceConnected)
+{
+    if (shownChain == shown && voiceMuted == muted && voiceConnected == connected)
+        return;
+
+    shown = shownChain;
+    muted = voiceMuted;
+    connected = voiceConnected;
+    repaint();
+}
+
+void ChainSwitch::mouseDown (const MouseEvent& e)
+{
+    const int chain = e.x < getWidth() / 2 ? Engine::guitarChain : Engine::voiceChain;
+    if (onSelect != nullptr)
+        onSelect (chain);
+}
+
+void ChainSwitch::paint (Graphics& g)
+{
+    auto bounds = getLocalBounds().toFloat().reduced (0.5f);
+    g.setColour (Palette::panel);
+    g.fillRoundedRectangle (bounds, 14.0f);
+
+    for (int chain = 0; chain < Engine::numChains; ++chain)
+    {
+        const bool isVoice = chain == Engine::voiceChain;
+        auto half = isVoice ? bounds.withLeft (bounds.getCentreX()) : bounds.withRight (bounds.getCentreX());
+        const bool on = chain == shown;
+        const auto colours = Palette::forChain (chain);
+
+        if (on)
+        {
+            g.setColour (colours.warm);
+            g.fillRoundedRectangle (half.reduced (3.0f), 11.0f);
+            g.setColour (colours.accent);
+            g.drawRoundedRectangle (half.reduced (3.0f), 11.0f, 1.5f);
+        }
+
+        // icona e nome, più una riga piccola sulla voce (muta / senza ingresso)
+        const String status = ! isVoice ? String() : (muted ? String ("MUTED") : (connected ? String() : String ("NO INPUT")));
+        const auto font = Fonts::display (14.0f);
+        const String label = isVoice ? "VOICE" : "GUITAR";
+        const float contentW = 22.0f + 8.0f + GlyphArrangement::getStringWidth (font, label);
+        auto content = half.withSizeKeepingCentre (contentW, status.isEmpty() ? 22.0f : 38.0f);
+        auto top = content.removeFromTop (22.0f);
+
+        const auto textColour = on ? colours.accent : Palette::textDim;
+        Icons::draw (g, isVoice ? Icons::Ui::mic : Icons::Ui::guitar, top.removeFromLeft (22.0f), textColour, 1.8f);
+        top.removeFromLeft (8.0f);
+        g.setColour (textColour);
+        g.setFont (font);
+        g.drawText (label, top, Justification::centredLeft);
+
+        if (status.isNotEmpty())
+        {
+            g.setColour (muted ? Palette::danger : Palette::textFaint);
+            g.setFont (Fonts::display (10.0f));
+            g.drawText (status, content.withTrimmedTop (2.0f), Justification::centred);
+        }
+    }
+
+    g.setColour (Palette::border);
+    g.drawRoundedRectangle (bounds, 14.0f, 1.0f);
 }
 
 //==============================================================================
@@ -494,7 +584,7 @@ void TunerOverlay::paint (Graphics& g)
     g.drawText ("TUNER", header.withWidth (200.0f), Justification::centredLeft);
 
     {
-        const String muted ("OUTPUT MUTED");
+        const String muted ("GUITAR MUTED");   // la voce continua
         const auto font = Fonts::display (12.0f);
         const float w = GlyphArrangement::getStringWidth (font, muted) + 16.0f + 10.0f + 32.0f;
         auto pill = header.removeFromRight (w).withSizeKeepingCentre (w, 36.0f);
@@ -743,9 +833,13 @@ void OutputMeter::timerCallback()
     auto& recorder = engine.getRecorder();
     const auto now = Time::getMillisecondCounter();
 
+    // barre: chitarra e voce, dopo il volume generale; picco massimo: l'uscita vera (1-2, la somma)
+    const float volume = engine.getOutputGainDb() <= Engine::minOutputGainDb ? 0.0f
+                                                                           : Decibels::decibelsToGain (engine.getOutputGainDb());
+
     for (int ch = 0; ch < 2; ++ch)
     {
-        const float peak = recorder.takePeak (ch);
+        const float peak = engine.takeChainPeak (ch) * volume;
 
         // salita immediata, discesa graduale (circa 20 dB al secondo)
         level[ch] = jmax (peak, level[ch] * 0.86f);
@@ -757,7 +851,7 @@ void OutputMeter::timerCallback()
                 holdTime[ch] = now + 1500;
         }
 
-        maxPeak = jmax (maxPeak, peak);
+        maxPeak = jmax (maxPeak, recorder.takePeak (ch));
     }
 
     if (recorder.takeClipped())
@@ -818,10 +912,21 @@ void OutputMeter::paint (Graphics& g)
     area.removeFromTop (10.0f);
     area.removeFromBottom (10.0f);
 
-    // due barre (L e R) a destra, scala a sinistra
+    // due barre (G chitarra, V voce) a destra, scala a sinistra; sotto le lettere
     const float barW = 12.0f, gap = 6.0f;
     auto bars = area.removeFromRight (barW * 2.0f + gap);
     area.removeFromRight (6.0f);
+    auto letters = bars.removeFromBottom (14.0f);
+    area.removeFromBottom (14.0f);
+    bars.removeFromBottom (2.0f);
+
+    g.setFont (Fonts::display (9.0f));
+    for (int ch = 0; ch < 2; ++ch)
+    {
+        g.setColour (Palette::forChain (ch).accent.withAlpha (0.8f));
+        g.drawText (ch == 0 ? "G" : "V", letters.withX (letters.getX() + (float) ch * (barW + gap)).withWidth (barW),
+                    Justification::centredBottom);
+    }
 
     g.setFont (Fonts::mono (10.0f));
     for (float db : { 0.0f, -6.0f, -12.0f, -24.0f, -36.0f, -48.0f })
@@ -866,23 +971,36 @@ InputStrip::InputStrip (Engine& e) : engine (e)
     gainKnob.setTitle ("Input gain");
     gainKnob.onValueChange = [this]
     {
-        engine.setInputGainDb ((float) gainKnob.getValue());
+        engine.setInputGainDb (chain, (float) gainKnob.getValue());
         repaint();
     };
     addAndMakeVisible (gainKnob);
 
     muteButton.setTitle ("Input mute");
-    muteButton.onClick = [this] { engine.setInputMuted (! engine.isInputMuted()); };
+    muteButton.onClick = [this] { engine.setInputMuted (chain, ! engine.isInputMuted (chain)); };
     addAndMakeVisible (muteButton);
 
     refresh();
     startTimerHz (30);
 }
 
+void InputStrip::setChain (int newChain)
+{
+    if (newChain == chain)
+        return;
+
+    chain = newChain;
+    level = hold = maxPeak = 0.0f;
+    clipLatched = false;
+    engine.getInputStage (chain).takeInputPeak();      // via il picco vecchio
+    engine.getInputStage (chain).takeInputClipped();
+    refresh();
+}
+
 void InputStrip::refresh()
 {
-    gainKnob.setValue (engine.getInputGainDb(), dontSendNotification);
-    muteButton.setToggleState (engine.isInputMuted(), dontSendNotification);
+    gainKnob.setValue (engine.getInputGainDb (chain), dontSendNotification);
+    muteButton.setToggleState (engine.isInputMuted (chain), dontSendNotification);
     repaint();
 }
 
@@ -902,7 +1020,7 @@ void InputStrip::resized()
 
 void InputStrip::timerCallback()
 {
-    auto& tuner = engine.getTuner();
+    auto& tuner = engine.getInputStage (chain);
     const float peak = tuner.takeInputPeak();
     const auto now = Time::getMillisecondCounter();
 
@@ -936,7 +1054,8 @@ void InputStrip::paint (Graphics& g)
     g.drawRoundedRectangle (bounds, 16.0f, 1.0f);
 
     auto area = meterArea;
-    const bool muted = engine.isInputMuted();
+    const bool muted = engine.isInputMuted (chain);
+    const auto accent = Palette::forChain (chain).accent;
 
     // spia CLIP
     auto clipBox = area.removeFromTop (36.0f);
@@ -987,17 +1106,17 @@ void InputStrip::paint (Graphics& g)
     // picco massimo
     auto value = valueArea;
     const float maxDb = Decibels::gainToDecibels (maxPeak, -100.0f);
-    g.setColour (maxDb >= 0.0f ? Palette::danger : (maxDb > -6.0f ? Palette::accent : Palette::text));
+    g.setColour (maxDb >= 0.0f ? Palette::danger : (maxDb > -6.0f ? accent : Palette::text));
     g.setFont (Fonts::mono (15.0f));
     g.drawText (maxPeak > 0.0f ? String (maxDb, 1) : String ("-inf"),
                 value.removeFromTop (22.0f), Justification::centred);
     g.setColour (Palette::textFaint);
     g.setFont (Fonts::display (9.0f));
-    g.drawText ("INPUT dB", value, Justification::centred);
+    g.drawText (chain == Engine::voiceChain ? "MIC dB" : "INPUT dB", value, Justification::centred);
 
     // valore del gain sotto la manopola
-    const float gainDb = engine.getInputGainDb();
-    g.setColour (exactlyEqual (gainDb, 0.0f) ? Palette::textDim : Palette::accent);
+    const float gainDb = engine.getInputGainDb (chain);
+    g.setColour (exactlyEqual (gainDb, 0.0f) ? Palette::textDim : accent);
     g.setFont (Fonts::mono (12.0f));
     g.drawText ((gainDb > 0.0f ? "+" : "") + String (gainDb, 1) + " dB", gainTextArea, Justification::centred);
 }
@@ -1008,12 +1127,22 @@ MainComponent::MainComponent (Engine& e) : engine (e)
     LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
     setLookAndFeel (&lookAndFeel);
 
-    for (auto* c : std::initializer_list<Component*> { &presetSelector, &tunerButton, &recButton, &tapButton, &statusDisplay,
+    for (auto* c : std::initializer_list<Component*> { &presetSelector, &tunerButton, &recButton, &chainSwitch, &statusDisplay,
                                                        &editButton, &settingsButton })
         addAndMakeVisible (c);
 
-    presetSelector.onPrev  = [this] { confirmPresetSwitch ([this] { engine.loadAdjacentPreset (-1); }); };
-    presetSelector.onNext  = [this] { confirmPresetSwitch ([this] { engine.loadAdjacentPreset (1); }); };
+    // < > della pedaliera mostrata (in scaletta, la chitarra segue le canzoni e può cambiare anche la voce)
+    const auto adjacent = [this] (int delta)
+    {
+        const int chain = viewChain;
+        Array<int> affected { chain };
+        if (chain == Engine::guitarChain && engine.isSetlistActive())
+            affected.add (Engine::voiceChain);
+        confirmPresetSwitch (affected, [this, chain, delta] { engine.loadAdjacentPreset (chain, delta); });
+    };
+    presetSelector.onPrev  = [adjacent] { adjacent (-1); };
+    presetSelector.onNext  = [adjacent] { adjacent (1); };
+    chainSwitch.onSelect   = [this] (int chain) { setViewChain (chain); };
     presetSelector.onMenu  = [this] { showPresetMenu(); };
     tunerButton.onClick    = [this] { engine.setTunerActive (! engine.isTunerActive()); };
     editButton.onClick     = [this] { editMode = ! editMode; refresh(); };
@@ -1023,6 +1152,7 @@ MainComponent::MainComponent (Engine& e) : engine (e)
     tapButton.setTriggeredOnMouseDown (true);   // il tempo conta dal tocco, non dal rilascio
     tapButton.onClick      = [this] { engine.tapTempo(); };
     tapButton.setTitle ("Tap tempo");
+    addAndMakeVisible (tapButton);
 
     for (int i = 0; i < Engine::numSlots; ++i)
         addAndMakeVisible (slotViews.add (new SlotView (*this, i)));
@@ -1052,6 +1182,24 @@ MainComponent::MainComponent (Engine& e) : engine (e)
         {
             if (safe != nullptr)
                 safe->openPluginWindow (safe->engine.getSlotProcessor (editorSlot - 1));
+        });
+
+    // sviluppo: CHAINRIG_VIEW=voice apre sulla pedaliera della voce (per fotografarla senza clic)
+    if (SystemStats::getEnvironmentVariable ("CHAINRIG_VIEW", {}) == "voice")
+        setViewChain (Engine::voiceChain);
+
+    // sviluppo: CHAINRIG_SNAPSHOT=file.png salva la finestra in un PNG dopo l'avvio e chiude ChainRig
+    if (const auto snapshot = SystemStats::getEnvironmentVariable ("CHAINRIG_SNAPSHOT", {}); snapshot.isNotEmpty())
+        Timer::callAfterDelay (2500, [safe = SafePointer<MainComponent> (this), snapshot]
+        {
+            if (safe == nullptr)
+                return;
+
+            const auto image = safe->createComponentSnapshot (safe->getLocalBounds(), true, 1.0f);
+            File (snapshot).deleteFile();
+            if (auto stream = File (snapshot).createOutputStream())
+                PNGImageFormat().writeImageToStream (image, *stream);
+            JUCEApplication::getInstance()->systemRequestedQuit();
         });
 
     statusDisplay.onClick = [this] { showUpdateDialog(); };
@@ -1094,20 +1242,41 @@ void MainComponent::paint (Graphics& g)
 {
     g.fillAll (Palette::background);
 
-    // intestazione della catena: titolo e riepilogo
+    // intestazione della catena: titolo e riepilogo (a destra c'è il TAP)
     int active = 0, bypassed = 0, empty = 0;
-    for (int i = 0; i < Engine::numSlots; ++i)
+    for (int v = 0; v < Engine::numSlots; ++v)
     {
+        const int i = getViewSlot (v);
         if (engine.isSlotEmpty (i))              ++empty;
         else if (engine.getSlotUserBypass (i))   ++bypassed;
         else if (engine.isSlotActive (i))        ++active;
     }
 
     auto header = chainHeader.toFloat().reduced (4.0f, 0.0f);
-    g.setColour (Palette::textDim);
-    g.setFont (Fonts::display (12.0f));
-    g.drawText ("SIGNAL CHAIN", header, Justification::centredLeft);
+    header.removeFromRight ((float) tapButton.getWidth() + 14.0f);
+    const bool voice = viewChain == Engine::voiceChain;
+    const auto colours = getColours();
+    {
+        auto titleArea = header;
+        Icons::draw (g, voice ? Icons::Ui::mic : Icons::Ui::guitar,
+                     titleArea.removeFromLeft (18.0f).withSizeKeepingCentre (18.0f, 18.0f), colours.accent, 1.8f);
+        titleArea.removeFromLeft (8.0f);
+        g.setColour (colours.accent);
+        g.setFont (Fonts::display (13.0f));
+        const String title = voice ? "VOICE CHAIN" : "GUITAR CHAIN";
+        g.drawText (title, titleArea, Justification::centredLeft);
 
+        // voce senza ingresso: si dice dove sceglierlo
+        if (voice && ! engine.isVoiceConnected())
+        {
+            titleArea.removeFromLeft (GlyphArrangement::getStringWidth (Fonts::display (13.0f), title) + 16.0f);
+            g.setColour (Palette::textDim);
+            g.setFont (Fonts::mono (12.0f));
+            g.drawText (String::fromUTF8 ("no microphone input  ·  settings > Voice input"), titleArea, Justification::centredLeft);
+        }
+    }
+
+    g.setColour (Palette::textDim);
     g.setFont (Fonts::mono (12.0f));
     g.drawText (String (active) + " on  " + String::fromUTF8 ("·") + "  " + String (bypassed) + " bypassed  " + String::fromUTF8 ("·") + "  "
                     + String (empty) + " empty",
@@ -1131,14 +1300,14 @@ void MainComponent::resized()
     auto top = area.removeFromTop (68);
     presetSelector.setBounds (top.removeFromLeft (jmin (360, top.getWidth() / 4)));
     top.removeFromLeft (12);
-    tunerButton.setBounds (top.removeFromLeft (150));
+    tunerButton.setBounds (top.removeFromLeft (132));
     top.removeFromLeft (12);
-    recButton.setBounds (top.removeFromLeft (130));
+    recButton.setBounds (top.removeFromLeft (112));
     top.removeFromLeft (12);
-    tapButton.setBounds (top.removeFromLeft (116));
+    chainSwitch.setBounds (top.removeFromLeft (232));
     settingsButton.setBounds (top.removeFromRight (68));
     top.removeFromRight (12);
-    editButton.setBounds (top.removeFromRight (132));
+    editButton.setBounds (top.removeFromRight (112));
     top.removeFromRight (4);
     statusDisplay.setBounds (top);
 
@@ -1167,8 +1336,9 @@ void MainComponent::resized()
     inputStrip.setBounds (area.removeFromLeft (84));
     area.removeFromLeft (20);
 
-    // catena: intestazione, poi la pedaliera con due file da cinque; ai lati IN e OUT
-    chainHeader = area.removeFromTop (22);
+    // catena: intestazione (con il TAP a destra), poi la pedaliera con due file da cinque; ai lati IN e OUT
+    chainHeader = area.removeFromTop (36);
+    tapButton.setBounds (chainHeader.withLeft (chainHeader.getRight() - 132));
     area.removeFromTop (8);
     boardArea = area;
     area.reduce (58, 6);
@@ -1310,6 +1480,25 @@ void MainComponent::timerCallback()
     updateStatus();
     for (auto* s : slotViews)
         s->repaintIfKnobsChanged();
+    chainSwitch.setState (viewChain, engine.isInputMuted (Engine::voiceChain), engine.isVoiceConnected());
+}
+
+void MainComponent::setViewChain (int chain)
+{
+    if (chain == viewChain || ! isPositiveAndBelow (chain, Engine::numChains))
+        return;
+
+    // un trascinamento in corso riguarda l'altra pedaliera
+    if (dragSource >= 0)
+    {
+        slotViews[dragSource]->setAlpha (1.0f);
+        dragSource = dragTarget = -1;
+        dragImage = {};
+    }
+
+    viewChain = chain;
+    inputStrip.setChain (chain);
+    refresh();
 }
 
 void MainComponent::updateStatus()
@@ -1374,8 +1563,10 @@ void MainComponent::updateRecButton()
 void MainComponent::refresh()
 {
     const auto dot = String::fromUTF8 ("  ·  ");
+    const int chain = viewChain;
+    const bool unsaved = engine.hasUnsavedChanges (chain);
 
-    if (engine.isSetlistActive())
+    if (chain == Engine::guitarChain && engine.isSetlistActive())
     {
         // in scaletta: grande la canzone, piccolo la posizione e il preset
         const int index = engine.getSetlistIndex();
@@ -1384,21 +1575,25 @@ void MainComponent::refresh()
         if (index >= 0)
             presetSelector.setPreset (engine.getCurrentSongName(),
                                       "SONG " + twoDigits (index + 1) + " / " + twoDigits (total) + dot
-                                          + engine.getCurrentPresetName().toUpperCase(),
-                                      engine.hasUnsavedChanges());
+                                          + engine.getCurrentPresetName (chain).toUpperCase(),
+                                      unsaved);
         else
-            presetSelector.setPreset (engine.getCurrentPresetName(),
+            presetSelector.setPreset (engine.getCurrentPresetName (chain),
                                       "NOT IN SETLIST" + dot + engine.getCurrentSetlistFile().getFileNameWithoutExtension().toUpperCase(),
-                                      engine.hasUnsavedChanges());
+                                      unsaved);
     }
     else
     {
-        const auto files = engine.getPresetFiles();
-        const int number = files.indexOf (engine.getCurrentPresetFile()) + 1;
-        presetSelector.setPreset (engine.getCurrentPresetName(),
-                                  number > 0 ? "PRESET " + twoDigits (number) + " / " + twoDigits (files.size()) : String ("NEW PRESET"),
-                                  engine.hasUnsavedChanges());
+        const auto files = engine.getPresetFiles (chain);
+        const int number = files.indexOf (engine.getCurrentPresetFile (chain)) + 1;
+        const String what = chain == Engine::voiceChain ? "VOICE PRESET " : "PRESET ";
+        presetSelector.setPreset (engine.getCurrentPresetName (chain),
+                                  number > 0 ? what + twoDigits (number) + " / " + twoDigits (files.size()) : "NEW " + what.trim(),
+                                  unsaved);
     }
+
+    presetSelector.setAccent (getColours().accent);
+    chainSwitch.setState (viewChain, engine.isInputMuted (Engine::voiceChain), engine.isVoiceConnected());
 
     tunerButton.setToggleState (engine.isTunerActive(), dontSendNotification);
     editButton.setToggleState (editMode, dontSendNotification);
@@ -1457,8 +1652,12 @@ void MainComponent::showSlotMenu (int slot)
     else
         KnownPluginList::addToMenu (pluginMenu, types, KnownPluginList::sortByManufacturer);
 
+    // posizione nella sua catena (1-10) e confini per sposta a sinistra / a destra
+    const int local = slot - Engine::firstSlot (Engine::chainOfSlot (slot));
+    const bool voice = Engine::chainOfSlot (slot) == Engine::voiceChain;
+
     PopupMenu menu;
-    menu.addSectionHeader ("Slot " + String (slot + 1) + (empty ? String() : " - " + engine.getSlotName (slot)));
+    menu.addSectionHeader ((voice ? "Voice slot " : "Slot ") + String (local + 1) + (empty ? String() : " - " + engine.getSlotName (slot)));
 
     if (empty)
     {
@@ -1484,13 +1683,13 @@ void MainComponent::showSlotMenu (int slot)
         menu.addSeparator();
         menu.addSubMenu ("Replace with built-in effect", builtInMenu);
         menu.addSubMenu ("Replace with plugin", pluginMenu);
-        menu.addItem (moveLeft,  "Move left", slot > 0);
-        menu.addItem (moveRight, "Move right",   slot < Engine::numSlots - 1);
+        menu.addItem (moveLeft,  "Move left", local > 0);
+        menu.addItem (moveRight, "Move right",   local < Engine::numSlots - 1);
         menu.addSeparator();
         menu.addItem (removePlugin, "Remove");
     }
 
-    menu.showMenuAsync (PopupMenu::Options().withTargetComponent (slotViews[slot]),
+    menu.showMenuAsync (PopupMenu::Options().withTargetComponent (slotViews[jlimit (0, Engine::numSlots - 1, local)]),
                         [this, slot, types] (int result)
     {
         if (result == 0)
@@ -1579,7 +1778,7 @@ void MainComponent::slotDropped()
     dragImage = {};
 
     if (from >= 0 && to >= 0)
-        engine.moveSlot (from, to);   // manda un change message: refresh() ridisegna tutto
+        engine.moveSlot (getViewSlot (from), getViewSlot (to));   // manda un change message: refresh() ridisegna tutto
 
     refresh();
 }
@@ -1594,10 +1793,10 @@ void MainComponent::paintOverChildren (Graphics& g)
     {
         auto* target = slotViews[dragTarget];
         const auto r = target->getPedalArea().translated ((float) target->getX(), (float) target->getY()).expanded (5.0f);
-        g.setColour (Palette::accent);
+        g.setColour (getColours().accent);
         g.drawRoundedRectangle (r, 16.0f, 3.0f);
 
-        const String hint = engine.isSlotEmpty (dragTarget) ? "MOVE HERE" : "INSERT HERE";
+        const String hint = engine.isSlotEmpty (getViewSlot (dragTarget)) ? "MOVE HERE" : "INSERT HERE";
         const auto font = Fonts::display (12.0f);
         const float w = GlyphArrangement::getStringWidth (font, hint) + 24.0f;
         auto pill = Rectangle<float> (w, 28.0f).withCentre ({ r.getCentreX(), r.getBottom() - 30.0f });
@@ -1642,14 +1841,19 @@ void MainComponent::showBigButtonEditMenu (int index)
     const auto& button = engine.getButton (index);
     const bool isScene = button.mode == Engine::ButtonMode::scene;
     const bool isKill  = button.mode == Engine::ButtonMode::kill;
+    const int chain = Engine::chainOfButton (index);
+    const int base = Engine::firstSlot (chain);
+    const int cc = engine.getButtonCC (index);
 
     enum { renameId = 1, modeSwitch, modeScene, modeKill, storeSceneId, slotBase = 100 };
 
     PopupMenu menu;
-    menu.addSectionHeader ("Footswitch " + String (index + 1) + "  (MIDI CC " + String (engine.getButtonCC (index)) + ")");
+    menu.addSectionHeader ((chain == Engine::voiceChain ? "Voice footswitch " : "Footswitch ") + String (index % Engine::numButtons + 1)
+                           + (cc >= 0 ? "  (MIDI CC " + String (cc) + ")" : String ("  (no MIDI CC: set it in ChainRig.settings)")));
     menu.addItem (modeSwitch, "Mode: switch (turns slots on/off)", true, ! isScene && ! isKill);
     menu.addItem (modeScene,  "Mode: scene (recalls a snapshot)", true, isScene);
-    menu.addItem (modeKill,   "Mode: kill (mutes the guitar while held, tails ring on)", true, isKill);
+    if (chain == Engine::guitarChain)   // il kill taglia la chitarra
+        menu.addItem (modeKill, "Mode: kill (mutes the guitar while held, tails ring on)", true, isKill);
     menu.addSeparator();
 
     if (isKill)
@@ -1663,8 +1867,8 @@ void MainComponent::showBigButtonEditMenu (int index)
         menu.addSectionHeader ("Slots on in this scene");
 
         for (int s = 0; s < Engine::numSlots; ++s)
-            if (! engine.isSlotEmpty (s))
-                menu.addItem (-1 - s, String (s + 1) + ".  " + engine.getSlotName (s), false, button.sceneOn.contains (s));
+            if (! engine.isSlotEmpty (base + s))
+                menu.addItem (-1 - s, String (s + 1) + ".  " + engine.getSlotName (base + s), false, button.sceneOn.contains (base + s));
     }
     else
     {
@@ -1673,13 +1877,13 @@ void MainComponent::showBigButtonEditMenu (int index)
 
         for (int s = 0; s < Engine::numSlots; ++s)
         {
-            const String name = engine.isSlotEmpty (s) ? String ("(empty)") : engine.getSlotName (s);
-            menu.addItem (slotBase + s, String (s + 1) + ".  " + name, true, button.slots.contains (s));
+            const String name = engine.isSlotEmpty (base + s) ? String ("(empty)") : engine.getSlotName (base + s);
+            menu.addItem (slotBase + s, String (s + 1) + ".  " + name, true, button.slots.contains (base + s));
         }
     }
 
-    menu.showMenuAsync (PopupMenu::Options().withTargetComponent (bigButtons[index]),
-                        [this, index, isScene, isKill] (int result)
+    menu.showMenuAsync (PopupMenu::Options().withTargetComponent (bigButtons[index % Engine::numButtons]),
+                        [this, index, isScene, isKill, base] (int result)
     {
         if (result == renameId)
         {
@@ -1699,7 +1903,7 @@ void MainComponent::showBigButtonEditMenu (int index)
         }
         else if (result >= slotBase)
         {
-            const int s = result - slotBase;
+            const int s = base + result - slotBase;
             engine.setButtonControlsSlot (index, s, ! engine.getButton (index).slots.contains (s));
             showBigButtonEditMenu (index);   // riapri: comodo per assegnare più posti
         }
@@ -1712,8 +1916,12 @@ void MainComponent::showPresetMenu()
     enum { save = 1, saveAs, newPreset, openFolder, tempo, noSetlist, newSetlist, editSetlist, openSetlistFolder,
            presetBase = 1000, setlistBase = 2000, songBase = 3000 };
 
-    const auto files = engine.getPresetFiles();
-    const auto current = engine.getCurrentPresetFile();
+    // il menu è della pedaliera mostrata; scaletta e tempo stanno con la chitarra (la canzone)
+    const int chain = viewChain;
+    const bool guitar = chain == Engine::guitarChain;
+    const bool inSetlist = guitar && engine.isSetlistActive();
+    const auto files = engine.getPresetFiles (chain);
+    const auto current = engine.getCurrentPresetFile (chain);
     const auto setlistFiles = engine.getSetlistFiles();
     const auto currentSetlist = engine.getCurrentSetlistFile();
 
@@ -1727,16 +1935,22 @@ void MainComponent::showPresetMenu()
     setlistMenu.addItem (openSetlistFolder, "Open setlist folder");
 
     PopupMenu menu;
+    if (! guitar)
+        menu.addSectionHeader ("Voice presets");
     menu.addItem (save, "Save", current.existsAsFile());
     menu.addItem (saveAs, "Save as...");
-    menu.addItem (newPreset, "New empty preset");
-    menu.addItem (openFolder, "Open preset folder");
-    menu.addSeparator();
-    menu.addItem (tempo, "Tempo: " + String (roundToInt (engine.getBpm())) + " BPM...");
-    menu.addSubMenu (engine.isSetlistActive() ? "Setlist: " + currentSetlist.getFileNameWithoutExtension() : String ("Setlist"),
-                     setlistMenu);
+    menu.addItem (newPreset, guitar ? "New empty preset" : "New empty voice preset");
+    menu.addItem (openFolder, guitar ? "Open preset folder" : "Open voice preset folder");
 
-    if (engine.isSetlistActive())
+    if (guitar)
+    {
+        menu.addSeparator();
+        menu.addItem (tempo, "Tempo: " + String (roundToInt (engine.getBpm())) + " BPM...");
+        menu.addSubMenu (engine.isSetlistActive() ? "Setlist: " + currentSetlist.getFileNameWithoutExtension() : String ("Setlist"),
+                         setlistMenu);
+    }
+
+    if (inSetlist)
     {
         // in scaletta: prima le canzoni, i preset restano in un sottomenu
         menu.addSectionHeader ("Songs");
@@ -1755,13 +1969,13 @@ void MainComponent::showPresetMenu()
     }
     else if (! files.isEmpty())
     {
-        menu.addSectionHeader ("Preset");
+        menu.addSectionHeader (guitar ? "Preset" : "Voice preset");
         for (int i = 0; i < files.size(); ++i)
             menu.addItem (presetBase + i, files[i].getFileNameWithoutExtension(), true, files[i] == current);
     }
 
     menu.showMenuAsync (PopupMenu::Options().withTargetComponent (presetSelector),
-                        [this, files, setlistFiles] (int result)
+                        [this, chain, files, setlistFiles] (int result)
     {
         if (result == noSetlist)        { engine.closeSetlist(); return; }
         if (result == newSetlist)       { showSetlistEditor ({}); return; }
@@ -1777,7 +1991,11 @@ void MainComponent::showPresetMenu()
         if (result >= songBase && result - songBase < engine.getSetlist().size())
         {
             const int song = result - songBase;
-            confirmPresetSwitch ([this, song]
+            Array<int> affected { Engine::guitarChain };
+            if (engine.getSetlist()[song].voicePreset.isNotEmpty())
+                affected.add (Engine::voiceChain);
+
+            confirmPresetSwitch (affected, [this, song]
             {
                 String errors;
                 if (! engine.loadSetlistEntry (song, errors))
@@ -1788,15 +2006,15 @@ void MainComponent::showPresetMenu()
 
         if (result == save)
         {
-            engine.savePreset (engine.getCurrentPresetFile());
+            engine.savePreset (chain, engine.getCurrentPresetFile (chain));
         }
         else if (result == saveAs)
         {
-            saveCurrentPresetAs (nullptr);
+            saveCurrentPresetAs (chain, nullptr);
         }
         else if (result == newPreset)
         {
-            confirmPresetSwitch ([this] { engine.newEmptyPreset(); });
+            confirmPresetSwitch ({ chain }, [this, chain] { engine.newEmptyPreset (chain); });
         }
         else if (result == tempo)
         {
@@ -1809,15 +2027,15 @@ void MainComponent::showPresetMenu()
         }
         else if (result == openFolder)
         {
-            engine.getPresetFolder().startAsProcess();
+            engine.getPresetFolder (chain).startAsProcess();
         }
         else if (result >= presetBase && result - presetBase < files.size())
         {
             const auto file = files[result - presetBase];
-            confirmPresetSwitch ([this, file]
+            confirmPresetSwitch ({ chain }, [this, chain, file]
             {
                 String errors;
-                if (! engine.loadPreset (file, errors))
+                if (! engine.loadPreset (chain, file, errors))
                     showError ("Some plugins could not be loaded", errors);
             });
         }
@@ -1912,60 +2130,75 @@ void MainComponent::showUpdateDialog()
     });
 }
 
-void MainComponent::saveCurrentPresetAs (std::function<void()> afterSave)
+void MainComponent::saveCurrentPresetAs (int chain, std::function<void()> afterSave)
 {
-    askText ("Save preset as", engine.getCurrentPresetFile().getFileNameWithoutExtension(),
-             [this, afterSave] (String name)
+    askText (chain == Engine::voiceChain ? "Save voice preset as" : "Save preset as",
+             engine.getCurrentPresetFile (chain).getFileNameWithoutExtension(),
+             [this, chain, afterSave] (String name)
     {
-        const auto file = engine.getPresetFolder().getChildFile (File::createLegalFileName (name));
-        if (! engine.savePreset (file))
+        const auto file = engine.getPresetFolder (chain).getChildFile (File::createLegalFileName (name));
+        if (! engine.savePreset (chain, file))
             showError ("Save failed", file.getFullPathName());
         else if (afterSave != nullptr)
             afterSave();
     });
 }
 
-void MainComponent::confirmPresetSwitch (std::function<void()> switchPreset)
+void MainComponent::confirmPresetSwitch (Array<int> chainsToSwitch, std::function<void()> switchPreset)
 {
-    if (! engine.hasUnsavedChanges())
+    // la prima catena con modifiche non salvate: si chiede per lei, poi si passa alle altre
+    int chain = -1;
+    for (int i = 0; i < chainsToSwitch.size() && chain < 0; ++i)
+        if (engine.hasUnsavedChanges (chainsToSwitch[i]))
+            chain = chainsToSwitch[i];
+
+    if (chain < 0)
     {
         switchPreset();
         return;
     }
 
+    chainsToSwitch.removeAllInstancesOf (chain);
+    const auto next = [safeThis = SafePointer<MainComponent> (this), chainsToSwitch, switchPreset]
+    {
+        if (safeThis != nullptr)
+            safeThis->confirmPresetSwitch (chainsToSwitch, switchPreset);
+    };
+
+    const String what = chain == Engine::voiceChain ? "voice preset" : "preset";
     const auto options = MessageBoxOptions()
                              .withIconType (MessageBoxIconType::QuestionIcon)
                              .withTitle ("Unsaved changes")
-                             .withMessage ("The preset \"" + engine.getCurrentPresetName() + "\" has unsaved changes.")
+                             .withMessage ("The " + what + " \"" + engine.getCurrentPresetName (chain) + "\" has unsaved changes.")
                              .withButton ("Save and switch", 1)
                              .withButton ("Switch without saving", 2)
                              .withButton ("Cancel", 0);
 
     SafePointer<MainComponent> safeThis (this);
-    AlertWindow::showAsync (options, [safeThis, switchPreset] (int result)
+    AlertWindow::showAsync (options, [safeThis, chain, next] (int result)
     {
         if (safeThis == nullptr)
             return;
 
         if (result == 1)   // salva e cambia
         {
-            const auto current = safeThis->engine.getCurrentPresetFile();
+            const auto current = safeThis->engine.getCurrentPresetFile (chain);
 
             if (current.existsAsFile())
             {
-                if (safeThis->engine.savePreset (current))
-                    switchPreset();
+                if (safeThis->engine.savePreset (chain, current))
+                    next();
                 else
                     safeThis->showError ("Save failed", current.getFullPathName());
             }
             else
             {
-                safeThis->saveCurrentPresetAs (switchPreset);   // preset nuovo: prima serve un nome
+                safeThis->saveCurrentPresetAs (chain, next);   // preset nuovo: prima serve un nome
             }
         }
-        else if (result == 2)   // cambia senza salvare
+        else if (result == 2)   // cambia senza salvare (poi si chiede per le altre catene)
         {
-            switchPreset();
+            next();
         }
     });
 }
@@ -2000,12 +2233,27 @@ void MainComponent::showSetlistEditor (const File& existing)
 void MainComponent::showSettingsMenu()
 {
     enum { audioSettings = 1, pluginList, midiMomentary, midiAbsolute, fullScreen, quit,
-           checkUpdatesNow, autoUpdateCheck, donate, spillover, inputBase = 100 };
+           checkUpdatesNow, autoUpdateCheck, donate, spillover, voiceOff, voiceMix, voiceSeparate,
+           inputBase = 100, voiceInputBase = 200 };
 
     PopupMenu inputMenu;
     const int numInputs = engine.getNumDeviceInputs();
     for (int i = 0; i < jmax (1, numInputs); ++i)
         inputMenu.addItem (inputBase + i, "Input " + String (i + 1), i < numInputs, engine.getInputChannel() == i);
+
+    // microfono: spento finché non lo scegli (un ingresso libero non deve finire nelle uscite)
+    PopupMenu voiceInputMenu;
+    voiceInputMenu.addItem (voiceOff, "Off", true, engine.getVoiceInputChannel() < 0);
+    for (int i = 0; i < numInputs; ++i)
+        voiceInputMenu.addItem (voiceInputBase + i, "Input " + String (i + 1) + (i == engine.getInputChannel() ? "  (guitar input)" : String()),
+                                true, engine.getVoiceInputChannel() == i);
+
+    PopupMenu voiceOutputMenu;
+    const bool canSeparate = engine.getNumDeviceOutputs() >= 4;
+    voiceOutputMenu.addItem (voiceMix, "Mixed with the guitar (outputs 1-2)", true,
+                             engine.getVoiceOutput() == Engine::VoiceOutput::mix || ! canSeparate);
+    voiceOutputMenu.addItem (voiceSeparate, canSeparate ? String ("Separate (outputs 3-4)") : String ("Separate (outputs 3-4): this device has only 2"),
+                             canSeparate, engine.getVoiceOutput() == Engine::VoiceOutput::separate && canSeparate);
 
     PopupMenu midiMenu;
     midiMenu.addItem (midiMomentary, "Momentary: each press toggles", true, engine.getMidiMode() == Engine::MidiMode::momentary);
@@ -2013,9 +2261,20 @@ void MainComponent::showSettingsMenu()
     midiMenu.addSeparator();
     midiMenu.addItem (-1, "Footswitches: CC " + String (engine.getButtonCC (0)) + "-" + String (engine.getButtonCC (Engine::numButtons - 1))
                             + "   Tuner: CC " + String (engine.getTunerCC()) + "   Tap tempo: CC " + String (engine.getTapTempoCC()), false);
-    midiMenu.addItem (-2, "Presets: CC " + String (engine.getNextPresetCC()) + " next, CC " + String (engine.getPrevPresetCC())
-                            + " previous, Program Change = preset number", false);
+    midiMenu.addItem (-2, "Presets: CC " + String (engine.getNextPresetCC (Engine::guitarChain)) + " next, CC "
+                            + String (engine.getPrevPresetCC (Engine::guitarChain)) + " previous, Program Change = preset number", false);
     midiMenu.addItem (-3, "Expression pedal (Whammy treadle): CC " + String (engine.getExpressionCC()), false);
+    {
+        const auto ccText = [] (int cc) { return cc >= 0 ? "CC " + String (cc) : String ("-"); };
+        StringArray voiceButtons;
+        for (int i = 0; i < Engine::numButtons; ++i)
+            voiceButtons.add (ccText (engine.getButtonCC (Engine::firstButton (Engine::voiceChain) + i)));
+
+        midiMenu.addItem (-4, "Voice footswitches: " + voiceButtons.joinIntoString (", ") + "   Voice mute: " + ccText (engine.getVoiceMuteCC())
+                                + "   Voice presets: " + ccText (engine.getNextPresetCC (Engine::voiceChain)) + " next, "
+                                + ccText (engine.getPrevPresetCC (Engine::voiceChain)) + " previous", false);
+        midiMenu.addItem (-5, "Voice CCs are set in ChainRig.settings: cc_voiceButton1-4, cc_voiceMute, cc_voiceNextPreset, cc_voicePrevPreset", false);
+    }
 
     const bool isFullScreen = Desktop::getInstance().getKioskModeComponent() != nullptr;
 
@@ -2024,6 +2283,8 @@ void MainComponent::showSettingsMenu()
     menu.addItem (audioSettings, "Audio device...");
     menu.addItem (pluginList, "Choose plugins...");
     menu.addSubMenu ("Guitar input", inputMenu);
+    menu.addSubMenu ("Voice input", voiceInputMenu);
+    menu.addSubMenu ("Voice output", voiceOutputMenu);
     menu.addSubMenu ("MIDI foot controller", midiMenu);
     menu.addItem (fullScreen, "Full screen", true, isFullScreen);
     menu.addItem (spillover, "Let delay and reverb tails ring out on preset change", true, engine.isSpilloverEnabled());
@@ -2054,8 +2315,13 @@ void MainComponent::showSettingsMenu()
                 break;
             case donate:        openDonationPage(); break;
             case quit:          JUCEApplication::getInstance()->systemRequestedQuit(); break;
+            case voiceOff:      engine.setVoiceInputChannel (-1); break;
+            case voiceMix:      engine.setVoiceOutput (Engine::VoiceOutput::mix); break;
+            case voiceSeparate: engine.setVoiceOutput (Engine::VoiceOutput::separate); break;
             default:
-                if (result >= inputBase)
+                if (result >= voiceInputBase)
+                    engine.setVoiceInputChannel (result - voiceInputBase);
+                else if (result >= inputBase)
                     engine.setInputChannel (result - inputBase);
                 break;
         }
@@ -2079,7 +2345,7 @@ void MainComponent::launchDialog (const String& title, Component* content)
 
 void MainComponent::showAudioSettings()
 {
-    auto* selector = new AudioDeviceSelectorComponent (engine.deviceManager, 1, 2, 2, 2,
+    auto* selector = new AudioDeviceSelectorComponent (engine.deviceManager, 1, 2, 2, 4,
                                                        true, false, false, false);
     selector->setItemHeight (36);
     selector->setSize (640, 560);

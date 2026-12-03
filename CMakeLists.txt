@@ -109,7 +109,14 @@ target_sources(ChainRig PRIVATE
     Source/Pedals/SlewDistortion.cpp
     Source/Pedals/SlewDistortion.h
     Source/Pedals/GraphicEqualizer.cpp
+    Source/Pedals/VocalStrip.cpp
+    Source/Pedals/VocalDoubler.cpp
+    Source/Pedals/PitchCorrector.cpp
     Source/Pedals/GraphicEqualizer.h
+    Source/Pedals/VocalStrip.h
+    Source/Pedals/VocalDoubler.h
+    Source/Pedals/PitchCorrector.h
+    Source/Pedals/Ducker.h
     Source/Pedals/BbdFlanger.cpp
     Source/Pedals/BbdFlanger.h
     Source/Pedals/OpAmpOverdrive.cpp
@@ -161,6 +168,7 @@ target_sources(ChainRig PRIVATE
     Source/SetlistEditor.cpp
     Source/SetlistEditor.h
     Source/Recorder.h
+    Source/Paths.h
     Source/UpdateChecker.h)
 
 target_compile_definitions(ChainRig PRIVATE
@@ -205,6 +213,9 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/OpAmpDistortion.cpp
         Source/Pedals/SlewDistortion.cpp
         Source/Pedals/GraphicEqualizer.cpp
+        Source/Pedals/VocalStrip.cpp
+        Source/Pedals/VocalDoubler.cpp
+        Source/Pedals/PitchCorrector.cpp
         Source/Pedals/BbdFlanger.cpp
         Source/Pedals/OpAmpOverdrive.cpp
         Source/Pedals/OtaCompressor.cpp
@@ -241,6 +252,29 @@ if(CHAINRIG_PEDAL_LAB)
             juce::juce_recommended_config_flags
             juce::juce_recommended_warning_flags)
 
+    # Prova del motore (due catene, uscite, preset, recupero) con una scheda audio finta:
+    # CHAINRIG_TEST_HOME=/tmp/x-chainrig-engine-test CHAINRIG_NO_AUDIO_DEVICE=1 engine_test [cartella-preset]
+    get_target_property(CHAINRIG_ENGINE_SOURCES ChainRig SOURCES)
+    list(FILTER CHAINRIG_ENGINE_SOURCES EXCLUDE REGEX "Source/(Main|MainComponent)\\.cpp$")
+    juce_add_console_app(engine_test PRODUCT_NAME "engine_test")
+    target_sources(engine_test PRIVATE Tools/EngineTest.cpp ${CHAINRIG_ENGINE_SOURCES})
+    target_compile_definitions(engine_test PRIVATE
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0
+        JUCE_PLUGINHOST_VST3=1
+        JUCE_PLUGINHOST_AU=0
+        JUCE_MODAL_LOOPS_PERMITTED=1
+        JUCE_APPLICATION_VERSION_STRING="test")
+    target_link_libraries(engine_test
+        PRIVATE
+            nam_core
+            juce::juce_dsp
+            juce::juce_audio_utils
+            juce::juce_audio_processors
+        PUBLIC
+            juce::juce_recommended_config_flags
+            juce::juce_recommended_warning_flags)
+
     # La finestra di un pedale disegnata in un PNG, senza aprire l'app
     juce_add_console_app(pedal_snapshot PRODUCT_NAME "pedal_snapshot")
     target_sources(pedal_snapshot PRIVATE
@@ -257,6 +291,9 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/OpAmpDistortion.cpp
         Source/Pedals/SlewDistortion.cpp
         Source/Pedals/GraphicEqualizer.cpp
+        Source/Pedals/VocalStrip.cpp
+        Source/Pedals/VocalDoubler.cpp
+        Source/Pedals/PitchCorrector.cpp
         Source/Pedals/BbdFlanger.cpp
         Source/Pedals/OpAmpOverdrive.cpp
         Source/Pedals/OtaCompressor.cpp
@@ -392,6 +429,9 @@ if(CHAINRIG_PLUGINS)
     chainrig_add_pedal_plugin(ChainRigSpaceEcho    TapeEcho          TEC1 "Space Echo RE-201"  Delay         spaceecho)
     chainrig_add_pedal_plugin(ChainRigCarbonCopy   AnalogDelay       BBD1 "Carbon Copy"        Delay         carboncopy)
     chainrig_add_pedal_plugin(ChainRigDD3          DigitalDelay      DDL1 "DD-3"               Delay         dd3)
+    chainrig_add_pedal_plugin(ChainRigVocalTune    PitchCorrector    PTC1 "Vocal Tune"         "Pitch Shift" vocaltune)
+    chainrig_add_pedal_plugin(ChainRigVocalDoubler VocalDoubler      DBL1 "Vocal Doubler"      Fx            vocaldoubler)
+    chainrig_add_pedal_plugin(ChainRigVocalStrip   VocalStrip        VOX1 "Vocal Strip"        EQ            vocalstrip)
     chainrig_add_pedal_plugin(ChainRigHugeSky      AlgorithmicReverb REV1 "HugeSky"            Reverb        hugesky)
 
     # ogni pedale dell'elenco (Pedals.cpp) deve avere il suo plugin qui sopra

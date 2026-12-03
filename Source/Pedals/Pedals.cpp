@@ -24,6 +24,9 @@
 #include "AlgorithmicReverb.h"
 #include "AnalogDelay.h"
 #include "DigitalDelay.h"
+#include "VocalStrip.h"
+#include "VocalDoubler.h"
+#include "PitchCorrector.h"
 
 namespace Pedals
 {
@@ -56,6 +59,9 @@ namespace Pedals
             { AlgorithmicReverb::getInfo(), [] { return std::make_unique<AlgorithmicReverb>(); } },
             { AnalogDelay::getInfo(),      [] { return std::make_unique<AnalogDelay>(); } },
             { DigitalDelay::getInfo(),     [] { return std::make_unique<DigitalDelay>(); } },
+            { PitchCorrector::getInfo(),   [] { return std::make_unique<PitchCorrector>(); } },
+            { VocalStrip::getInfo(),       [] { return std::make_unique<VocalStrip>(); } },
+            { VocalDoubler::getInfo(),     [] { return std::make_unique<VocalDoubler>(); } },
         };
         return entries;
     }

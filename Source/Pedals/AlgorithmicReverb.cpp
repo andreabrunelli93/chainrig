@@ -80,6 +80,7 @@ AlgorithmicReverb::AlgorithmicReverb() : PedalProcessor (getInfo())
     mod      = addKnob ("mod",      "Mod",       3.0f);
     mix      = addKnob ("mix",      "Mix",       3.0f);
     mode     = addSelector ("mode", "Mode", { "Hall", "Plate", "Room" }, 0);   // nuove modalità solo in fondo: i preset salvano l'indice
+    duck     = addKnob ("duck",     "Duck",      0.0f);   // dopo tutti gli altri: l'ordine dei parametri non cambia
 }
 
 double AlgorithmicReverb::getTailLengthSeconds() const
@@ -90,6 +91,7 @@ double AlgorithmicReverb::getTailLengthSeconds() const
 void AlgorithmicReverb::prepareCircuit (double rate)
 {
     engine.prepare (rate);
+    ducker.prepare (rate);
     currentMode = -1;
     dryGain.reset (rate, 0.05);
     wetGain.reset (rate, 0.05);
@@ -120,13 +122,14 @@ void AlgorithmicReverb::processCircuitStereo (float* left, float* right, int n)
     const double mx = mix->get() / 10.0;
     dryGain.setTargetValue ((float) jmin (1.0, 2.0 * (1.0 - mx)));
     wetGain.setTargetValue ((float) jmin (1.0, 2.0 * mx));
+    const float duckKnob = duck->get();
 
     for (int i = 0; i < n; ++i)
     {
         const float x = left[i];
         float l, r;
         engine.process (x, l, r);
-        const float d = dryGain.getNextValue(), w = wetGain.getNextValue();
+        const float d = dryGain.getNextValue(), w = wetGain.getNextValue() * (float) ducker.process (x, duckKnob);
         left[i] = d * x + w * l;
         right[i] = d * x + w * r;
     }

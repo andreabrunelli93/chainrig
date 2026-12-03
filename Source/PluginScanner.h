@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_audio_processors/juce_audio_processors.h>
+#include "Paths.h"
 
 //==============================================================================
 /** Ricerca dei plugin in un processo separato.
@@ -62,13 +63,7 @@ namespace PluginScanner
     /** Registro della ricerca, accanto alle impostazioni (scan.log). */
     inline juce::File getLogFile()
     {
-       #if JUCE_MAC
-        auto folder = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
-                          .getChildFile ("Application Support");
-       #else
-        auto folder = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory);
-       #endif
-        return folder.getChildFile ("ChainRig").getChildFile ("scan.log");
+        return Paths::settingsFolder().getChildFile ("scan.log");
     }
 
     inline void log (const juce::String& line)
