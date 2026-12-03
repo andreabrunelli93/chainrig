@@ -2,6 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- Google Analytics (GA4) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-B1ND1WX7W7"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-B1ND1WX7W7');
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ChainRig – analog pedals modelled from their circuits, in a free live rig</title>
 <meta name="description" content="28 guitar pedals rebuilt from their schematics, simulated component by component and measured against NAM captures of the real units: Klon, Tube Screamer, Big Muff, RAT, Cry Baby and more. Free, open-source live VST3 host for Windows and macOS.">
@@ -271,7 +279,7 @@
           <a class="btn primary" href="https://github.com/andreabrunelli93/chainrig/releases/latest">Download for Windows or macOS</a>
           <a class="btn" href="#circuits">See how they're made</a>
         </div>
-        <p class="small">AGPL-3.0 · no account, no installer, nothing sent anywhere · free forever, <a href="https://buymeacoffee.com/andreabrunelli">tips welcome</a></p>
+        <p class="small">AGPL-3.0 · no account, no installer, the app sends no data · free forever, <a href="https://buymeacoffee.com/andreabrunelli">tips welcome</a></p>
       </div>
       <div class="fan" aria-hidden="true">
         <div class="ped p1"><img src="img/pedals/tube-screamer.jpg" width="418" height="744" alt=""><span class="led"></span></div>
@@ -628,7 +636,7 @@
       <h2 class="reveal">Questions</h2>
       <details class="reveal"><summary>How are the pedals made?</summary><p>Most are circuit models: the schematic of the reference pedal is turned into a nodal state-space model, and the nonlinear parts (diodes, transistors, JFETs, op-amp rails) are solved every sample. The tape machines are physical models of magnetic tape. A few pedals whose originals are digital (DD-3, Whammy, Micro POG) and the voice effects are original designs in the same spirit. Each card above says which is which.</p></details>
       <details class="reveal"><summary>Do they sound exactly like the originals?</summary><p>They are measured to be close: small-signal response within a fraction of a dB of the circuit, and gain, sweeps and compression checked against NAM captures of real units where captures exist. Real pedals vary from unit to unit, and the remaining differences are written down in the pedal notes rather than hidden.</p></details>
-      <details class="reveal"><summary>Is ChainRig really free?</summary><p>Yes. It is open-source software under the GNU AGPL-3.0 licence, with no paid version, no account and no tracking. If it helps you, you can <a href="https://buymeacoffee.com/andreabrunelli">buy me a coffee</a>.</p></details>
+      <details class="reveal"><summary>Is ChainRig really free?</summary><p>Yes. It is open-source software under the GNU AGPL-3.0 licence, with no paid version and no account, and the app collects no data. If it helps you, you can <a href="https://buymeacoffee.com/andreabrunelli">buy me a coffee</a>.</p></details>
       <details class="reveal"><summary>Can I use the pedals in my DAW?</summary><p>On macOS, each built-in pedal can be built as an AU and VST3 plugin (experimental). In offline bounces the oversampled pedals run at twice the quality.</p></details>
       <details class="reveal"><summary>What computer do I need?</summary><p>A Windows 10/11 PC or tablet, or a Mac with Apple Silicon or Intel, and an audio interface. ChainRig is designed around a touch tablet such as a Surface Pro, but works with a mouse too. Each pedal uses between 0.1% and about 2–3% of an audio block on a recent laptop.</p></details>
       <details class="reveal"><summary>Can I use my MIDI foot controller?</summary><p>Yes: any USB or Bluetooth MIDI controller that sends control changes or program changes. The CC numbers are set in Settings, and an expression pedal can drive the wah and pitch pedals.</p></details>
