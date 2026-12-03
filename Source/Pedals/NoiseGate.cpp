@@ -60,19 +60,20 @@ void NoiseGate::prepareCircuit (double rate)
 
 void NoiseGate::processCircuit (float* samples, int n)
 {
-    // chiave: la chitarra all'ingresso, se c'è un blocco nuovo e copre questi campioni
+    // chiave: l'ingresso della catena (chitarra o microfono), se c'è un blocco nuovo e copre questi campioni
     // (PedalProcessor può dividere il blocco: il cursore avanza tra una chiamata e l'altra)
     const float* key = nullptr;
     if (inputKey->isOn())
     {
-        const auto serial = InputKey::block.serial.load (std::memory_order_acquire);
+        const auto& block = InputKey::blocks[(size_t) getInputKeySource()];
+        const auto serial = block.serial.load (std::memory_order_acquire);
         if (serial != lastSerial)
         {
             lastSerial = serial;
             keyCursor = 0;
         }
-        if (serial != 0 && keyCursor + n <= InputKey::block.size)
-            key = InputKey::block.samples.data() + keyCursor;
+        if (serial != 0 && keyCursor + n <= block.size)
+            key = block.samples.data() + keyCursor;
         keyCursor += n;
     }
 

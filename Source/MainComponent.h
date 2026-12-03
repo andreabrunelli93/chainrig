@@ -8,12 +8,14 @@
 class MainComponent;
 
 //==============================================================================
-/** Un posto della catena: numero, disegno del pedale (o della testata, della cartuccia, della scatola
-    del tipo), nome, stato (attivo / bypass / spento). */
+/** Un posto della catena visibile (chitarra o voce): numero, disegno del pedale (o della testata, della
+    cartuccia, della scatola del tipo), nome, stato (attivo / bypass / spento).
+    `index` è la posizione sullo schermo (0-9); slot() il posto vero nel motore. */
 class SlotView final : public juce::Component
 {
 public:
     SlotView (MainComponent& o, int i) : owner (o), index (i) {}
+    int slot() const;
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;   // trascinare = spostare il posto
@@ -37,11 +39,12 @@ private:
 };
 
 //==============================================================================
-/** Uno dei 4 pedali grandi: LED, nome, posti controllati e CC. */
+/** Uno dei 4 pedali grandi della catena visibile: LED, nome, posti controllati e CC. */
 class BigButton final : public juce::Component
 {
 public:
     BigButton (MainComponent& o, int i) : owner (o), index (i) {}
+    int button() const;   // il pedale vero nel motore
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;   // reagisce al tocco, non al rilascio
     void mouseUp (const juce::MouseEvent&) override;     // solo per il modo kill (muto finché è premuto)
@@ -60,6 +63,7 @@ public:
 
     /** position: riga piccola in alto ("PRESET 01 / 05", "SONG 03 / 12 · CLEAN"). */
     void setPreset (const juce::String& name, const juce::String& position, bool unsaved);
+    void setAccent (juce::Colour);
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
@@ -70,6 +74,24 @@ private:
     juce::String name, position;
     bool unsaved = false;
     int pressedZone = -2;
+    juce::Colour accent { Palette::accent };
+};
+
+//==============================================================================
+/** Interruttore GUITAR | VOICE al posto del vecchio TAP: la metà accesa è la pedaliera mostrata.
+    Sulla metà VOICE: MUTED se il microfono è muto (si vede anche dalla chitarra), NO INPUT se è spento. */
+class ChainSwitch final : public juce::Component
+{
+public:
+    std::function<void (int chain)> onSelect;
+
+    void setState (int shownChain, bool voiceMuted, bool voiceConnected);
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+
+private:
+    int shown = Engine::guitarChain;
+    bool muted = false, connected = false;
 };
 
 //==============================================================================
@@ -89,8 +111,9 @@ private:
 };
 
 //==============================================================================
-/** Barra laterale con il livello d'uscita (L/R), la tenuta del picco, la spia CLIP
-    e la manopola del volume generale. La spia resta accesa finché non la tocchi. */
+/** Barra laterale con il livello d'uscita delle due catene (G chitarra, V voce, dopo il volume generale),
+    la tenuta del picco, la spia CLIP e la manopola del volume generale. Spia e picco sono quelli
+    dell'uscita vera (la somma). La spia resta accesa finché non la tocchi. */
 class OutputMeter final : public juce::Component, private juce::Timer
 {
 public:
@@ -112,11 +135,13 @@ private:
 };
 
 //==============================================================================
-/** Barra a sinistra: livello d'ingresso (dopo il gain) con spia CLIP, manopola del gain e MUTE. */
+/** Barra a sinistra: livello d'ingresso (dopo il gain) con spia CLIP, manopola del gain e MUTE,
+    della catena visibile (chitarra o microfono). */
 class InputStrip final : public juce::Component, private juce::Timer
 {
 public:
     explicit InputStrip (Engine&);
+    void setChain (int);
     void paint (juce::Graphics&) override;
     void resized() override;
     void mouseDown (const juce::MouseEvent&) override;   // tocco sulla barra: azzera CLIP e picco
@@ -126,6 +151,7 @@ private:
     void timerCallback() override;
 
     Engine& engine;
+    int chain = Engine::guitarChain;
     juce::Slider gainKnob { juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::NoTextBox };
     StageButton muteButton { "MUTE", std::nullopt, StageButton::Style::danger };
     juce::Rectangle<float> meterArea, valueArea, gainTextArea;
@@ -180,7 +206,14 @@ public:
     Engine& getEngine()                 { return engine; }
     bool isEditMode() const             { return editMode; }
 
-    void showSlotMenu (int slot);
+    /** Pedaliera mostrata: chitarra o voce. I posti e i pedali sullo schermo sono quelli di questa catena. */
+    int getViewChain() const            { return viewChain; }
+    void setViewChain (int chain);
+    int getViewSlot (int index) const   { return Engine::firstSlot (viewChain) + index; }
+    int getViewButton (int index) const { return Engine::firstButton (viewChain) + index; }
+    Palette::ChainColours getColours() const { return Palette::forChain (viewChain); }
+
+    void showSlotMenu (int slot);       // posto vero (indice globale)
 
     // Trascinamento dei posti (coordinate di MainComponent)
     void slotDragStarted (int slot, juce::Point<int> grabOffset);
@@ -214,9 +247,10 @@ private:
     void updateRecButton();
     void updateStatus();
 
-    /** Esegue `switchPreset` subito, oppure prima chiede se salvare le modifiche. */
-    void confirmPresetSwitch (std::function<void()> switchPreset);
-    void saveCurrentPresetAs (std::function<void()> afterSave);
+    /** Esegue `switchPreset` subito, oppure prima chiede se salvare le modifiche di ognuna delle catene
+        che cambieranno (una canzone della scaletta può cambiare anche la voce). */
+    void confirmPresetSwitch (juce::Array<int> chainsToSwitch, std::function<void()> switchPreset);
+    void saveCurrentPresetAs (int chain, std::function<void()> afterSave);
 
     // Aggiornamenti: controllo dell'ultima release su GitHub
     juce::String getCurrentVersion() const;
@@ -228,15 +262,17 @@ private:
     StageLookAndFeel lookAndFeel;   // deve vivere più a lungo di tutti i componenti figli
     Engine& engine;
     bool editMode = false;
+    int viewChain = Engine::guitarChain;
 
     PresetSelector presetSelector;
     StageButton tunerButton    { "TUNER", Icons::Ui::tuningFork },
                 recButton      { "REC", std::nullopt, StageButton::Style::record },
-                tapButton      { "TAP" },
+                tapButton      { "TAP" },          // nell'intestazione della catena, con il BPM
                 editButton     { "EDIT" },
                 settingsButton { "", Icons::Ui::settings };
+    ChainSwitch chainSwitch;
     StatusDisplay statusDisplay;
-    juce::Rectangle<int> chainHeader;      // "SIGNAL CHAIN" e riepilogo
+    juce::Rectangle<int> chainHeader;      // "GUITAR CHAIN" / "VOICE CHAIN", riepilogo e TAP
     juce::Rectangle<int> boardArea;        // la pedaliera: fondo, cavo, IN e OUT
     juce::Image boardImage;                // fondo della pedaliera, rifatto in resized()
     void renderBoard();

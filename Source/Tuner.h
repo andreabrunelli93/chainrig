@@ -17,10 +17,12 @@
 class TunerProcessor final : public juce::AudioProcessor
 {
 public:
-    TunerProcessor()
+    /** keySource: in quale InputKey pubblica l'ingresso (0 chitarra, 1 voce). */
+    explicit TunerProcessor (int keySource = 0)
         : AudioProcessor (BusesProperties()
                               .withInput  ("In",  juce::AudioChannelSet::stereo(), true)
-                              .withOutput ("Out", juce::AudioChannelSet::stereo(), true))
+                              .withOutput ("Out", juce::AudioChannelSet::stereo(), true)),
+          inputKeySource (keySource)
     {}
 
     std::atomic<bool> muted { false };      // uscita silenziata (accordatore aperto)
@@ -67,9 +69,9 @@ public:
             buffer.applyGainRamp (0, n, lastInputGain, gainTarget);
         lastInputGain = gainTarget;
 
-        // chitarra pulita per i posti che la usano come chiave (noise gate), prima del MUTE e del kill
+        // ingresso pulito per i posti che lo usano come chiave (noise gate), prima del MUTE e del kill
         if (buffer.getNumChannels() > 0)
-            InputKey::publish (buffer.getReadPointer (0), n);
+            InputKey::publish (inputKeySource, buffer.getReadPointer (0), n);
 
         // livello per la barra d'ingresso (l'ingresso è mono, copiato su entrambi i canali)
         if (buffer.getNumChannels() > 0)
@@ -130,6 +132,7 @@ public:
     void setStateInformation (const void*, int) override     {}
 
 private:
+    const int inputKeySource;
     static constexpr int fifoSize = 32768;
     juce::AbstractFifo fifo { fifoSize };
     std::vector<float> fifoData = std::vector<float> ((size_t) fifoSize, 0.0f);

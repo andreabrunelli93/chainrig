@@ -24,6 +24,17 @@ namespace Palette
     const juce::Colour warm        { 0xff231d12 };   // pedale acceso
     const juce::Colour warmBorder  { 0xff4a3a1c };
     const juce::Colour warmText    { 0xffb3a68e };
+
+    /** Accento della catena: ambra per la chitarra, blu (come il corpo di HugeSky) per la voce. */
+    struct ChainColours { juce::Colour accent, warm, warmBorder, warmText; };
+
+    inline ChainColours forChain (int chain)
+    {
+        if (chain == Engine::voiceChain)
+            return { juce::Colour (0xff6fb4ff), juce::Colour (0xff121b2b), juce::Colour (0xff24406a), juce::Colour (0xff98aecb) };
+
+        return { accent, warm, warmBorder, warmText };
+    }
 }
 
 //==============================================================================
@@ -41,7 +52,7 @@ namespace Fonts
 /** Icone a tratto disegnate con Path, per i tipi di posto e per l'interfaccia. */
 namespace Icons
 {
-    enum class Ui { prev, next, up, down, tuningFork, settings, plus, mute, close };
+    enum class Ui { prev, next, up, down, tuningFork, settings, plus, mute, close, guitar, mic };
 
     void draw (juce::Graphics&, Engine::SlotKind, juce::Rectangle<float>, juce::Colour, float stroke = 1.8f);
     void draw (juce::Graphics&, Ui, juce::Rectangle<float>, juce::Colour, float stroke = 2.0f);

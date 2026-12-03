@@ -15,7 +15,7 @@ namespace
 }
 
 //==============================================================================
-/** Una canzone: numero, nome, preset, su, giù, togli. */
+/** Una canzone: numero, nome, preset, preset della voce (facoltativo), su, giù, togli. */
 struct SetlistEditor::Row final : public Component
 {
     Row (SetlistEditor& o, int i) : owner (o), index (i)
@@ -58,6 +58,36 @@ struct SetlistEditor::Row final : public Component
         };
         addAndMakeVisible (preset);
 
+        // voce: "no change" lascia la voce com'è (lo stesso preset della voce per più canzoni)
+        {
+            int voiceId = 2, voiceSelected = 1;
+            voice.addItem ("Voice: no change", 1);
+            for (const auto& name : owner.voicePresetNames)
+            {
+                voice.addItem ("Voice: " + name, voiceId);
+                if (name == entry.voicePreset)
+                    voiceSelected = voiceId;
+                ++voiceId;
+            }
+
+            if (voiceSelected == 1 && entry.voicePreset.isNotEmpty())
+            {
+                voice.addItem ("Voice: " + entry.voicePreset + " (missing)", voiceId);
+                voiceSelected = voiceId;
+            }
+
+            voice.setSelectedId (voiceSelected, dontSendNotification);
+            voice.onChange = [this]
+            {
+                const int sel = voice.getSelectedId();
+                if (sel == 1)
+                    owner.entries.getReference (index).voicePreset.clear();
+                else if (sel >= 2 && sel - 2 < owner.voicePresetNames.size())
+                    owner.entries.getReference (index).voicePreset = owner.voicePresetNames[sel - 2];
+            };
+            addAndMakeVisible (voice);
+        }
+
         up.setTitle ("Move up");
         down.setTitle ("Move down");
         remove.setTitle ("Remove song");
@@ -91,7 +121,9 @@ struct SetlistEditor::Row final : public Component
         area.removeFromRight (6);
         up.setBounds (area.removeFromRight (52));
         area.removeFromRight (12);
-        preset.setBounds (area.removeFromRight (jmin (300, area.getWidth() / 2)));
+        voice.setBounds (area.removeFromRight (jmin (240, area.getWidth() / 3)));
+        area.removeFromRight (8);
+        preset.setBounds (area.removeFromRight (jmin (260, area.getWidth() / 2)));
         area.removeFromRight (12);
         song.setBounds (area);
     }
@@ -100,15 +132,17 @@ struct SetlistEditor::Row final : public Component
     const int index;
     Label number;
     TextEditor song;
-    ComboBox preset;
+    ComboBox preset, voice;
     StageButton up { "", Icons::Ui::up }, down { "", Icons::Ui::down }, remove { "", Icons::Ui::close };
 };
 
 //==============================================================================
 SetlistEditor::SetlistEditor (Engine& e, const File& existingFile) : engine (e), originalFile (existingFile)
 {
-    for (const auto& f : engine.getPresetFiles())
+    for (const auto& f : engine.getPresetFiles (Engine::guitarChain))
         presetNames.add (f.getFileNameWithoutExtension());
+    for (const auto& f : engine.getPresetFiles (Engine::voiceChain))
+        voicePresetNames.add (f.getFileNameWithoutExtension());
 
     if (existingFile.existsAsFile())
         entries = Engine::readSetlist (existingFile);
@@ -129,7 +163,7 @@ SetlistEditor::SetlistEditor (Engine& e, const File& existingFile) : engine (e),
     addAndMakeVisible (nameEditor);
 
     hint.setText (String::fromUTF8 ("< > and the MIDI next/previous pedals follow this order. Program Change 0 = first song. "
-                                    "A preset can be used by more than one song."),
+                                    "A preset can be used by more than one song. Voice: no change keeps the voice preset as it is."),
                   dontSendNotification);
     hint.setFont (Fonts::text (14.0f));
     hint.setColour (Label::textColourId, Palette::textFaint);
@@ -143,7 +177,7 @@ SetlistEditor::SetlistEditor (Engine& e, const File& existingFile) : engine (e),
     addButton.onClick = [this]
     {
         // la nuova canzone parte dal preset caricato: il caso più comune quando la scaletta si costruisce provando
-        entries.add ({ {}, engine.getCurrentPresetFile().getFileNameWithoutExtension() });
+        entries.add ({ {}, engine.getCurrentPresetFile (Engine::guitarChain).getFileNameWithoutExtension(), {} });
         rebuildRows();
         viewport.setViewPosition (0, rowsHolder.getHeight());
         if (auto* last = rows.getLast())
@@ -160,7 +194,7 @@ SetlistEditor::SetlistEditor (Engine& e, const File& existingFile) : engine (e),
     addAndMakeVisible (cancelButton);
 
     rebuildRows();
-    setSize (900, 760);
+    setSize (1100, 760);
 }
 
 void SetlistEditor::rebuildRows()

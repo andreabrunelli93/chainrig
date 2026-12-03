@@ -198,6 +198,21 @@ void Icons::draw (Graphics& g, Ui icon, Rectangle<float> area, Colour colour, fl
             p.startNewSubPath (6.0f, 6.0f);  p.lineTo (18.0f, 18.0f);
             p.startNewSubPath (18.0f, 6.0f); p.lineTo (6.0f, 18.0f);
             break;
+
+        case Ui::guitar:   // cassa con la buca, manico in diagonale, paletta
+            p.addEllipse (3.5f, 10.0f, 11.0f, 11.0f);
+            p.addEllipse (7.8f, 14.3f, 2.4f, 2.4f);
+            p.startNewSubPath (12.6f, 12.4f); p.lineTo (19.5f, 5.5f);
+            p.startNewSubPath (18.0f, 3.5f);  p.lineTo (21.5f, 7.0f);
+            break;
+
+        case Ui::mic:      // capsula, archetto, asta e base
+            p.addRoundedRectangle (9.0f, 3.0f, 6.0f, 11.0f, 3.0f);
+            p.startNewSubPath (6.0f, 11.0f);
+            p.addCentredArc (12.0f, 11.0f, 6.0f, 6.0f, 0.0f, pi * 1.5f, pi * 0.5f, false);
+            p.startNewSubPath (12.0f, 17.0f); p.lineTo (12.0f, 21.0f);
+            p.startNewSubPath (8.5f, 21.0f);  p.lineTo (15.5f, 21.0f);
+            break;
     }
 
     strokeIcon (g, p, area, colour, stroke);

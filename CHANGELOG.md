@@ -5,6 +5,7 @@ All notable changes to ChainRig. Versions follow [semantic versioning](https://s
 ## [Unreleased]
 
 ### Added
+- Voice board: a second chain for a microphone on another input, with its own 10 slots, 4 footswitches, input gain and MUTE, and its own presets (`Documents/ChainRig/Voice Presets`). **GUITAR | VOICE** in the top bar (where TAP was) switches the screen; both always play. The voice is off until you pick its input in **Settings → Voice input**, and goes mixed on outputs 1-2 or alone on 3-4 (**Settings → Voice output**). Tuner and kill act on the guitar only; REC records the whole mix. Setlist songs can also pick a voice preset. Voice footswitches, MUTE and preset changes can be mapped to MIDI CCs in the settings file.
 - Big Muff Pi: four-transistor fuzz ('73 values) with Volume, Tone and Sustain, under **Built-in effects → Fuzz**.
 - EP Booster: JFET clean boost with Boost, +3dB and Bright, under **Built-in effects → Boost**.
 - Cry Baby: inductor wah under **Built-in effects → Filter**, its treadle driven by the MIDI expression pedal (or the Treadle knob). An Auto switch turns it into an auto-wah that opens as you play harder (Sens, Decay).
@@ -13,6 +14,11 @@ All notable changes to ChainRig. Versions follow [semantic versioning](https://s
 - RAT2: op-amp distortion with a slow op-amp, Distortion, Filter, Volume and a Clip selector (1N914, LED, Off), under **Built-in effects → Distortion / Overdrive**.
 - GE-7: seven-band graphic EQ with a Level slider, under **Built-in effects → EQ**. Pedals can now have vertical sliders.
 - M-117 Flanger: bucket-brigade flanger with Manual, Width, Speed and Regen, under **Built-in effects → Modulation**.
+
+### Changed
+- TAP moved above the board, next to the chain summary.
+- The output meter shows one bar per board (guitar, voice) instead of left/right.
+- Latency alignment: a chain or a ringing tail that has latency (for example a built-in pedal with oversampling) no longer delays the other sounds at the output.
 
 ## [0.4.0] - 2026-12-01
 

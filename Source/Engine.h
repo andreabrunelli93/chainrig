@@ -15,13 +15,22 @@
     (message thread). Il thread audio vede solo l'AudioProcessorGraph. */
 class Engine final : public juce::ChangeBroadcaster,
                      private juce::ChangeListener,
-                     private juce::AudioProcessorListener,
                      private juce::MidiInputCallback,
                      private juce::Timer
 {
 public:
-    static constexpr int numSlots   = 10;
-    static constexpr int numButtons = 4;
+    /** Due catene nello stesso grafo: la chitarra e la voce (microfono). Ognuna ha i suoi 10 posti, i suoi
+        4 pedali e i suoi preset. Posti e pedali hanno un indice globale: 0-9 / 0-3 chitarra, 10-19 / 4-7 voce. */
+    static constexpr int numChains   = 2, guitarChain = 0, voiceChain = 1;
+    static constexpr int numSlots    = 10;                       // per catena
+    static constexpr int numButtons  = 4;                        // per catena
+    static constexpr int totalSlots   = numSlots * numChains;
+    static constexpr int totalButtons = numButtons * numChains;
+
+    static constexpr int chainOfSlot (int slot)       { return slot / numSlots; }
+    static constexpr int chainOfButton (int button)   { return button / numButtons; }
+    static constexpr int firstSlot (int chain)        { return chain * numSlots; }
+    static constexpr int firstButton (int chain)      { return chain * numButtons; }
 
     /** switch: accende e spegne i posti assegnati.
         scene: richiama un'istantanea di quali posti sono accesi (una sola scena attiva alla volta).
@@ -61,7 +70,7 @@ public:
 
     juce::PropertiesFile& props();
     juce::File getDeadMansPedalFile() const;
-    juce::File getPresetFolder() const;
+    juce::File getPresetFolder (int chain) const;   // Documents/ChainRig/Preset e .../Voice Presets
 
     /** Chiamata prima di distruggere un plugin (per chiudere la sua finestra). */
     std::function<void (juce::AudioProcessor*)> onProcessorAboutToBeDeleted;
@@ -73,7 +82,8 @@ public:
     void swapSlots (int a, int b);
 
     /** Sposta un posto: su un posto vuoto ci va e basta; su uno occupato si inserisce lì
-        e quelli in mezzo scorrono di uno. Le assegnazioni dei pedali seguono i plugin. */
+        e quelli in mezzo scorrono di uno. Le assegnazioni dei pedali seguono i plugin.
+        Solo dentro la stessa catena (come swapSlots). */
     void moveSlot (int from, int to);
 
     bool isSlotEmpty (int slot) const;
@@ -107,30 +117,31 @@ public:
     void storeScene (int index);      // salva nella scena lo stato on/off attuale dei posti
     void recallScene (int index);     // applica la scena (istantaneo, nessun plugin ricaricato)
 
-    int getButtonCC (int index) const;
+    int getButtonCC (int index) const;      // -1 = nessuno (i pedali della voce non hanno un CC predefinito)
     int getTunerCC() const;
     int getTapTempoCC() const;
-    int getNextPresetCC() const;
-    int getPrevPresetCC() const;
+    int getNextPresetCC (int chain) const;
+    int getPrevPresetCC (int chain) const;
+    int getVoiceMuteCC() const;
     int getExpressionCC() const   { return expressionCC.load(); }   // pedale d'espressione (Whammy)
     MidiMode getMidiMode() const;
     void setMidiMode (MidiMode);
 
     //==============================================================================
-    // Accordatore
-    TunerProcessor& getTuner()                    { return *tuner; }
+    // Accordatore (solo la chitarra: muta solo la catena della chitarra)
+    TunerProcessor& getTuner()                    { return *stages[guitarChain]; }
     bool isTunerActive() const                    { return tunerActive; }
     void setTunerActive (bool);
 
     //==============================================================================
-    // Preset
-    juce::Array<juce::File> getPresetFiles() const;
-    bool savePreset (const juce::File&);
-    bool loadPreset (const juce::File&, juce::String& errors);
-    void loadAdjacentPreset (int delta);
-    void newEmptyPreset();
-    juce::File getCurrentPresetFile() const       { return currentPresetFile; }
-    juce::File getPresetFileByName (const juce::String& name) const;
+    // Preset: uno per catena, indipendenti (lo stesso preset della voce resta con più preset della chitarra)
+    juce::Array<juce::File> getPresetFiles (int chain) const;
+    bool savePreset (int chain, const juce::File&);
+    bool loadPreset (int chain, const juce::File&, juce::String& errors);
+    void loadAdjacentPreset (int chain, int delta);
+    void newEmptyPreset (int chain);
+    juce::File getCurrentPresetFile (int chain) const   { return chains[(size_t) chain].presetFile; }
+    juce::File getPresetFileByName (int chain, const juce::String& name) const;
 
     //==============================================================================
     // Scaletta: elenco ordinato di canzoni, ognuna con il suo preset. Quando è attiva,
@@ -140,6 +151,7 @@ public:
     {
         juce::String song;      // può essere vuoto: si mostra il nome del preset
         juce::String preset;    // nome del preset (file senza estensione): vale su Mac e Windows
+        juce::String voicePreset;   // facoltativo: preset della voce per questa canzone (vuoto = la voce non cambia)
     };
 
     juce::File getSetlistFolder() const;
@@ -158,30 +170,47 @@ public:
 
     /** Vero se la catena è cambiata dall'ultimo salvataggio o caricamento
         (accendere/spegnere i pedali non conta: è l'uso normale dal vivo). */
-    bool hasUnsavedChanges() const                { return dirty; }
+    bool hasUnsavedChanges (int chain) const      { return chains[(size_t) chain].dirty; }
 
     /** Messaggio da mostrare all'avvio (ripristino dopo una chiusura inattesa), poi si svuota. */
     juce::String takeStartupMessage()             { return std::exchange (startupMessage, {}); }
 
-    /** Tempo comunicato ai plugin (delay e riverberi sincronizzati). Salvato nel preset. */
+    /** Tempo comunicato ai plugin di entrambe le catene (delay e riverberi sincronizzati).
+        Salvato nel preset della chitarra: è il tempo della canzone. */
     double getBpm() const                         { return playHead.bpm.load(); }
     void setBpm (double bpm);
 
     /** Tap tempo (touch o pedale MIDI): la media degli ultimi intervalli diventa il BPM.
         Come i pedali, non conta come modifica non salvata. */
     void tapTempo();
-    juce::String getCurrentPresetName() const;
+    juce::String getCurrentPresetName (int chain) const;
 
     //==============================================================================
     // Varie
     int getInputChannel() const                   { return inputChannel; }
-
-    // Stadio d'ingresso: gain (salvato nelle impostazioni, non nel preset) e MUTE
-    float getInputGainDb() const                  { return tuner->inputGainDb.load(); }
-    void setInputGainDb (float db);
-    bool isInputMuted() const                     { return tuner->inputMuted.load(); }
-    void setInputMuted (bool);
     void setInputChannel (int channelIndex);
+
+    /** Ingresso del microfono: -1 = spento (predefinito: la catena della voce non suona). */
+    int getVoiceInputChannel() const              { return voiceInputChannel; }
+    void setVoiceInputChannel (int channelIndex);
+    bool isVoiceConnected() const;                // ingresso impostato ed esistente sulla scheda
+
+    /** Uscita della voce: sommata alla chitarra su 1-2, oppure separata su 3-4 (per il fonico). */
+    enum class VoiceOutput { mix, separate };
+    VoiceOutput getVoiceOutput() const            { return voiceOutput; }
+    void setVoiceOutput (VoiceOutput);
+    bool isVoiceOutputSeparate() const;           // separata e la scheda ha davvero le uscite 3-4
+    int getNumDeviceOutputs() const;              // uscite che la scheda ha (non solo quelle attive)
+
+    // Stadio d'ingresso di ogni catena: gain (salvato nelle impostazioni, non nel preset) e MUTE
+    TunerProcessor& getInputStage (int chain)     { return *stages[(size_t) chain]; }
+    float getInputGainDb (int chain) const        { return stages[(size_t) chain]->inputGainDb.load(); }
+    void setInputGainDb (int chain, float db);
+    bool isInputMuted (int chain) const           { return stages[(size_t) chain]->inputMuted.load(); }
+    void setInputMuted (int chain, bool);
+
+    /** Interfaccia: picco (lineare) all'uscita della catena dall'ultima lettura, poi azzera. */
+    float takeChainPeak (int chain);
 
     /** Code di delay e riverberi al cambio preset: quelli che suonavano continuano
         (con le impostazioni vecchie, senza ingresso) e sfumano, mentre il preset nuovo è già attivo. */
@@ -217,10 +246,13 @@ private:
     void timerCallback() override;
 
     void handleControllerOnMessageThread (int cc, int value);
+    static bool sameChain (int slotA, int slotB)  { return chainOfSlot (slotA) == chainOfSlot (slotB); }
     void installInSlot (int slot, std::unique_ptr<juce::AudioPluginInstance>, const juce::PluginDescription&, UpdateKind);
     void removeSlotNode (int slot, UpdateKind);
     void rewire();
+    bool alignLatencies();   // vero se una latenza dichiarata è cambiata (serve un altro rebuild)
     void connectNodes (NodeID from, NodeID to, int maxDestChannels);
+    void connectToOutput (NodeID from, int firstOutputChannel);
     void updateBypassStates();
 
     /** Un plugin con ingresso mono e uscita stereo, in bypass, lascia muto il canale destro
@@ -234,22 +266,46 @@ private:
     struct Tail
     {
         NodeID plugin, fader;
+        int chain = guitarChain;     // esce dove usciva la sua catena
         juce::uint32 removeAtMs = 0;
     };
     juce::Array<Tail> tails;
     void keepAsTail (int slot);
     void removeTail (int index, UpdateKind);
     void removeExpiredTails();
-    std::array<MonoBypassFix*, numSlots> monoFix {};
+    std::array<MonoBypassFix*, totalSlots> monoFix {};
     juce::Array<NodeID> monoFixNodes;
 
     /** In fondo alla catena (prima dell'uscita, le code restano fuori): quando cambia l'ordine
-        dei plugin, rewire() abbassa la catena, scambia il grafo e la rialza. Niente scatti. */
+        dei plugin, rewire() abbassa la catena, scambia il grafo e la rialza. Niente scatti.
+        Misura anche il picco della catena e dichiara la latenza che allinea le catene (vedi rewire). */
     struct ChainFader;
-    ChainFader* chainFader = nullptr;
-    NodeID chainFaderNode;
-    juce::Array<NodeID> lastChain;   // i nodi della catena all'ultimo rewire()
-    bool fadeOutChain();
+
+    /** Riceve i cambi di parametro dei plugin di una catena (da qualsiasi thread: solo un flag). */
+    struct PluginChangeFlag final : public juce::AudioProcessorListener
+    {
+        std::atomic<bool> changed { false };
+        void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override   { changed = true; }
+        void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails& d) override
+        {
+            if (d.parameterInfoChanged || d.programChanged || d.nonParameterStateChanged)
+                changed = true;
+        }
+    };
+
+    /** Lo stato di ogni catena che non sta nei posti e nei pedali. */
+    struct ChainState
+    {
+        ChainFader* fader = nullptr;
+        NodeID faderNode;
+        juce::Array<NodeID> lastNodes;           // i nodi della catena all'ultimo rewire()
+        juce::File presetFile;
+        bool dirty = false;
+        juce::uint32 ignorePluginChangesUntil = 0;
+        PluginChangeFlag pluginChanges;
+    };
+    std::array<ChainState, numChains> chains;
+    bool fadeOutChains (const std::array<bool, numChains>& which);
     void enableAllMidiInputs();
     static void configureBusLayout (juce::AudioPluginInstance&);
     std::unique_ptr<juce::AudioPluginInstance> createInstance (const juce::PluginDescription&, juce::String& error,
@@ -277,8 +333,9 @@ private:
     juce::AudioProcessorPlayer player;
     Recorder recorder { player };   // avvolge il player: è lui il callback della scheda audio
 
-    NodeID inputNode, outputNode, tunerNode;
-    TunerProcessor* tuner = nullptr;
+    NodeID inputNode, outputNode;
+    std::array<TunerProcessor*, numChains> stages {};   // stadio d'ingresso: gain, MUTE, chiave; quello della chitarra è anche l'accordatore
+    std::array<NodeID, numChains> stageNodes;
 
     // CC dei pedali in modo kill (-1 = nessuno), letti dal thread MIDI per tagliare subito senza passare
     // dal thread dell'interfaccia (che può essere occupato, per esempio mentre carica un preset)
@@ -286,11 +343,12 @@ private:
     void refreshKillState();
     std::atomic<int> expressionCC { 11 };
 
-    std::array<Slot, numSlots> slots;
-    std::array<TouchButton, numButtons> buttons;
+    std::array<Slot, totalSlots> slots;
+    std::array<TouchButton, totalButtons> buttons;
     bool tunerActive = false;
     int inputChannel = 0;
-    juce::File currentPresetFile;
+    int voiceInputChannel = -1;
+    VoiceOutput voiceOutput = VoiceOutput::mix;
 
     juce::File currentSetlistFile;
     juce::Array<SetlistEntry> setlist;
@@ -304,23 +362,20 @@ private:
     float outputGainDb = 0.0f;
     juce::Array<juce::uint32> tapTimes;
 
-    // Preset come dati (usati sia per i file .chainrig sia per il recupero)
-    juce::var createPresetState() const;
-    bool loadPresetState (const juce::var& root, juce::String& errors, const juce::String& nameForLog);
+    // Preset come dati (usati sia per i file .chainrig sia per il recupero). Nel file gli indici dei posti
+    // e dei pedali sono quelli della catena (0-9, 0-3), uguali per chitarra e voce.
+    juce::var createPresetState (int chain) const;
+    bool loadPresetState (int chain, const juce::var& root, juce::String& errors, const juce::String& nameForLog);
 
     // Modifiche non salvate e recupero dopo una chiusura inattesa
-    void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override;
-    void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails&) override;
-    void markDirty();
-    void markClean();
-    void listenTo (juce::AudioProcessorGraph::NodeID);
+    void markDirty (int chain);
+    void markClean (int chain);
+    void listenTo (int chain, juce::AudioProcessorGraph::NodeID);
+    void stopListening (int chain, juce::AudioProcessor&);
     juce::File getRecoveryFile() const;
     void writeRecoveryIfNeeded();
     bool restoreFromRecovery();
 
-    bool dirty = false;
-    std::atomic<bool> pluginStateChanged { false };   // impostato anche dal thread audio
-    juce::uint32 ignorePluginChangesUntil = 0;
     bool recoveryPending = false;
     juce::uint32 lastRecoveryWrite = 0;
     juce::String startupMessage;

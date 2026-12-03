@@ -5,7 +5,7 @@
 
 //==============================================================================
 /** Finestra per creare o modificare una scaletta: nome, poi una riga per canzone
-    (nome della canzone, preset, su/giù, togli). SALVA scrive il file e la rende attiva. */
+    (nome della canzone, preset, preset della voce, su/giù, togli). SALVA scrive il file e la rende attiva. */
 class SetlistEditor final : public juce::Component
 {
 public:
@@ -26,7 +26,7 @@ private:
     Engine& engine;
     juce::File originalFile;
     juce::Array<Engine::SetlistEntry> entries;
-    juce::StringArray presetNames;
+    juce::StringArray presetNames, voicePresetNames;
 
     juce::Label title, nameLabel, hint;
     juce::TextEditor nameEditor;

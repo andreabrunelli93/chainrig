@@ -4,6 +4,7 @@
 #include <juce_dsp/juce_dsp.h>
 #include "../BuiltInParameter.h"
 #include "Artwork.h"
+#include "InputKey.h"
 
 //==============================================================================
 /** Base dei pedali integrati (modelli di circuiti analogici). Fa il lavoro ripetitivo di
@@ -62,6 +63,10 @@ public:
     /** Cambia l'oversampling (2^order) dal prossimo prepareToPlay. Per i plugin AU/VST3: la copia
         usata nei bounce offline gira con un ordine in più. */
     void setOversamplingOrder (int order)                     { info.oversamplingOrder = order; }
+
+    /** Da quale ingresso leggere la chiave (InputKey): la catena in cui sta il posto (0 chitarra, 1 voce). */
+    void setInputKeySource (int source)                       { inputKeySource = juce::jlimit (0, InputKey::numSources - 1, source); }
+    int getInputKeySource() const                             { return inputKeySource.load(); }
     const juce::Array<BuiltInParameter*>& getKnobs() const   { return knobs; }
     const juce::Array<BuiltInParameter*>& getSwitches() const { return switches; }
     const std::vector<Selector>& getSelectors() const         { return selectors; }
@@ -130,6 +135,7 @@ protected:
     }
 
 private:
+    std::atomic<int> inputKeySource { 0 };
     Info info;
     juce::Array<BuiltInParameter*> knobs, switches, faders;
     std::vector<Selector> selectors;

@@ -161,6 +161,7 @@ target_sources(ChainRig PRIVATE
     Source/SetlistEditor.cpp
     Source/SetlistEditor.h
     Source/Recorder.h
+    Source/Paths.h
     Source/UpdateChecker.h)
 
 target_compile_definitions(ChainRig PRIVATE
@@ -237,6 +238,29 @@ if(CHAINRIG_PEDAL_LAB)
             juce::juce_audio_processors
             juce::juce_gui_basics
             juce::juce_dsp
+        PUBLIC
+            juce::juce_recommended_config_flags
+            juce::juce_recommended_warning_flags)
+
+    # Prova del motore (due catene, uscite, preset, recupero) con una scheda audio finta:
+    # CHAINRIG_TEST_HOME=/tmp/x-chainrig-engine-test CHAINRIG_NO_AUDIO_DEVICE=1 engine_test [cartella-preset]
+    get_target_property(CHAINRIG_ENGINE_SOURCES ChainRig SOURCES)
+    list(FILTER CHAINRIG_ENGINE_SOURCES EXCLUDE REGEX "Source/(Main|MainComponent)\\.cpp$")
+    juce_add_console_app(engine_test PRODUCT_NAME "engine_test")
+    target_sources(engine_test PRIVATE Tools/EngineTest.cpp ${CHAINRIG_ENGINE_SOURCES})
+    target_compile_definitions(engine_test PRIVATE
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0
+        JUCE_PLUGINHOST_VST3=1
+        JUCE_PLUGINHOST_AU=0
+        JUCE_MODAL_LOOPS_PERMITTED=1
+        JUCE_APPLICATION_VERSION_STRING="test")
+    target_link_libraries(engine_test
+        PRIVATE
+            nam_core
+            juce::juce_dsp
+            juce::juce_audio_utils
+            juce::juce_audio_processors
         PUBLIC
             juce::juce_recommended_config_flags
             juce::juce_recommended_warning_flags)

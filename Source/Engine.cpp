@@ -1,7 +1,9 @@
 #include "Engine.h"
 #include "Pedals/Expression.h"
 #include "PluginScanner.h"
+#include "Paths.h"
 #include "BuiltIns.h"
+#include "Pedals/PedalProcessor.h"
 
 using namespace juce;
 
@@ -10,7 +12,14 @@ namespace
     constexpr const char* presetExtension = ".chainrig";
     constexpr const char* setlistExtension = ".chainset";
 
-    const char* defaultButtonLabels[] = { "BOOST", "DRIVE", "DELAY", "FX" };
+    const char* defaultButtonLabels[Engine::numChains][Engine::numButtons] = { { "BOOST", "DRIVE", "DELAY", "FX" },
+                                                                               { "DOUBLE", "DELAY", "REVERB", "FX" } };
+
+    /** Etichetta predefinita del pedale (indice globale). */
+    const char* defaultButtonLabel (int index)
+    {
+        return defaultButtonLabels[Engine::chainOfButton (index)][index % Engine::numButtons];
+    }
 }
 
 //==============================================================================
@@ -133,6 +142,9 @@ struct Engine::ChainFader final : public AudioProcessor
 
     bool isSilent() const   { return silent.load(); }
 
+    /** Interfaccia: picco dall'ultima lettura (dopo la dissolvenza). */
+    float takePeak()        { return peak.exchange (0.0f); }
+
     void prepareToPlay (double sr, int) override
     {
         outStep = (float) (1.0 / jmax (1.0, sr * chainFadeOutMs / 1000.0));
@@ -157,15 +169,22 @@ struct Engine::ChainFader final : public AudioProcessor
         if (target < gain)  gain = jmax (0.0f, gain - outStep * (float) n);
         else                gain = jmin (1.0f, gain + inStep  * (float) n);
 
-        if (exactlyEqual (start, 1.0f) && exactlyEqual (gain, 1.0f))
-            return;
-
-        if (exactlyEqual (start, 0.0f) && exactlyEqual (gain, 0.0f))
-            buffer.clear();
-        else
-            buffer.applyGainRamp (0, n, start, gain);
+        if (! (exactlyEqual (start, 1.0f) && exactlyEqual (gain, 1.0f)))
+        {
+            if (exactlyEqual (start, 0.0f) && exactlyEqual (gain, 0.0f))
+                buffer.clear();
+            else
+                buffer.applyGainRamp (0, n, start, gain);
+        }
 
         silent = wantOut.load() && exactlyEqual (gain, 0.0f);
+
+        float blockPeak = 0.0f;
+        for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
+            blockPeak = jmax (blockPeak, buffer.getMagnitude (ch, 0, n));
+
+        float current = peak.load();
+        while (blockPeak > current && ! peak.compare_exchange_weak (current, blockPeak)) {}
     }
 
     const String getName() const override                        { return "Chain fader"; }
@@ -186,6 +205,7 @@ struct Engine::ChainFader final : public AudioProcessor
 private:
     std::atomic<bool> wantOut { false }, silent { false };
     std::atomic<int> silentBlocks { 0 };
+    std::atomic<float> peak { 0.0f };
     float gain = 1.0f, outStep = 0.01f, inStep = 0.001f;   // solo thread audio (dopo prepareToPlay)
 };
 
@@ -196,6 +216,8 @@ Engine::Engine()
     options.filenameSuffix      = ".settings";
     options.folderName          = "ChainRig";
     options.osxLibrarySubFolder = "Application Support";
+    if (Paths::testHome() != File())
+        options.folderName = Paths::settingsFolder().getFullPathName();   // prove: tutto nella cartella di prova
     appProperties.setStorageParameters (options);
 
     addDefaultFormatsToManager (formatManager);
@@ -211,33 +233,44 @@ Engine::Engine()
     knownPlugins.setCustomScanner (std::make_unique<PluginScanner::OutOfProcessScanner>());
 
     inputChannel = props().getIntValue ("inputChannel", 0);
+    voiceInputChannel = props().getIntValue ("voiceInputChannel", -1);   // spento finché l'utente non lo sceglie
+    voiceOutput = props().getValue ("voiceOutput", "mix") == "separate" ? VoiceOutput::separate : VoiceOutput::mix;
 
-    for (int i = 0; i < numButtons; ++i)
-        buttons[(size_t) i].label = defaultButtonLabels[i];
+    for (int i = 0; i < totalButtons; ++i)
+        buttons[(size_t) i].label = defaultButtonLabel (i);
 
-    // Grafo fisso: ingresso -> accordatore -> [posti] -> uscita
+    // Grafo fisso: ingresso -> stadio d'ingresso (accordatore per la chitarra) -> [posti] -> dissolvenza -> uscita,
+    // una volta per catena
     using IO = AudioProcessorGraph::AudioGraphIOProcessor;
     inputNode  = graph.addNode (std::make_unique<IO> (IO::audioInputNode))->nodeID;
     outputNode = graph.addNode (std::make_unique<IO> (IO::audioOutputNode))->nodeID;
 
-    auto tunerProcessor = std::make_unique<TunerProcessor>();
-    tuner = tunerProcessor.get();
-    tunerNode = graph.addNode (std::move (tunerProcessor))->nodeID;
+    for (int c = 0; c < numChains; ++c)
+    {
+        auto stage = std::make_unique<TunerProcessor> (c);
+        stages[(size_t) c] = stage.get();
+        stageNodes[(size_t) c] = graph.addNode (std::move (stage))->nodeID;
 
-    auto fader = std::make_unique<ChainFader>();
-    chainFader = fader.get();
-    chainFaderNode = graph.addNode (std::move (fader))->nodeID;
+        auto fader = std::make_unique<ChainFader>();
+        chains[(size_t) c].fader = fader.get();
+        chains[(size_t) c].faderNode = graph.addNode (std::move (fader))->nodeID;
+    }
 
     graph.setPlayHead (&playHead);   // i nodi ricevono questo tempo (vedi TempoPlayHead)
     player.setProcessor (&graph);
-    tuner->inputGainDb = (float) props().getDoubleValue ("inputGainDb", 0.0);
+    stages[guitarChain]->inputGainDb = (float) props().getDoubleValue ("inputGainDb", 0.0);
+    stages[voiceChain]->inputGainDb  = (float) props().getDoubleValue ("voiceInputGainDb", 0.0);
     setOutputGainDb ((float) props().getDoubleValue ("outputGainDb", 0.0));
 
     // Scheda audio: ripristina l'ultima configurazione, altrimenti preferisci ASIO
+    // prove (Tools/EngineTest.cpp): nessuna scheda vera, il programma di prova aggiunge la sua
+    const bool noAudioDevice = SystemStats::getEnvironmentVariable ("CHAINRIG_NO_AUDIO_DEVICE", {}) == "1";
     auto savedDevice = props().getXmlValue ("audioDevice");
-    deviceManager.initialise (2, 2, savedDevice.get(), true);
 
-    if (savedDevice == nullptr)
+    if (! noAudioDevice)
+        deviceManager.initialise (2, 2, savedDevice.get(), true);
+
+    if (savedDevice == nullptr && ! noAudioDevice)
     {
         for (auto* type : deviceManager.getAvailableDeviceTypes())
         {
@@ -258,15 +291,19 @@ Engine::Engine()
     enableAllMidiInputs();
     deviceManager.addMidiInputDeviceCallback ({}, this);
 
+    recorder.setVoiceOnSeparateOutputs (voiceOutput == VoiceOutput::separate);
     rewire();
 
     if (! restoreFromRecovery())
     {
-        const File lastPreset (props().getValue ("lastPreset"));
-        if (lastPreset.existsAsFile())
+        for (int c = 0; c < numChains; ++c)
         {
-            String errors;
-            loadPreset (lastPreset, errors);
+            const File lastPreset (props().getValue (c == guitarChain ? "lastPreset" : "lastVoicePreset"));
+            if (lastPreset.existsAsFile())
+            {
+                String errors;
+                loadPreset (c, lastPreset, errors);
+            }
         }
     }
 
@@ -308,14 +345,14 @@ PropertiesFile& Engine::props()
 
 File Engine::getDeadMansPedalFile() const
 {
-    return File::getSpecialLocation (File::userApplicationDataDirectory)
+    return Paths::special (File::userApplicationDataDirectory)
                .getChildFile ("ChainRig").getChildFile ("ScanCrashList.txt");
 }
 
-File Engine::getPresetFolder() const
+File Engine::getPresetFolder (int chain) const
 {
-    auto folder = File::getSpecialLocation (File::userDocumentsDirectory)
-                      .getChildFile ("ChainRig").getChildFile ("Preset");
+    auto folder = Paths::special (File::userDocumentsDirectory)
+                      .getChildFile ("ChainRig").getChildFile (chain == voiceChain ? "Voice Presets" : "Preset");
     folder.createDirectory();
     return folder;
 }
@@ -329,7 +366,9 @@ void Engine::saveSettings()
         props().setValue ("pluginList", xml.get());
 
     props().setValue ("inputChannel", inputChannel);
-    props().setValue ("lastPreset", currentPresetFile.getFullPathName());
+    props().setValue ("voiceInputChannel", voiceInputChannel);
+    props().setValue ("lastPreset", chains[guitarChain].presetFile.getFullPathName());
+    props().setValue ("lastVoicePreset", chains[voiceChain].presetFile.getFullPathName());
     props().saveIfNeeded();
 }
 
@@ -423,7 +462,7 @@ void Engine::configureBusLayout (AudioPluginInstance& p)
 
 bool Engine::loadPluginIntoSlot (int slot, const PluginDescription& desc, String& error)
 {
-    if (! isPositiveAndBelow (slot, numSlots))
+    if (! isPositiveAndBelow (slot, totalSlots))
         return false;
 
     PluginDescription used;
@@ -433,7 +472,7 @@ bool Engine::loadPluginIntoSlot (int slot, const PluginDescription& desc, String
 
     installInSlot (slot, std::move (instance), used, UpdateKind::none);
     rewire();
-    markDirty();
+    markDirty (chainOfSlot (slot));
     sendChangeMessage();
     return true;
 }
@@ -457,7 +496,7 @@ void Engine::installInSlot (int slot, std::unique_ptr<AudioPluginInstance> insta
 
         logPluginChannels (description.name, *node->getProcessor());
         slots[(size_t) slot].userBypassed = false;
-        listenTo (node->nodeID);
+        listenTo (chainOfSlot (slot), node->nodeID);
         slots[(size_t) slot].customName.clear();
         slots[(size_t) slot].kind = SlotKind::automatic;
     }
@@ -472,7 +511,7 @@ void Engine::removeSlotNode (int slot, UpdateKind kind)
 
     if (auto* node = graph.getNodeForId (*s.node))
     {
-        node->getProcessor()->removeListener (this);
+        stopListening (chainOfSlot (slot), *node->getProcessor());
 
         if (onProcessorAboutToBeDeleted != nullptr)
             onProcessorAboutToBeDeleted (node->getProcessor());
@@ -488,18 +527,18 @@ void Engine::removeSlotNode (int slot, UpdateKind kind)
 
 void Engine::clearSlot (int slot)
 {
-    if (! isPositiveAndBelow (slot, numSlots))
+    if (! isPositiveAndBelow (slot, totalSlots))
         return;
 
     removeSlotNode (slot, UpdateKind::none);
     rewire();
-    markDirty();
+    markDirty (chainOfSlot (slot));
     sendChangeMessage();
 }
 
 void Engine::swapSlots (int a, int b)
 {
-    if (! isPositiveAndBelow (a, numSlots) || ! isPositiveAndBelow (b, numSlots) || a == b)
+    if (! isPositiveAndBelow (a, totalSlots) || ! isPositiveAndBelow (b, totalSlots) || a == b || ! sameChain (a, b))
         return;
 
     std::swap (slots[(size_t) a], slots[(size_t) b]);
@@ -519,13 +558,13 @@ void Engine::swapSlots (int a, int b)
     }
 
     rewire();
-    markDirty();
+    markDirty (chainOfSlot (a));
     sendChangeMessage();
 }
 
 String Engine::getButtonDisplayName (int index) const
 {
-    if (! isPositiveAndBelow (index, numButtons))
+    if (! isPositiveAndBelow (index, totalButtons))
         return {};
 
     const auto& button = buttons[(size_t) index];
@@ -548,34 +587,41 @@ String Engine::getButtonDisplayName (int index) const
 
 void Engine::moveSlot (int from, int to)
 {
-    if (! isPositiveAndBelow (from, numSlots) || ! isPositiveAndBelow (to, numSlots) || from == to || isSlotEmpty (from))
+    if (! isPositiveAndBelow (from, totalSlots) || ! isPositiveAndBelow (to, totalSlots) || from == to
+         || ! sameChain (from, to) || isSlotEmpty (from))
         return;
 
-    // order[nuovo indice] = vecchio indice
+    // solo i posti di questa catena; order[nuovo indice] = vecchio indice (globali)
+    const int base = firstSlot (chainOfSlot (from));
     std::vector<int> order;
     for (int i = 0; i < numSlots; ++i)
-        order.push_back (i);
+        order.push_back (base + i);
+
+    const int localFrom = from - base, localTo = to - base;
 
     if (isSlotEmpty (to))
     {
-        std::swap (order[(size_t) from], order[(size_t) to]);
+        std::swap (order[(size_t) localFrom], order[(size_t) localTo]);
     }
     else
     {
-        order.erase (order.begin() + from);
-        order.insert (order.begin() + to, from);
+        order.erase (order.begin() + localFrom);
+        order.insert (order.begin() + localTo, from);
     }
 
     std::array<Slot, numSlots> moved;
-    std::array<int, numSlots> oldToNew {};
+    std::array<int, totalSlots> oldToNew {};
+    for (int i = 0; i < totalSlots; ++i)
+        oldToNew[(size_t) i] = i;   // l'altra catena non cambia
 
     for (int i = 0; i < numSlots; ++i)
     {
         moved[(size_t) i] = slots[(size_t) order[(size_t) i]];
-        oldToNew[(size_t) order[(size_t) i]] = i;
+        oldToNew[(size_t) order[(size_t) i]] = base + i;
     }
 
-    slots = moved;
+    for (int i = 0; i < numSlots; ++i)
+        slots[(size_t) (base + i)] = moved[(size_t) i];
 
     for (auto& button : buttons)
         for (auto* list : { &button.slots, &button.sceneOn })
@@ -583,7 +629,7 @@ void Engine::moveSlot (int from, int to)
                 s = oldToNew[(size_t) s];
 
     rewire();
-    markDirty();
+    markDirty (chainOfSlot (from));
     sendChangeMessage();
 }
 
@@ -621,42 +667,133 @@ String Engine::getAudioSetupKey() const
          + "|" + String (device->getActiveOutputChannels().countNumberOfSetBits());
 }
 
-bool Engine::fadeOutChain()
+bool Engine::fadeOutChains (const std::array<bool, numChains>& which)
 {
     auto* device = deviceManager.getCurrentAudioDevice();
 
-    if (device == nullptr || ! device->isPlaying() || chainFader == nullptr)
+    if (device == nullptr || ! device->isPlaying() || std::none_of (which.begin(), which.end(), [] (bool b) { return b; }))
         return false;
 
     const double blockMs = 1000.0 * device->getCurrentBufferSizeSamples() / jmax (1.0, device->getCurrentSampleRate());
     const auto deadline = Time::getMillisecondCounterHiRes() + chainFadeOutMs + 4.0 * blockMs + 20.0;
 
-    chainFader->fadeOut();
+    for (int c = 0; c < numChains; ++c)
+        if (which[(size_t) c])
+            chains[(size_t) c].fader->fadeOut();
 
-    // pochi millisecondi: il thread audio abbassa la catena vecchia mentre questo aspetta
-    while (! chainFader->isSilent())
+    // pochi millisecondi: il thread audio abbassa le catene vecchie mentre questo aspetta
+    for (int c = 0; c < numChains; ++c)
     {
-        if (Time::getMillisecondCounterHiRes() > deadline)
-            return true;   // la scheda non chiama più il callback: si va avanti comunque
+        while (which[(size_t) c] && ! chains[(size_t) c].fader->isSilent())
+        {
+            if (Time::getMillisecondCounterHiRes() > deadline)
+                return true;   // la scheda non chiama più il callback: si va avanti comunque
 
-        Thread::sleep (1);
+            Thread::sleep (1);
+        }
     }
 
     return true;
 }
 
+void Engine::connectToOutput (NodeID from, int firstOutputChannel)
+{
+    auto* src = graph.getNodeForId (from);
+    auto* dst = graph.getNodeForId (outputNode);
+
+    if (src == nullptr || dst == nullptr)
+        return;
+
+    const int outs = src->getProcessor()->getTotalNumOutputChannels();
+    const int deviceOuts = dst->getProcessor()->getTotalNumInputChannels();
+
+    if (outs <= 0)
+        return;
+
+    for (int c = 0; c < 2 && firstOutputChannel + c < deviceOuts; ++c)
+        graph.addConnection ({ { from, jmin (c, outs - 1) }, { outputNode, firstOutputChannel + c } }, UpdateKind::none);
+}
+
+bool Engine::isVoiceConnected() const
+{
+    return voiceInputChannel >= 0 && voiceInputChannel < getNumDeviceInputs();
+}
+
+bool Engine::isVoiceOutputSeparate() const
+{
+    if (voiceOutput != VoiceOutput::separate)
+        return false;
+
+    if (auto* node = graph.getNodeForId (outputNode))
+        return node->getProcessor()->getTotalNumInputChannels() >= 4;
+
+    return false;
+}
+
+bool Engine::alignLatencies()
+{
+    // Il grafo di JUCE ritarda i percorsi che arrivano allo stesso nodo con meno latenza (qui l'uscita).
+    // Così un pedale con oversampling sulla chitarra ritarderebbe anche la voce, e una coda con latenza
+    // ritarderebbe la chitarra. I percorsi sono indipendenti: ogni nodo finale dichiara la latenza che gli
+    // manca per arrivare alla massima, senza ritardare davvero il suono, e il grafo non aggiunge nulla.
+    std::array<int, numChains> pathLatency {};
+
+    for (int i = 0; i < totalSlots; ++i)
+        if (auto* p = getSlotProcessor (i))
+            pathLatency[(size_t) chainOfSlot (i)] += jmax (0, p->getLatencySamples());
+
+    const auto tailLatency = [this] (const Tail& tail)
+    {
+        auto* node = graph.getNodeForId (tail.plugin);
+        return node != nullptr ? jmax (0, node->getProcessor()->getLatencySamples()) : 0;
+    };
+
+    int maxLatency = 0;
+    for (int c = 0; c < numChains; ++c)
+        maxLatency = jmax (maxLatency, pathLatency[(size_t) c]);
+    for (const auto& tail : tails)
+        maxLatency = jmax (maxLatency, tailLatency (tail));
+
+    bool changed = false;
+    const auto declare = [&changed] (AudioProcessor& p, int latency)
+    {
+        if (p.getLatencySamples() != latency)
+        {
+            p.setLatencySamples (latency);
+            changed = true;
+        }
+    };
+
+    for (int c = 0; c < numChains; ++c)
+        declare (*chains[(size_t) c].fader, maxLatency - pathLatency[(size_t) c]);
+
+    for (const auto& tail : tails)
+        if (auto* fader = graph.getNodeForId (tail.fader))
+            declare (*fader->getProcessor(), maxLatency - tailLatency (tail));
+
+    return changed;
+}
+
 void Engine::rewire()
 {
-    Array<NodeID> chain;
-    for (const auto& s : slots)
-        if (s.node.has_value())
-            chain.add (*s.node);
+    std::array<Array<NodeID>, numChains> chainNodes;
+    std::array<bool, numChains> changed {};
+
+    for (int i = 0; i < totalSlots; ++i)
+        if (const auto& s = slots[(size_t) i]; s.node.has_value())
+            chainNodes[(size_t) chainOfSlot (i)].add (*s.node);
+
+    for (int c = 0; c < numChains; ++c)
+        changed[(size_t) c] = chainNodes[(size_t) c] != chains[(size_t) c].lastNodes;
 
     // cambia l'ordine o l'insieme dei plugin: abbassa prima dello scambio, così non scatta
+    // (solo la catena che cambia: un posto della voce non abbassa la chitarra)
     const auto startMs = Time::getMillisecondCounterHiRes();
-    const bool faded = chain != lastChain && fadeOutChain();
+    const bool faded = fadeOutChains (changed);
     const auto silentAtMs = Time::getMillisecondCounterHiRes();
-    lastChain = chain;
+
+    for (int c = 0; c < numChains; ++c)
+        chains[(size_t) c].lastNodes = chainNodes[(size_t) c];
 
     for (const auto& c : graph.getConnections())
         graph.removeConnection (c, UpdateKind::none);
@@ -667,64 +804,87 @@ void Engine::rewire()
     monoFixNodes.clear();
     monoFix.fill (nullptr);
 
-    // Ingresso della chitarra (mono) -> entrambi i canali dell'accordatore
-    if (auto* in = graph.getNodeForId (inputNode))
-    {
-        const int numIns = in->getProcessor()->getTotalNumOutputChannels();
+    const int numIns = getNumDeviceInputs();
+    std::array<bool, numChains> playing {};
 
-        if (numIns > 0)
+    for (int c = 0; c < numChains; ++c)
+    {
+        // Ingresso (mono) -> entrambi i canali dello stadio d'ingresso. La voce resta scollegata finché
+        // non si sceglie il suo ingresso: un ingresso libero non deve finire nelle uscite.
+        const int channel = c == guitarChain ? jlimit (0, jmax (0, numIns - 1), inputChannel) : voiceInputChannel;
+        playing[(size_t) c] = c == guitarChain || isVoiceConnected();
+
+        if (numIns > 0 && playing[(size_t) c])
         {
-            const int ch = jlimit (0, numIns - 1, inputChannel);
-            graph.addConnection ({ { inputNode, ch }, { tunerNode, 0 } }, UpdateKind::none);
-            graph.addConnection ({ { inputNode, ch }, { tunerNode, 1 } }, UpdateKind::none);
+            graph.addConnection ({ { inputNode, channel }, { stageNodes[(size_t) c], 0 } }, UpdateKind::none);
+            graph.addConnection ({ { inputNode, channel }, { stageNodes[(size_t) c], 1 } }, UpdateKind::none);
         }
-    }
 
-    NodeID previous = tunerNode;
+        NodeID previous = stageNodes[(size_t) c];
 
-    for (int i = 0; i < numSlots; ++i)
-    {
-        const auto& s = slots[(size_t) i];
-
-        if (! s.node.has_value())
-            continue;
-
-        connectNodes (previous, *s.node, 2);
-        previous = *s.node;
-
-        // mono in, stereo out: in bypass il destro resterebbe muto (vedi MonoBypassFix)
-        if (auto* node = graph.getNodeForId (*s.node))
+        for (int i = firstSlot (c); i < firstSlot (c) + numSlots; ++i)
         {
-            auto* p = node->getProcessor();
+            const auto& s = slots[(size_t) i];
 
-            if (p->getTotalNumInputChannels() == 1 && p->getTotalNumOutputChannels() >= 2)
+            if (! s.node.has_value())
+                continue;
+
+            connectNodes (previous, *s.node, 2);
+            previous = *s.node;
+
+            if (auto* node = graph.getNodeForId (*s.node))
             {
-                auto fix = std::make_unique<MonoBypassFix>();
-                monoFix[(size_t) i] = fix.get();
-                const auto fixId = graph.addNode (std::move (fix), {}, UpdateKind::none)->nodeID;
-                monoFixNodes.add (fixId);
-                connectNodes (previous, fixId, 2);
-                previous = fixId;
+                auto* p = node->getProcessor();
+
+                // il noise gate (e chi usa la chiave) ascolta l'ingresso della sua catena
+                if (auto* pedal = dynamic_cast<PedalProcessor*> (p))
+                    pedal->setInputKeySource (c);
+
+                // mono in, stereo out: in bypass il destro resterebbe muto (vedi MonoBypassFix)
+                if (p->getTotalNumInputChannels() == 1 && p->getTotalNumOutputChannels() >= 2)
+                {
+                    auto fix = std::make_unique<MonoBypassFix>();
+                    monoFix[(size_t) i] = fix.get();
+                    const auto fixId = graph.addNode (std::move (fix), {}, UpdateKind::none)->nodeID;
+                    monoFixNodes.add (fixId);
+                    connectNodes (previous, fixId, 2);
+                    previous = fixId;
+                }
             }
         }
+
+        connectNodes (previous, chains[(size_t) c].faderNode, 2);
     }
 
-    connectNodes (previous, chainFaderNode, 2);
-    connectNodes (chainFaderNode, outputNode, 2);   // solo le uscite 1-2 della scheda
+    // uscite: la chitarra su 1-2; la voce su 1-2 (sommata) oppure su 3-4
+    const auto firstOutputOf = [this] (int c) { return c == voiceChain && isVoiceOutputSeparate() ? 2 : 0; };
 
-    // code del preset precedente: plugin (senza ingresso) -> sfumatura -> uscita, sommate alla catena
+    for (int c = 0; c < numChains; ++c)
+        if (playing[(size_t) c])
+            connectToOutput (chains[(size_t) c].faderNode, firstOutputOf (c));
+
+    // code del preset precedente: plugin (senza ingresso) -> sfumatura -> uscita della sua catena
     for (const auto& tail : tails)
     {
         connectNodes (tail.plugin, tail.fader, 2);
-        connectNodes (tail.fader, outputNode, 2);
+        connectToOutput (tail.fader, firstOutputOf (tail.chain));
     }
+
+    alignLatencies();
 
     updateBypassStates();
     graph.rebuild();   // prepara i plugin nuovi (prepareToPlay) e consegna la catena al thread audio
 
+    // i pedali conoscono la loro latenza (oversampling) solo dopo prepareToPlay, cioè dentro rebuild()
+    if (alignLatencies())
+        graph.rebuild();
+
     if (faded)
     {
-        chainFader->fadeIn();
+        for (int c = 0; c < numChains; ++c)
+            if (changed[(size_t) c])
+                chains[(size_t) c].fader->fadeIn();
+
         const auto endMs = Time::getMillisecondCounterHiRes();
         PluginScanner::log ("FADE fade-out " + String (silentAtMs - startMs, 1) + " ms, rebuild "
                             + String (endMs - silentAtMs, 1) + " ms");
@@ -733,7 +893,7 @@ void Engine::rewire()
 
 void Engine::updateBypassStates()
 {
-    for (int i = 0; i < numSlots; ++i)
+    for (int i = 0; i < totalSlots; ++i)
         if (const auto& s = slots[(size_t) i]; s.node.has_value())
             if (auto* node = graph.getNodeForId (*s.node))
             {
@@ -749,7 +909,7 @@ void Engine::updateBypassStates()
 //==============================================================================
 bool Engine::isSlotEmpty (int slot) const
 {
-    return ! isPositiveAndBelow (slot, numSlots) || ! slots[(size_t) slot].node.has_value();
+    return ! isPositiveAndBelow (slot, totalSlots) || ! slots[(size_t) slot].node.has_value();
 }
 
 AudioProcessor* Engine::getSlotProcessor (int slot) const
@@ -786,7 +946,7 @@ String Engine::getSlotManufacturer (int slot) const
 
 String Engine::getSlotCustomName (int slot) const
 {
-    return isPositiveAndBelow (slot, numSlots) ? slots[(size_t) slot].customName : String();
+    return isPositiveAndBelow (slot, totalSlots) ? slots[(size_t) slot].customName : String();
 }
 
 void Engine::setSlotCustomName (int slot, const String& name)
@@ -795,13 +955,13 @@ void Engine::setSlotCustomName (int slot, const String& name)
         return;
 
     slots[(size_t) slot].customName = name.trim();
-    markDirty();
+    markDirty (chainOfSlot (slot));
     sendChangeMessage();
 }
 
 Engine::SlotKind Engine::getSlotKindSetting (int slot) const
 {
-    return isPositiveAndBelow (slot, numSlots) ? slots[(size_t) slot].kind : SlotKind::automatic;
+    return isPositiveAndBelow (slot, totalSlots) ? slots[(size_t) slot].kind : SlotKind::automatic;
 }
 
 Engine::SlotKind Engine::getSlotKind (int slot) const
@@ -816,7 +976,7 @@ void Engine::setSlotKind (int slot, SlotKind kind)
         return;
 
     slots[(size_t) slot].kind = kind;
-    markDirty();
+    markDirty (chainOfSlot (slot));
     sendChangeMessage();
 }
 
@@ -929,7 +1089,7 @@ void Engine::setSlotUserBypass (int slot, bool bypassed)
 
     slots[(size_t) slot].userBypassed = bypassed;
     updateBypassStates();
-    markDirty();
+    markDirty (chainOfSlot (slot));
     sendChangeMessage();
 }
 
@@ -960,12 +1120,12 @@ bool Engine::isSlotActive (int slot) const
 //==============================================================================
 const Engine::TouchButton& Engine::getButton (int index) const
 {
-    return buttons[(size_t) jlimit (0, numButtons - 1, index)];
+    return buttons[(size_t) jlimit (0, totalButtons - 1, index)];
 }
 
 void Engine::toggleButton (int index)
 {
-    if (! isPositiveAndBelow (index, numButtons))
+    if (! isPositiveAndBelow (index, totalButtons))
         return;
 
     if (buttons[(size_t) index].mode == ButtonMode::kill)
@@ -978,7 +1138,7 @@ void Engine::toggleButton (int index)
 
 void Engine::setButtonActive (int index, bool active)
 {
-    if (! isPositiveAndBelow (index, numButtons))
+    if (! isPositiveAndBelow (index, totalButtons))
         return;
 
     if (buttons[(size_t) index].mode == ButtonMode::scene)
@@ -1004,17 +1164,21 @@ void Engine::setButtonActive (int index, bool active)
 
 void Engine::setButtonLabel (int index, const String& label)
 {
-    if (! isPositiveAndBelow (index, numButtons))
+    if (! isPositiveAndBelow (index, totalButtons))
         return;
 
     buttons[(size_t) index].label = label.trim().toUpperCase();
-    markDirty();
+    markDirty (chainOfButton (index));
     sendChangeMessage();
 }
 
 void Engine::setButtonMode (int index, ButtonMode mode)
 {
-    if (! isPositiveAndBelow (index, numButtons) || buttons[(size_t) index].mode == mode)
+    if (! isPositiveAndBelow (index, totalButtons) || buttons[(size_t) index].mode == mode)
+        return;
+
+    // il kill taglia la chitarra all'ingresso: solo i pedali della chitarra
+    if (mode == ButtonMode::kill && chainOfButton (index) != guitarChain)
         return;
 
     auto& b = buttons[(size_t) index];
@@ -1023,61 +1187,63 @@ void Engine::setButtonMode (int index, ButtonMode mode)
 
     // le etichette automatiche del modo precedente tornano quella predefinita del pedale
     if (b.label.startsWith ("SCENE ") || b.label == "KILL")
-        b.label = defaultButtonLabels[index];
+        b.label = defaultButtonLabel (index);
 
     if (mode == ButtonMode::scene)
     {
         b.slots.clear();   // una scena non "possiede" posti: li accende o spegne tutti
-        if (b.label == defaultButtonLabels[index])
-            b.label = "SCENE " + String::charToString ((juce_wchar) ('A' + index));
+        if (b.label == defaultButtonLabel (index))
+            b.label = "SCENE " + String::charToString ((juce_wchar) ('A' + index % numButtons));
         storeScene (index);   // parte dallo stato attuale, così non è vuota
     }
     else if (mode == ButtonMode::kill)
     {
         b.slots.clear();   // non accende né spegne posti
-        if (b.label == defaultButtonLabels[index])
+        if (b.label == defaultButtonLabel (index))
             b.label = "KILL";
     }
 
     refreshKillState();
     updateBypassStates();
-    markDirty();
+    markDirty (chainOfButton (index));
     sendChangeMessage();
 }
 
 void Engine::storeScene (int index)
 {
-    if (! isPositiveAndBelow (index, numButtons))
+    if (! isPositiveAndBelow (index, totalButtons))
         return;
 
     auto& b = buttons[(size_t) index];
     b.sceneOn.clear();
+    const int chain = chainOfButton (index);
 
-    for (int s = 0; s < numSlots; ++s)
+    for (int s = firstSlot (chain); s < firstSlot (chain) + numSlots; ++s)
         if (! isSlotEmpty (s) && ! slots[(size_t) s].userBypassed)
             b.sceneOn.add (s);
 
-    // salvare lo stato attuale lo rende la scena attiva
-    for (auto& other : buttons)
-        if (other.mode == ButtonMode::scene)
-            other.active = (&other == &b);
+    // salvare lo stato attuale lo rende la scena attiva (tra le scene della stessa catena)
+    for (int i = firstButton (chain); i < firstButton (chain) + numButtons; ++i)
+        if (buttons[(size_t) i].mode == ButtonMode::scene)
+            buttons[(size_t) i].active = (i == index);
 
-    markDirty();
+    markDirty (chain);
     sendChangeMessage();
 }
 
 void Engine::recallScene (int index)
 {
-    if (! isPositiveAndBelow (index, numButtons) || buttons[(size_t) index].mode != ButtonMode::scene)
+    if (! isPositiveAndBelow (index, totalButtons) || buttons[(size_t) index].mode != ButtonMode::scene)
         return;
 
     const auto& scene = buttons[(size_t) index].sceneOn;
+    const int chain = chainOfButton (index);
 
-    for (int s = 0; s < numSlots; ++s)
+    for (int s = firstSlot (chain); s < firstSlot (chain) + numSlots; ++s)
         if (! isSlotEmpty (s))
             slots[(size_t) s].userBypassed = ! scene.contains (s);
 
-    for (int i = 0; i < numButtons; ++i)
+    for (int i = firstButton (chain); i < firstButton (chain) + numButtons; ++i)
         if (buttons[(size_t) i].mode == ButtonMode::scene)
             buttons[(size_t) i].active = (i == index);
 
@@ -1088,7 +1254,8 @@ void Engine::recallScene (int index)
 
 void Engine::setButtonControlsSlot (int index, int slot, bool controls)
 {
-    if (! isPositiveAndBelow (index, numButtons) || ! isPositiveAndBelow (slot, numSlots))
+    if (! isPositiveAndBelow (index, totalButtons) || ! isPositiveAndBelow (slot, totalSlots)
+         || chainOfButton (index) != chainOfSlot (slot))
         return;
 
     auto& b = buttons[(size_t) index];
@@ -1097,17 +1264,36 @@ void Engine::setButtonControlsSlot (int index, int slot, bool controls)
         b.slots.add (slot);
 
     updateBypassStates();
-    markDirty();
+    markDirty (chainOfButton (index));
     sendChangeMessage();
 }
 
 //==============================================================================
 // MIDI: numeri CC modificabili nel file di impostazioni (ChainRig.settings)
-int Engine::getButtonCC (int index) const   { return appProperties.getUserSettings()->getIntValue ("cc_button" + String (index + 1), 80 + index); }
+// I comandi della voce non hanno un CC predefinito (-1): non devono scontrarsi con una pedaliera già impostata.
+int Engine::getButtonCC (int index) const
+{
+    const auto* settings = appProperties.getUserSettings();
+    const int local = index % numButtons;
+    return chainOfButton (index) == guitarChain ? settings->getIntValue ("cc_button" + String (local + 1), 80 + local)
+                                                : settings->getIntValue ("cc_voiceButton" + String (local + 1), -1);
+}
+
 int Engine::getTapTempoCC() const           { return appProperties.getUserSettings()->getIntValue ("cc_tapTempo", 87); }
 int Engine::getTunerCC() const              { return appProperties.getUserSettings()->getIntValue ("cc_tuner", 84); }
-int Engine::getNextPresetCC() const         { return appProperties.getUserSettings()->getIntValue ("cc_nextPreset", 85); }
-int Engine::getPrevPresetCC() const         { return appProperties.getUserSettings()->getIntValue ("cc_prevPreset", 86); }
+int Engine::getVoiceMuteCC() const          { return appProperties.getUserSettings()->getIntValue ("cc_voiceMute", -1); }
+
+int Engine::getNextPresetCC (int chain) const
+{
+    return chain == guitarChain ? appProperties.getUserSettings()->getIntValue ("cc_nextPreset", 85)
+                                : appProperties.getUserSettings()->getIntValue ("cc_voiceNextPreset", -1);
+}
+
+int Engine::getPrevPresetCC (int chain) const
+{
+    return chain == guitarChain ? appProperties.getUserSettings()->getIntValue ("cc_prevPreset", 86)
+                                : appProperties.getUserSettings()->getIntValue ("cc_voicePrevPreset", -1);
+}
 
 Engine::MidiMode Engine::getMidiMode() const
 {
@@ -1139,8 +1325,10 @@ void Engine::timerCallback()
     checkAudioHealth();
 
     // un plugin ha cambiato parametri o stato (manopole nella sua finestra)
-    if (pluginStateChanged.exchange (false) && Time::getMillisecondCounter() > ignorePluginChangesUntil)
-        markDirty();
+    for (int c = 0; c < numChains; ++c)
+        if (chains[(size_t) c].pluginChanges.changed.exchange (false)
+             && Time::getMillisecondCounter() > chains[(size_t) c].ignorePluginChangesUntil)
+            markDirty (c);
 
     writeRecoveryIfNeeded();
     removeExpiredTails();
@@ -1169,7 +1357,7 @@ void Engine::handleIncomingMidiMessage (MidiInput*, const MidiMessage& message)
         // kill switch: subito, dal thread MIDI (solo un atomico); il resto (spia del pedale) dopo
         for (const auto& k : killCCs)
             if (k.load() == cc)
-                tuner->killed = value >= 64;
+                stages[guitarChain]->killed = value >= 64;
 
         // pedale d'espressione: valore continuo letto direttamente dai pedali integrati (Expression.h)
         if (cc == expressionCC.load())
@@ -1200,11 +1388,11 @@ void Engine::handleIncomingMidiMessage (MidiInput*, const MidiMessage& message)
                     return;
                 }
 
-                const auto files = self->getPresetFiles();
+                const auto files = self->getPresetFiles (guitarChain);   // Program Change: preset della chitarra
                 if (isPositiveAndBelow (program, files.size()))
                 {
                     String errors;
-                    self->loadPreset (files[program], errors);
+                    self->loadPreset (guitarChain, files[program], errors);
                 }
             }
         });
@@ -1224,7 +1412,7 @@ void Engine::handleControllerOnMessageThread (int cc, int value)
         else           { setter (pressed); }
     };
 
-    for (int i = 0; i < numButtons; ++i)
+    for (int i = 0; i < totalButtons; ++i)
         if (cc == getButtonCC (i))
         {
             if (buttons[(size_t) i].mode == ButtonMode::kill)
@@ -1239,16 +1427,22 @@ void Engine::handleControllerOnMessageThread (int cc, int value)
     if (pressed && cc == getTapTempoCC())
         tapTempo();
 
-    if (pressed && cc == getNextPresetCC()) loadAdjacentPreset (1);
-    if (pressed && cc == getPrevPresetCC()) loadAdjacentPreset (-1);
+    if (cc == getVoiceMuteCC())
+        apply (isInputMuted (voiceChain), [this] (bool on) { setInputMuted (voiceChain, on); });
+
+    for (int c = 0; c < numChains; ++c)
+    {
+        if (pressed && cc == getNextPresetCC (c)) loadAdjacentPreset (c, 1);
+        if (pressed && cc == getPrevPresetCC (c)) loadAdjacentPreset (c, -1);
+    }
 }
 
 //==============================================================================
 void Engine::setTunerActive (bool active)
 {
     tunerActive = active;
-    tuner->capturing = active;
-    tuner->muted = active;     // uscita muta mentre accordi
+    stages[guitarChain]->capturing = active;
+    stages[guitarChain]->muted = active;     // chitarra muta mentre accordi (la voce continua)
     sendChangeMessage();
 }
 
@@ -1258,6 +1452,46 @@ void Engine::setInputChannel (int channelIndex)
     inputChannel = jmax (0, channelIndex);
     recorder.setInputChannel (inputChannel);
     props().setValue ("inputChannel", inputChannel);
+    rewire();
+    sendChangeMessage();
+}
+
+void Engine::setVoiceInputChannel (int channelIndex)
+{
+    voiceInputChannel = jmax (-1, channelIndex);
+    props().setValue ("voiceInputChannel", voiceInputChannel);
+    rewire();
+    sendChangeMessage();
+}
+
+int Engine::getNumDeviceOutputs() const
+{
+    if (auto* device = deviceManager.getCurrentAudioDevice())
+        return device->getOutputChannelNames().size();
+    return 0;
+}
+
+void Engine::setVoiceOutput (VoiceOutput mode)
+{
+    voiceOutput = mode;
+    props().setValue ("voiceOutput", mode == VoiceOutput::separate ? "separate" : "mix");
+    recorder.setVoiceOnSeparateOutputs (mode == VoiceOutput::separate);
+
+    // le uscite 3-4 devono essere attive sulla scheda: se non lo sono, si attivano
+    // (la scheda si riavvia, il change message ricollega il grafo)
+    if (mode == VoiceOutput::separate && getNumDeviceOutputs() >= 4)
+    {
+        auto setup = deviceManager.getAudioDeviceSetup();
+        if (setup.useDefaultOutputChannels || setup.outputChannels.countNumberOfSetBits() < 4)
+        {
+            setup.useDefaultOutputChannels = false;
+            setup.outputChannels.setRange (0, 4, true);
+            const auto error = deviceManager.setAudioDeviceSetup (setup, true);
+            if (error.isNotEmpty())
+                PluginScanner::log ("AUDIO  could not enable outputs 3-4: " + error);
+        }
+    }
+
     rewire();
     sendChangeMessage();
 }
@@ -1284,7 +1518,7 @@ void Engine::keepAsTail (int slot)
 
     if (auto* node = graph.getNodeForId (*s.node))
     {
-        node->getProcessor()->removeListener (this);   // non è più parte del preset
+        stopListening (chainOfSlot (slot), *node->getProcessor());   // non è più parte del preset
 
         if (onProcessorAboutToBeDeleted != nullptr)    // chiude la sua finestra, se aperta
             onProcessorAboutToBeDeleted (node->getProcessor());
@@ -1292,6 +1526,7 @@ void Engine::keepAsTail (int slot)
 
     Tail tail;
     tail.plugin = *s.node;
+    tail.chain = chainOfSlot (slot);
     tail.fader = graph.addNode (std::make_unique<TailFader>(), std::nullopt, UpdateKind::none)->nodeID;
     tail.removeAtMs = Time::getMillisecondCounter() + (uint32) ((tailHoldSeconds + tailFadeSeconds) * 1000.0) + 500;
     tails.add (tail);
@@ -1340,15 +1575,22 @@ void Engine::setOutputGainDb (float db)
     props().setValue ("outputGainDb", (double) outputGainDb);
 }
 
-void Engine::setInputGainDb (float db)
+void Engine::setInputGainDb (int chain, float db)
 {
-    tuner->inputGainDb = jlimit (-24.0f, 24.0f, db);
-    props().setValue ("inputGainDb", (double) tuner->inputGainDb.load());
+    auto& stage = *stages[(size_t) chain];
+    stage.inputGainDb = jlimit (-24.0f, 24.0f, db);
+    props().setValue (chain == guitarChain ? "inputGainDb" : "voiceInputGainDb", (double) stage.inputGainDb.load());
     sendChangeMessage();
+}
+
+float Engine::takeChainPeak (int chain)
+{
+    return chains[(size_t) chain].fader->takePeak();
 }
 
 void Engine::refreshKillState()
 {
+    // solo i pedali della chitarra possono essere kill (setButtonMode)
     bool anyActive = false;
     for (int i = 0; i < numButtons; ++i)
     {
@@ -1356,12 +1598,12 @@ void Engine::refreshKillState()
         killCCs[(size_t) i] = isKill ? getButtonCC (i) : -1;
         anyActive = anyActive || (isKill && buttons[(size_t) i].active);
     }
-    tuner->killed = anyActive;
+    stages[guitarChain]->killed = anyActive;
 }
 
-void Engine::setInputMuted (bool shouldMute)
+void Engine::setInputMuted (int chain, bool shouldMute)
 {
-    tuner->inputMuted = shouldMute;
+    stages[(size_t) chain]->inputMuted = shouldMute;
     sendChangeMessage();
 }
 
@@ -1447,46 +1689,47 @@ void Engine::checkAudioHealth()
 
 //==============================================================================
 // Modifiche non salvate e recupero
-void Engine::audioProcessorParameterChanged (AudioProcessor*, int, float)
-{
-    pluginStateChanged = true;   // qualsiasi thread: solo un flag, lo legge il timer
-}
-
-void Engine::audioProcessorChanged (AudioProcessor*, const ChangeDetails& details)
-{
-    if (details.parameterInfoChanged || details.programChanged || details.nonParameterStateChanged)
-        pluginStateChanged = true;
-}
-
-void Engine::listenTo (NodeID id)
+void Engine::listenTo (int chain, NodeID id)
 {
     if (auto* node = graph.getNodeForId (id))
-        node->getProcessor()->addListener (this);
+        node->getProcessor()->addListener (&chains[(size_t) chain].pluginChanges);
 }
 
-void Engine::markDirty()
+void Engine::stopListening (int chain, AudioProcessor& p)
+{
+    p.removeListener (&chains[(size_t) chain].pluginChanges);
+}
+
+void Engine::markDirty (int chain)
 {
     recoveryPending = true;
+    auto& state = chains[(size_t) chain];
 
-    if (! dirty)
+    if (! state.dirty)
     {
-        dirty = true;
+        state.dirty = true;
         sendChangeMessage();
     }
 }
 
-void Engine::markClean()
+void Engine::markClean (int chain)
 {
-    dirty = false;
+    auto& state = chains[(size_t) chain];
+    state.dirty = false;
     recoveryPending = true;
-    pluginStateChanged = false;
+    state.pluginChanges.changed = false;
     // dopo un caricamento alcuni plugin segnalano parametri cambiati: non sono modifiche dell'utente
-    ignorePluginChangesUntil = Time::getMillisecondCounter() + 1500;
+    state.ignorePluginChangesUntil = Time::getMillisecondCounter() + 1500;
 }
 
 File Engine::getRecoveryFile() const
 {
     return appProperties.getUserSettings()->getFile().getSiblingFile ("recovery.chainrig");
+}
+
+namespace
+{
+    const char* recoveryKeys[Engine::numChains] = { "guitar", "voice" };
 }
 
 void Engine::writeRecoveryIfNeeded()
@@ -1496,14 +1739,22 @@ void Engine::writeRecoveryIfNeeded()
     if (! recoveryPending || now - lastRecoveryWrite < 10000)
         return;
 
-    auto state = createPresetState();
-    if (auto* obj = state.getDynamicObject())
+    // versione 2: una voce per catena (la versione 1 era solo la chitarra, alla radice)
+    auto root = std::make_unique<DynamicObject>();
+    root->setProperty ("version", 2);
+
+    for (int c = 0; c < numChains; ++c)
     {
-        obj->setProperty ("recoveryOf", currentPresetFile.getFullPathName());
-        obj->setProperty ("dirty", dirty);
+        auto state = createPresetState (c);
+        if (auto* obj = state.getDynamicObject())
+        {
+            obj->setProperty ("recoveryOf", chains[(size_t) c].presetFile.getFullPathName());
+            obj->setProperty ("dirty", chains[(size_t) c].dirty);
+        }
+        root->setProperty (recoveryKeys[c], state);
     }
 
-    getRecoveryFile().replaceWithText (JSON::toString (state));
+    getRecoveryFile().replaceWithText (JSON::toString (var (root.release())));
     recoveryPending = false;
     lastRecoveryWrite = now;
 }
@@ -1539,16 +1790,40 @@ bool Engine::restoreFromRecovery()
     }
 
     String errors;
-    loadPresetState (root, errors, "recovery");
-    loading.deleteFile();
+    bool anyDirty = false;
 
-    currentPresetFile = File (root["recoveryOf"].toString());
-    markClean();
-    dirty = (bool) root["dirty"];
+    for (int c = 0; c < numChains; ++c)
+    {
+        // file della versione 1 (solo chitarra, alla radice)
+        const var state = root.hasProperty (recoveryKeys[c]) ? root[recoveryKeys[c]]
+                                                             : (c == guitarChain && root.hasProperty ("slots") ? root : var());
+
+        if (! state.isObject())
+        {
+            // non c'era: questa catena riparte dal suo ultimo preset
+            if (const File last (props().getValue (c == guitarChain ? "lastPreset" : "lastVoicePreset")); last.existsAsFile())
+            {
+                String presetErrors;
+                loadPreset (c, last, presetErrors);
+            }
+            continue;
+        }
+
+        String chainErrors;
+        loadPresetState (c, state, chainErrors, String ("recovery ") + recoveryKeys[c]);
+        errors << chainErrors;
+
+        chains[(size_t) c].presetFile = File (state["recoveryOf"].toString());
+        markClean (c);
+        chains[(size_t) c].dirty = (bool) state["dirty"];
+        anyDirty = anyDirty || chains[(size_t) c].dirty;
+    }
+
+    loading.deleteFile();
 
     startupMessage = "ChainRig closed unexpectedly. The chain was restored as it was at "
                    + savedAt.formatted ("%H:%M:%S") + ".";
-    if (dirty)
+    if (anyDirty)
         startupMessage << " There were unsaved changes: they are back, remember to save.";
     if (errors.isNotEmpty())
         startupMessage << "\n\n" << errors;
@@ -1558,23 +1833,23 @@ bool Engine::restoreFromRecovery()
 }
 
 //==============================================================================
-// Preset: file JSON leggibili, uno per preset, nella cartella Documenti/ChainRig/Preset
-Array<File> Engine::getPresetFiles() const
+// Preset: file JSON leggibili, uno per preset, in Documenti/ChainRig/Preset (chitarra) e .../Voice Presets
+Array<File> Engine::getPresetFiles (int chain) const
 {
-    auto files = getPresetFolder().findChildFiles (File::findFiles, false, String ("*") + presetExtension);
+    auto files = getPresetFolder (chain).findChildFiles (File::findFiles, false, String ("*") + presetExtension);
     files.sort();
     return files;
 }
 
-File Engine::getPresetFileByName (const String& name) const
+File Engine::getPresetFileByName (int chain, const String& name) const
 {
-    return getPresetFolder().getChildFile (File::createLegalFileName (name) + presetExtension);
+    return getPresetFolder (chain).getChildFile (File::createLegalFileName (name) + presetExtension);
 }
 
 //==============================================================================
 File Engine::getSetlistFolder() const
 {
-    auto folder = File::getSpecialLocation (File::userDocumentsDirectory)
+    auto folder = Paths::special (File::userDocumentsDirectory)
                       .getChildFile ("ChainRig").getChildFile ("Setlists");
     folder.createDirectory();
     return folder;
@@ -1594,7 +1869,7 @@ Array<Engine::SetlistEntry> Engine::readSetlist (const File& file)
 
     if (auto* songs = root["songs"].getArray())
         for (const auto& s : *songs)
-            entries.add ({ s["song"].toString(), s["preset"].toString() });
+            entries.add ({ s["song"].toString(), s["preset"].toString(), s["voicePreset"].toString() });
 
     return entries;
 }
@@ -1609,6 +1884,8 @@ bool Engine::saveSetlist (const File& fileIn, const Array<SetlistEntry>& entries
         DynamicObject::Ptr o = new DynamicObject();
         o->setProperty ("song", e.song);
         o->setProperty ("preset", e.preset);
+        if (e.voicePreset.isNotEmpty())
+            o->setProperty ("voicePreset", e.voicePreset);
         songs.add (var (o.get()));
     }
 
@@ -1661,16 +1938,37 @@ bool Engine::loadSetlistEntry (int index, String& errors)
     if (! isPositiveAndBelow (index, setlist.size()))
         return false;
 
-    const auto file = getPresetFileByName (setlist[index].preset);
+    const auto& entry = setlist.getReference (index);
+    const auto file = getPresetFileByName (guitarChain, entry.preset);
 
     if (! file.existsAsFile())   // resta sulla canzone attuale
     {
-        errors = "Preset not found: " + setlist[index].preset;
+        errors = "Preset not found: " + entry.preset;
         return false;
     }
 
     setlistIndex = index;   // prima del caricamento: syncSetlistIndex la tiene se il preset è giusto
-    return loadPreset (file, errors);
+    bool ok = loadPreset (guitarChain, file, errors);
+
+    // la voce cambia solo se la canzone lo chiede (e se è già quel preset non si ricarica)
+    if (entry.voicePreset.isNotEmpty())
+    {
+        const auto voiceFile = getPresetFileByName (voiceChain, entry.voicePreset);
+
+        if (! voiceFile.existsAsFile())
+        {
+            errors << "Voice preset not found: " << entry.voicePreset << "\n";
+            ok = false;
+        }
+        else if (voiceFile != chains[voiceChain].presetFile || chains[voiceChain].dirty)
+        {
+            String voiceErrors;
+            ok = loadPreset (voiceChain, voiceFile, voiceErrors) && ok;
+            errors << voiceErrors;
+        }
+    }
+
+    return ok;
 }
 
 String Engine::getCurrentSongName() const
@@ -1687,7 +1985,7 @@ void Engine::syncSetlistIndex()
     if (! isSetlistActive())
         return;
 
-    const auto presetName = currentPresetFile.getFileNameWithoutExtension();
+    const auto presetName = chains[guitarChain].presetFile.getFileNameWithoutExtension();
 
     // la canzone attuale va bene se usa il preset caricato; altrimenti la prima che lo usa
     if (! (isPositiveAndBelow (setlistIndex, setlist.size()) && setlist[setlistIndex].preset == presetName))
@@ -1706,34 +2004,41 @@ void Engine::saveSetlistPosition()
     props().setValue ("setlistIndex", setlistIndex);
 }
 
-String Engine::getCurrentPresetName() const
+String Engine::getCurrentPresetName (int chain) const
 {
-    return currentPresetFile == File() ? String ("(new preset)") : currentPresetFile.getFileNameWithoutExtension();
+    const auto& file = chains[(size_t) chain].presetFile;
+    return file == File() ? String ("(new preset)") : file.getFileNameWithoutExtension();
 }
 
-var Engine::createPresetState() const
+var Engine::createPresetState (int chain) const
 {
+    const int base = firstSlot (chain);
     auto root = std::make_unique<DynamicObject>();
     root->setProperty ("version", 1);
-    root->setProperty ("bpm", getBpm());
+
+    if (chain == guitarChain)
+        root->setProperty ("bpm", getBpm());
+    else
+        root->setProperty ("chain", "voice");   // per riconoscerlo; il tempo resta quello della chitarra
 
     Array<var> slotList;
     for (int i = 0; i < numSlots; ++i)
     {
+        const int slot = base + i;
         auto slotObj = std::make_unique<DynamicObject>();
 
-        if (auto* p = getSlotProcessor (i))
+        if (auto* p = getSlotProcessor (slot))
         {
-            if (auto xml = slots[(size_t) i].description.createXml())
+            if (auto xml = slots[(size_t) slot].description.createXml())
                 slotObj->setProperty ("plugin", xml->toString (XmlElement::TextFormat().singleLine()));
 
             MemoryBlock state;
             p->getStateInformation (state);
             slotObj->setProperty ("name", p->getName());
             slotObj->setProperty ("state", state.toBase64Encoding());
-            slotObj->setProperty ("bypassed", slots[(size_t) i].userBypassed);
-            slotObj->setProperty ("label", slots[(size_t) i].customName);
-            slotObj->setProperty ("kind", getSlotKindId (slots[(size_t) i].kind));
+            slotObj->setProperty ("bypassed", slots[(size_t) slot].userBypassed);
+            slotObj->setProperty ("label", slots[(size_t) slot].customName);
+            slotObj->setProperty ("kind", getSlotKindId (slots[(size_t) slot].kind));
         }
         else
         {
@@ -1745,21 +2050,22 @@ var Engine::createPresetState() const
     root->setProperty ("slots", slotList);
 
     Array<var> buttonList;
-    for (const auto& b : buttons)
+    for (int i = firstButton (chain); i < firstButton (chain) + numButtons; ++i)
     {
+        const auto& b = buttons[(size_t) i];
         auto buttonObj = std::make_unique<DynamicObject>();
         buttonObj->setProperty ("label", b.label);
         buttonObj->setProperty ("active", b.active);
 
         Array<var> controlled;
         for (auto s : b.slots)
-            controlled.add (s);
+            controlled.add (s - base);
         buttonObj->setProperty ("slots", controlled);
         buttonObj->setProperty ("mode", b.mode == ButtonMode::scene ? "scene" : (b.mode == ButtonMode::kill ? "kill" : "switch"));
 
         Array<var> sceneOn;
         for (auto s : b.sceneOn)
-            sceneOn.add (s);
+            sceneOn.add (s - base);
         buttonObj->setProperty ("sceneOn", sceneOn);
 
         buttonList.add (var (buttonObj.release()));
@@ -1769,23 +2075,24 @@ var Engine::createPresetState() const
     return var (root.release());
 }
 
-bool Engine::savePreset (const File& fileIn)
+bool Engine::savePreset (int chain, const File& fileIn)
 {
     const auto file = fileIn.withFileExtension (presetExtension);
 
-    if (! file.replaceWithText (JSON::toString (createPresetState())))
+    if (! file.replaceWithText (JSON::toString (createPresetState (chain))))
         return false;
 
-    currentPresetFile = file;
-    syncSetlistIndex();
-    props().setValue ("lastPreset", file.getFullPathName());
+    chains[(size_t) chain].presetFile = file;
+    if (chain == guitarChain)
+        syncSetlistIndex();
+    props().setValue (chain == guitarChain ? "lastPreset" : "lastVoicePreset", file.getFullPathName());
     props().saveIfNeeded();
-    markClean();
+    markClean (chain);
     sendChangeMessage();
     return true;
 }
 
-bool Engine::loadPreset (const File& file, String& errors)
+bool Engine::loadPreset (int chain, const File& file, String& errors)
 {
     const var root = JSON::parse (file);
 
@@ -1795,30 +2102,34 @@ bool Engine::loadPreset (const File& file, String& errors)
         return false;
     }
 
-    const bool ok = loadPresetState (root, errors, file.getFileNameWithoutExtension());
+    const bool ok = loadPresetState (chain, root, errors, file.getFileNameWithoutExtension());
 
-    currentPresetFile = file;
-    syncSetlistIndex();
-    props().setValue ("lastPreset", file.getFullPathName());
+    chains[(size_t) chain].presetFile = file;
+    if (chain == guitarChain)
+        syncSetlistIndex();
+    props().setValue (chain == guitarChain ? "lastPreset" : "lastVoicePreset", file.getFullPathName());
     props().saveIfNeeded();
-    markClean();
+    markClean (chain);
     sendChangeMessage();
     return ok;
 }
 
-bool Engine::loadPresetState (const var& root, String& errors, const String& nameForLog)
+bool Engine::loadPresetState (int chain, const var& root, String& errors, const String& nameForLog)
 {
     const auto startMs = Time::getMillisecondCounterHiRes();
-    setBpm (root.hasProperty ("bpm") ? (double) root["bpm"] : 120.0);
+    const int base = firstSlot (chain);
 
-    // Cambio preset senza buco:
+    if (chain == guitarChain)   // il preset della voce non ha tempo: resta quello della chitarra
+        setBpm (root.hasProperty ("bpm") ? (double) root["bpm"] : 120.0);
+
+    // Cambio preset senza buco (solo i posti di questa catena; indici locali 0-9, posto globale = base + i):
     //  1. i plugin già caricati e uguali vengono riusati (anche se cambiano posto) e ricevono solo il nuovo stato;
     //  2. quelli nuovi si creano prima, mentre la catena vecchia continua a suonare;
     //  3. solo alla fine la catena cambia, con un'unica ricostruzione del grafo.
     struct Planned
     {
         bool used = false;
-        int reuseFrom = -1;                                   // posto attuale da riusare
+        int reuseFrom = -1;                                   // posto attuale da riusare (locale)
         std::unique_ptr<AudioPluginInstance> instance;        // oppure plugin nuovo
         PluginDescription description;
         MemoryBlock state;
@@ -1845,7 +2156,7 @@ bool Engine::loadPresetState (const var& root, String& errors, const String& nam
         if (! cached.has_value())
         {
             cached.emplace();
-            if (auto* proc = getSlotProcessor (j))
+            if (auto* proc = getSlotProcessor (base + j))
                 proc->getStateInformation (*cached);
         }
         return *cached;
@@ -1855,8 +2166,8 @@ bool Engine::loadPresetState (const var& root, String& errors, const String& nam
     const bool spillover = isSpilloverEnabled();
     std::array<bool, numSlots> tailCandidate {};
     for (int j = 0; j < numSlots; ++j)
-        tailCandidate[(size_t) j] = spillover && ! isSlotEmpty (j) && isSlotActive (j)
-                                    && (getSlotKind (j) == SlotKind::delay || getSlotKind (j) == SlotKind::reverb);
+        tailCandidate[(size_t) j] = spillover && ! isSlotEmpty (base + j) && isSlotActive (base + j)
+                                    && (getSlotKind (base + j) == SlotKind::delay || getSlotKind (base + j) == SlotKind::reverb);
 
     if (const auto* slotList = root["slots"].getArray())
     {
@@ -1881,11 +2192,11 @@ bool Engine::loadPresetState (const var& root, String& errors, const String& nam
             p.label    = s["label"].toString();
             p.kind     = getSlotKindFromId (s["kind"].toString());
 
-            // stesso plugin già caricato? prima nello stesso posto, poi in qualsiasi altro
+            // stesso plugin già caricato? prima nello stesso posto, poi in qualsiasi altro della catena
             const auto canReuse = [&] (int j)
             {
-                return ! reused[(size_t) j] && slots[(size_t) j].node.has_value()
-                        && samePlugin (slots[(size_t) j].description, p.description)
+                return ! reused[(size_t) j] && slots[(size_t) (base + j)].node.has_value()
+                        && samePlugin (slots[(size_t) (base + j)].description, p.description)
                         && (! tailCandidate[(size_t) j] || currentState (j) == p.state);
             };
 
@@ -1928,7 +2239,7 @@ bool Engine::loadPresetState (const var& root, String& errors, const String& nam
 
     for (int i = 0; i < numSlots; ++i)
         if (const auto& p = plan[(size_t) i]; p.used && p.reuseFrom >= 0)
-            newSlots[(size_t) i] = slots[(size_t) p.reuseFrom];
+            newSlots[(size_t) i] = slots[(size_t) (base + p.reuseFrom)];
 
     int numTails = 0;
     for (int j = 0; j < numSlots; ++j)
@@ -1936,8 +2247,8 @@ bool Engine::loadPresetState (const var& root, String& errors, const String& nam
         if (reused[(size_t) j])
             continue;
 
-        if (tailCandidate[(size_t) j]) { keepAsTail (j); ++numTails; }
-        else                           removeSlotNode (j, UpdateKind::none);
+        if (tailCandidate[(size_t) j]) { keepAsTail (base + j); ++numTails; }
+        else                           removeSlotNode (base + j, UpdateKind::none);
     }
 
     for (int i = 0; i < numSlots; ++i)
@@ -1959,7 +2270,7 @@ bool Engine::loadPresetState (const var& root, String& errors, const String& nam
         {
             slot.node = node->nodeID;
             slot.description = p.description;
-            listenTo (node->nodeID);
+            listenTo (chain, node->nodeID);
             logPluginChannels (p.description.name, *node->getProcessor());
         }
         else
@@ -1972,14 +2283,15 @@ bool Engine::loadPresetState (const var& root, String& errors, const String& nam
         slot.kind         = p.kind;
     }
 
-    slots = newSlots;
+    for (int i = 0; i < numSlots; ++i)
+        slots[(size_t) (base + i)] = newSlots[(size_t) i];
 
     if (const auto* buttonList = root["buttons"].getArray())
     {
         for (int i = 0; i < jmin (numButtons, buttonList->size()); ++i)
         {
             const var& b = buttonList->getReference (i);
-            auto& button = buttons[(size_t) i];
+            auto& button = buttons[(size_t) (firstButton (chain) + i)];
 
             button.label  = b["label"].toString();
             button.active = (bool) b["active"];
@@ -1987,18 +2299,20 @@ bool Engine::loadPresetState (const var& root, String& errors, const String& nam
             button.sceneOn.clear();
             const auto mode = b["mode"].toString();
             button.mode = mode == "scene" ? ButtonMode::scene : (mode == "kill" ? ButtonMode::kill : ButtonMode::toggle);
+            if (button.mode == ButtonMode::kill && chain != guitarChain)
+                button.mode = ButtonMode::toggle;   // il kill è solo della chitarra
             if (button.mode == ButtonMode::kill)
                 button.active = false;   // un preset non parte mai muto
 
             if (const auto* controlled = b["slots"].getArray())
                 for (const auto& s : *controlled)
                     if (isPositiveAndBelow ((int) s, numSlots))
-                        button.slots.addIfNotAlreadyThere ((int) s);
+                        button.slots.addIfNotAlreadyThere (base + (int) s);
 
             if (const auto* on = b["sceneOn"].getArray())
                 for (const auto& s : *on)
                     if (isPositiveAndBelow ((int) s, numSlots))
-                        button.sceneOn.addIfNotAlreadyThere ((int) s);
+                        button.sceneOn.addIfNotAlreadyThere (base + (int) s);
         }
     }
 
@@ -2041,15 +2355,15 @@ void Engine::setBpm (double bpm)
     if (! approximatelyEqual (newBpm, playHead.bpm.load()))
     {
         playHead.bpm = newBpm;
-        markDirty();   // durante un caricamento markClean() lo annulla subito dopo
+        markDirty (guitarChain);   // il tempo è nel preset della chitarra; durante un caricamento markClean() lo annulla
     }
 
     sendChangeMessage();
 }
 
-void Engine::loadAdjacentPreset (int delta)
+void Engine::loadAdjacentPreset (int chain, int delta)
 {
-    if (isSetlistActive())
+    if (chain == guitarChain && isSetlistActive())
     {
         if (setlist.isEmpty())
             return;
@@ -2061,7 +2375,7 @@ void Engine::loadAdjacentPreset (int delta)
 
         for (; isPositiveAndBelow (index, setlist.size()); index += step)
         {
-            if (getPresetFileByName (setlist[index].preset).existsAsFile())
+            if (getPresetFileByName (guitarChain, setlist[index].preset).existsAsFile())
             {
                 String errors;
                 loadSetlistEntry (index, errors);
@@ -2073,25 +2387,25 @@ void Engine::loadAdjacentPreset (int delta)
         return;
     }
 
-    const auto files = getPresetFiles();
+    const auto files = getPresetFiles (chain);
     if (files.isEmpty())
         return;
 
-    int index = files.indexOf (currentPresetFile);
+    int index = files.indexOf (chains[(size_t) chain].presetFile);
     index = index < 0 ? 0 : (index + delta + files.size()) % files.size();
 
     String errors;
-    loadPreset (files[index], errors);
+    loadPreset (chain, files[index], errors);
 }
 
-void Engine::newEmptyPreset()
+void Engine::newEmptyPreset (int chain)
 {
-    for (int i = 0; i < numSlots; ++i)
+    for (int i = firstSlot (chain); i < firstSlot (chain) + numSlots; ++i)
         removeSlotNode (i, UpdateKind::none);
 
-    for (int i = 0; i < numButtons; ++i)
+    for (int i = firstButton (chain); i < firstButton (chain) + numButtons; ++i)
     {
-        buttons[(size_t) i].label = defaultButtonLabels[i];
+        buttons[(size_t) i].label = defaultButtonLabel (i);
         buttons[(size_t) i].active = false;
         buttons[(size_t) i].mode = ButtonMode::toggle;
         buttons[(size_t) i].slots.clear();
@@ -2099,8 +2413,8 @@ void Engine::newEmptyPreset()
     }
     refreshKillState();
 
-    currentPresetFile = File();
+    chains[(size_t) chain].presetFile = File();
     rewire();
-    markClean();
+    markClean (chain);
     sendChangeMessage();
 }

@@ -3,9 +3,11 @@
 #include <juce_audio_devices/juce_audio_devices.h>
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <atomic>
+#include "Paths.h"
 
 //==============================================================================
 /** Registratore e misuratore dell'uscita (canali 1-2, cioè quello che senti).
+    Con la voce sulle uscite 3-4 il file contiene comunque tutto il mix: 1-2 + 3-4.
 
     Sta tra la scheda audio e l'AudioProcessorPlayer: inoltra ogni callback al player
     e poi copia il buffer d'uscita in un file WAV 24 bit. La scrittura su disco avviene
@@ -28,7 +30,7 @@ public:
     /** Cartella Download dell'utente (Mac e Windows). */
     static juce::File getDownloadsFolder()
     {
-        return juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile ("Downloads");
+        return Paths::special (juce::File::userHomeDirectory).getChildFile ("Downloads");
     }
 
     bool start (juce::String& error)
@@ -106,6 +108,9 @@ public:
         Il misuratore e la registrazione lo seguono: mostrano quello che esce davvero. */
     void setOutputGain (float linear)        { targetOutputGain = juce::jmax (0.0f, linear); }
 
+    /** La voce esce su 3-4 (separata): la registrazione la somma a 1-2. */
+    void setVoiceOnSeparateOutputs (bool separate)   { voiceSeparate = separate; }
+
     /** Interfaccia: picco (lineare) del canale dall'ultima lettura, poi azzera. */
     float takePeak (int channel)             { return peaks[juce::jlimit (0, 1, channel)].exchange (0.0f); }
 
@@ -169,10 +174,10 @@ public:
         if (numOutputs <= 0 || outputs[0] == nullptr)
             return;
 
-        // Volume d'uscita: la catena esce solo sui canali 1-2
+        // Volume d'uscita: chitarra e voce escono sui canali 1-2, la voce separata su 3-4
         if (const float target = targetOutputGain.load(); ! juce::exactlyEqual (target, currentOutputGain) || ! juce::exactlyEqual (target, 1.0f))
         {
-            for (int ch = 0; ch < juce::jmin (2, numOutputs); ++ch)
+            for (int ch = 0; ch < juce::jmin (4, numOutputs); ++ch)
             {
                 if (outputs[ch] == nullptr)
                     continue;
@@ -209,11 +214,29 @@ public:
                 clipped = true;
         }
 
+        // voce separata (3-4): anche lei può andare in clip, e la registrazione la somma a 1-2
+        const bool sumVoice = voiceSeparate.load() && numOutputs >= 4 && outputs[2] != nullptr && outputs[3] != nullptr;
+
+        if (sumVoice)
+            for (int ch = 2; ch < 4; ++ch)
+                if (juce::FloatVectorOperations::findMaximum (outputs[ch], numSamples) >= 1.0f
+                     || juce::FloatVectorOperations::findMinimum (outputs[ch], numSamples) <= -1.0f)
+                    clipped = true;
+
         // Mai bloccare il thread audio: se start/stop tiene il lock, salta questo blocco
         const juce::ScopedTryLock sl (writerLock);
 
         if (! sl.isLocked() || activeWriter == nullptr)
             return;
+
+        if (sumVoice && numSamples <= mixBuffer.getNumSamples())
+        {
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                juce::FloatVectorOperations::add (mixBuffer.getWritePointer (ch), channels[ch], outputs[2 + ch], numSamples);
+                channels[ch] = mixBuffer.getReadPointer (ch);
+            }
+        }
 
         if (activeWriter->write (channels, numSamples))
             samplesWritten += numSamples;
@@ -223,6 +246,9 @@ public:
 
     void audioDeviceAboutToStart (juce::AudioIODevice* device) override
     {
+        // spazio per sommare la voce separata nella registrazione: qui, mai sul thread audio
+        // (con margine: alcune schede mandano blocchi più lunghi di quello impostato)
+        mixBuffer.setSize (2, juce::jmax (8192, device->getCurrentBufferSizeSamples() * 4));
         sampleRate = device->getCurrentSampleRate();
         lastStartTicks = 0;
         player.audioDeviceAboutToStart (device);
@@ -245,6 +271,8 @@ private:
     std::atomic<int> droppedBlocks { 0 };
 
     std::atomic<float> peaks[2] { 0.0f, 0.0f };
+    std::atomic<bool> voiceSeparate { false };
+    juce::AudioBuffer<float> mixBuffer;       // preparato in audioDeviceAboutToStart
     std::atomic<float> targetOutputGain { 1.0f };
     float currentOutputGain = 1.0f;           // solo thread audio
 
