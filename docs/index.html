@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ChainRig – free live VST3 host and pedalboard for guitarists</title>
+<meta name="description" content="ChainRig is a free, open-source live VST3 host for guitar and voice: a 10-slot chain, 4 touch footswitches, tuner, MIDI foot controller support, NAM captures and 28 built-in pedal models. Windows (ASIO) and macOS.">
+<link rel="canonical" href="https://andreabrunelli93.github.io/chainrig/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#0f1012">
+<link rel="icon" href="img/logo.svg" type="image/svg+xml">
+<link rel="icon" href="img/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ChainRig">
+<meta property="og:title" content="ChainRig – free live VST3 host and pedalboard for guitarists">
+<meta property="og:description" content="A touch pedalboard for the stage: 10 VST3 slots, 4 big footswitches, tuner, MIDI, NAM captures and 28 built-in pedals modelled from their circuits. Free and open source.">
+<meta property="og:url" content="https://andreabrunelli93.github.io/chainrig/">
+<meta property="og:image" content="https://andreabrunelli93.github.io/chainrig/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="ChainRig pedalboard with built-in pedals and four footswitches">
+<meta name="twitter:card" content="summary_large_image">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "ChainRig",
+  "description": "Free, open-source live VST3 host and pedalboard for guitarists and singers, with a touch interface, tuner, MIDI foot controller support, Neural Amp Modeler captures and built-in analog pedal models.",
+  "applicationCategory": "MultimediaApplication",
+  "applicationSubCategory": "Audio plugin host",
+  "operatingSystem": "Windows 10, Windows 11, macOS",
+  "url": "https://andreabrunelli93.github.io/chainrig/",
+  "downloadUrl": "https://github.com/andreabrunelli93/chainrig/releases/latest",
+  "license": "https://www.gnu.org/licenses/agpl-3.0.html",
+  "isAccessibleForFree": true,
+  "image": "https://andreabrunelli93.github.io/chainrig/img/screenshot.jpg",
+  "screenshot": "https://andreabrunelli93.github.io/chainrig/img/screenshot.jpg",
+  "author": { "@type": "Person", "name": "Andrea Brunelli" },
+  "codeRepository": "https://github.com/andreabrunelli93/chainrig",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" }
+}
+</script>
+
+<style>
+  :root {
+    --bg: #0f1012;
+    --panel: #17191c;
+    --line: #2a2d32;
+    --text: #e8e6e1;
+    --muted: #a3a29d;
+    --amber: #f2a93b;
+    --blue: #5aa9f0;
+    --sans: "Avenir Next", "Segoe UI", "Bahnschrift", system-ui, -apple-system, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 17px/1.6 var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--amber); }
+  a:hover { color: #ffc56b; }
+  img { max-width: 100%; height: auto; display: block; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+  header.top {
+    position: sticky; top: 0; z-index: 10;
+    background: rgba(15, 16, 18, .88);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  .top .wrap { display: flex; align-items: center; gap: 24px; height: 60px; }
+  .brand { display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-weight: 700; letter-spacing: .02em; }
+  .brand img { width: 30px; height: 30px; }
+  nav { margin-left: auto; display: flex; gap: 22px; font-size: 15px; }
+  nav a { color: var(--muted); text-decoration: none; }
+  nav a:hover { color: var(--text); }
+  @media (max-width: 640px) { nav a.opt { display: none; } }
+
+  .hero { padding: 72px 0 40px; text-align: center; }
+  .eyebrow { font: 600 13px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--amber); }
+  h1 { font-size: clamp(34px, 6vw, 58px); line-height: 1.08; margin: 18px auto 18px; max-width: 16ch; letter-spacing: -.01em; }
+  .lead { font-size: clamp(17px, 2.2vw, 20px); color: var(--muted); max-width: 46em; margin: 0 auto; }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin: 32px 0 14px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 14px 22px; border-radius: 10px;
+    font-weight: 700; text-decoration: none; font-size: 16px;
+    border: 1px solid var(--line); color: var(--text); background: var(--panel);
+  }
+  .btn.primary { background: var(--amber); border-color: var(--amber); color: #1a1205; }
+  .btn.primary:hover { background: #ffbb55; color: #1a1205; }
+  .btn:hover { color: var(--text); border-color: #444; }
+  .small { font-size: 14px; color: var(--muted); }
+
+  .shot { margin: 36px auto 0; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0,0,0,.55); }
+
+  section { padding: 72px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: clamp(26px, 4vw, 36px); line-height: 1.15; margin: 0 0 12px; }
+  .section-lead { color: var(--muted); max-width: 44em; margin: 0 0 36px; }
+
+  .grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 22px 22px 18px; }
+  .card h3 { margin: 0 0 6px; font-size: 18px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15.5px; }
+
+  .pedals-img { border-radius: 12px; border: 1px solid var(--line); margin: 0 0 36px; }
+  .cats { display: grid; gap: 18px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+  .cat h3 { font: 600 13px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--amber); margin: 0 0 10px; }
+  .cat ul { list-style: none; margin: 0; padding: 0; }
+  .cat li { padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 15.5px; color: var(--muted); }
+  .cat li:last-child { border-bottom: 0; }
+  .cat li b { color: var(--text); font-weight: 600; }
+  .voice h3 { color: var(--blue); }
+  .soon { font: 600 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--blue); border: 1px solid currentColor; border-radius: 99px; padding: 3px 8px; margin-left: 6px; vertical-align: 2px; white-space: nowrap; }
+
+  .steps { counter-reset: s; list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
+  .steps li { counter-increment: s; position: relative; padding: 18px 20px 18px 64px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+  .steps li::before {
+    content: counter(s); position: absolute; left: 20px; top: 18px;
+    width: 28px; height: 28px; border-radius: 50%;
+    background: var(--amber); color: #1a1205; font-weight: 800; font-size: 15px;
+    display: grid; place-items: center;
+  }
+  code { font-family: var(--mono); font-size: .88em; background: #222428; padding: 2px 6px; border-radius: 5px; }
+
+  details { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; margin-bottom: 12px; }
+  summary { cursor: pointer; font-weight: 600; }
+  details p { color: var(--muted); margin: 10px 0 0; }
+
+  footer { border-top: 1px solid var(--line); padding: 40px 0 56px; color: var(--muted); font-size: 14px; }
+  footer p { margin: 0 0 10px; max-width: 60em; }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#"><img src="img/logo.svg" alt="" width="30" height="30">ChainRig</a>
+    <nav aria-label="Sections">
+      <a class="opt" href="#features">Features</a>
+      <a class="opt" href="#pedals">Pedals</a>
+      <a class="opt" href="#start">Get started</a>
+      <a href="https://github.com/andreabrunelli93/chainrig">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="hero">
+    <div class="wrap">
+      <div class="eyebrow">Free · open source · Windows &amp; macOS</div>
+      <h1>A live pedalboard for your VST3 plugins</h1>
+      <p class="lead">ChainRig turns a laptop or a touch tablet into a stage rig: chain your amp captures, IRs, delays and reverbs, switch them with four big footswitches or a MIDI foot controller, and play. No DAW, no menus on stage.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/andreabrunelli93/chainrig/releases/latest">Download for Windows or macOS</a>
+        <a class="btn" href="https://github.com/andreabrunelli93/chainrig">Source code</a>
+      </div>
+      <p class="small">AGPL-3.0 · no account, no installer, nothing sent anywhere</p>
+      <img class="shot" src="img/screenshot.jpg" width="1600" height="1020"
+           alt="ChainRig main screen: a signal chain of built-in pedals and a NAM amp, input and output meters, and four large footswitches">
+    </div>
+  </div>
+
+  <section id="features">
+    <div class="wrap">
+      <h2>Made for the stage</h2>
+      <p class="section-lead">Every control is big enough for a finger, and everything you need during a song is on one screen.</p>
+      <div class="grid">
+        <div class="card"><h3>10-slot VST3 chain</h3><p>Pick any VST3 plugin for each slot, bypass it, rename it, drag it to reorder. Empty slots are skipped.</p></div>
+        <div class="card"><h3>4 touch footswitches</h3><p>Each one switches the slots you assign, recalls a scene, or works as a momentary kill switch. They show the names of the slots they control.</p></div>
+        <div class="card"><h3>MIDI foot controllers</h3><p>USB or Bluetooth: control changes for the footswitches, tuner, presets and tap tempo, Program Change for songs, and an expression pedal for wah and pitch.</p></div>
+        <div class="card"><h3>Tuner</h3><p>A precise YIN tuner with a large note display. It mutes the guitar while you tune.</p></div>
+        <div class="card"><h3>Gapless preset switching</h3><p>Plugins already in the chain are kept and only get new settings, and delay and reverb tails ring out across the change.</p></div>
+        <div class="card"><h3>Built-in NAM slot</h3><p>Play Neural Amp Modeler captures (<code>.nam</code>, A1 and A2) with an optional cab IR, without a separate plugin.</p></div>
+        <div class="card"><h3>Guitar and voice <span class="soon">next release</span></h3><p>A second board for a microphone on the second input, with its own slots, footswitches and presets, mixed with the guitar or sent to outputs 3-4.</p></div>
+        <div class="card"><h3>Setlists and presets</h3><p>Readable JSON presets, setlists for the gig, tempo per preset for synced delays, and crash recovery every 10 seconds.</p></div>
+        <div class="card"><h3>Meters and recorder</h3><p>Input and output meters with latching CLIP lights, and a REC button that writes the whole mix to a 24-bit WAV file.</p></div>
+        <div class="card"><h3>Low latency</h3><p>ASIO on Windows, Core Audio on macOS. The top bar shows latency, CPU and the load of the slowest audio block.</p></div>
+        <div class="card"><h3>Safe plugin scan</h3><p>Each plugin is scanned in its own process: one that hangs or crashes is skipped, not your session. Tick only the plugins you use live.</p></div>
+        <div class="card"><h3>Update notice</h3><p>A quiet note in the status bar when a new version is out. No popups, and you can turn it off.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="pedals">
+    <div class="wrap">
+      <h2>28 built-in pedals</h2>
+      <p class="section-lead">Most are simulated from their schematics, component by component, and checked against measurements and captures of the real units. Each one opens in a window drawn like a pedal, with the same knobs as the hardware. They are also available as AU and VST3 plugins for your DAW (macOS, experimental).</p>
+      <img class="pedals-img" src="img/pedals.jpg" width="1404" height="1972" loading="lazy"
+           alt="The built-in pedals of ChainRig, each with original artwork: overdrives, fuzz, compressors, choruses, phaser, flanger, tremolo, delays, reverb, pitch and voice effects">
+      <div class="cats">
+        <div class="cat">
+          <h3>Overdrive · Distortion · Fuzz · Boost</h3>
+          <ul>
+            <li><b>Centurion Klone</b>: transparent overdrive with germanium diodes</li>
+            <li><b>Tube Screamer</b>: op-amp overdrive with the classic mid hump</li>
+            <li><b>ShredMaster</b>: high-gain distortion with a contour control</li>
+            <li><b>RAT2</b>: slew-limited op-amp distortion, three clipping modes</li>
+            <li><b>Big Muff Pi</b>: four-transistor sustaining fuzz</li>
+            <li><b>EP Booster</b>: JFET clean boost from a tape-echo preamp</li>
+          </ul>
+        </div>
+        <div class="cat">
+          <h3>Dynamics · Filter · EQ</h3>
+          <ul>
+            <li><b>Dyna Comp</b>: OTA compressor, with a blend control</li>
+            <li><b>Empress Compressor</b>: transparent studio-style VCA compressor</li>
+            <li><b>Slow Gear</b>: auto swell, like a volume pedal on every note</li>
+            <li><b>Noise Gate</b>: keyed on the clean guitar input</li>
+            <li><b>Cry Baby</b>: inductor wah, with expression pedal or auto mode</li>
+            <li><b>Mu-Tron III</b>: envelope filter with light-dependent resistors</li>
+            <li><b>GE-7</b>: seven-band graphic EQ with sliders</li>
+          </ul>
+        </div>
+        <div class="cat">
+          <h3>Modulation</h3>
+          <ul>
+            <li><b>Small Clone</b>: bucket-brigade chorus, reissue or vintage</li>
+            <li><b>SCF Chorus</b>: stereo chorus with compander</li>
+            <li><b>Phase 90</b>: four-stage JFET phaser, script or block logo</li>
+            <li><b>M-117 Flanger</b>: bucket-brigade flanger with regeneration</li>
+            <li><b>TR-2 Tremolo</b>: VCA tremolo from triangle to square</li>
+          </ul>
+        </div>
+        <div class="cat">
+          <h3>Delay · Reverb · Tape · Pitch</h3>
+          <ul>
+            <li><b>Space Echo RE-201</b>: three-head tape echo</li>
+            <li><b>Echoplex EP-3</b>: tape machine with hysteresis, wow and echo</li>
+            <li><b>Carbon Copy</b>: analog bucket-brigade delay, 20-600 ms</li>
+            <li><b>DD-3</b>: digital delay with tempo sync</li>
+            <li><b>HugeSky</b>: hall, plate and room reverb</li>
+            <li><b>Whammy</b>: pitch shifter driven by an expression pedal</li>
+            <li><b>Micro POG</b>: polyphonic octave generator</li>
+          </ul>
+        </div>
+        <div class="cat voice">
+          <h3>Voice <span class="soon">next release</span></h3>
+          <ul>
+            <li><b>Vocal Strip</b>: low cut, four-band EQ, compressor, de-esser</li>
+            <li><b>Vocal Tune</b>: light live pitch correction</li>
+            <li><b>Vocal Doubler</b>: natural double tracking</li>
+          </ul>
+        </div>
+        <div class="cat">
+          <h3>Amp / Cab</h3>
+          <ul>
+            <li><b>NAM</b>: Neural Amp Modeler captures with a cab IR</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="start">
+    <div class="wrap">
+      <h2>Get started</h2>
+      <p class="section-lead">You need your own VST3 plugins and, on Windows, your audio interface's ASIO driver.</p>
+      <ol class="steps">
+        <li><b>Download</b> the latest release from <a href="https://github.com/andreabrunelli93/chainrig/releases/latest">GitHub</a>: <code>ChainRig-Windows-x64.zip</code> or <code>ChainRig-macOS.zip</code>, and unzip it. No installer.</li>
+        <li><b>Open it.</b> The app is not code-signed. On Windows choose <i>More info → Run anyway</i>; on macOS right-click <code>ChainRig.app</code> and choose <i>Open</i> the first time.</li>
+        <li><b>Pick your audio interface</b> and buffer size in Settings, then choose which plugins to scan.</li>
+        <li><b>Fill the slots</b> with your plugins or the built-in pedals, assign the footswitches, save a preset and play.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="wrap">
+      <h2>Questions</h2>
+      <details><summary>Is ChainRig really free?</summary><p>Yes. It is open-source software under the GNU AGPL-3.0 licence, with no paid version, no account and no tracking. If it helps you on stage, you can <a href="https://buymeacoffee.com/andreabrunelli">buy me a coffee</a>.</p></details>
+      <details><summary>Which plugin formats does it load?</summary><p>VST3 on Windows and macOS, plus its own built-in pedals and NAM slot. Audio Units are not loaded as plugins.</p></details>
+      <details><summary>What computer do I need?</summary><p>A Windows 10/11 PC or tablet, or a Mac with Apple Silicon or Intel, and an audio interface. ChainRig is designed around a touch tablet such as a Surface Pro, but works with a mouse too.</p></details>
+      <details><summary>Can I use my MIDI foot controller?</summary><p>Yes: any USB or Bluetooth MIDI controller that sends control changes or program changes. The CC numbers are set in Settings, and an expression pedal can drive the wah and pitch pedals.</p></details>
+      <details><summary>Does it replace a hardware multi-effects unit?</summary><p>It can: chain an amp capture, a cab IR and your effects, and switch them live with a foot controller. Since it uses your plugins, you choose the sound.</p></details>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>ChainRig is made by Andrea Brunelli and released under the <a href="https://github.com/andreabrunelli93/chainrig/blob/master/LICENSE">GNU AGPL-3.0</a>. It is built on <a href="https://juce.com">JUCE</a> and <a href="https://github.com/sdatkinson/NeuralAmpModelerCore">NeuralAmpModelerCore</a>.</p>
+    <p>Product names of the reference pedals are trademarks of their respective owners and are used only to identify the circuits the built-in models are based on. ChainRig is not affiliated with or endorsed by them. VST is a trademark of Steinberg Media Technologies GmbH.</p>
+    <p><a href="https://github.com/andreabrunelli93/chainrig">GitHub</a> · <a href="https://github.com/andreabrunelli93/chainrig/releases">Releases</a> · <a href="https://github.com/andreabrunelli93/chainrig/blob/master/CHANGELOG.md">Changelog</a> · <a href="https://github.com/andreabrunelli93/chainrig/issues">Report a problem</a></p>
+  </div>
+</footer>
+
+</body>
+</html>

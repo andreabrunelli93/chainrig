@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://andreabrunelli93.github.io/chainrig/sitemap.xml
