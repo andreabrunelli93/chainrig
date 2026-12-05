@@ -21,7 +21,7 @@ public:
     void resized() override;
 
 private:
-    enum class State { notInList, inList, excluded };
+    enum class State { notInList, inList, unchosen, excluded };   // unchosen = tolto dall'utente
 
     struct Entry
     {

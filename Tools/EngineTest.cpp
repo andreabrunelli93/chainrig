@@ -470,6 +470,29 @@ int main (int argc, char** argv)
         }
 
         //==========================================================================
+        std::cout << "Unchosen plugin files" << std::endl;
+        {
+            const String a = "/Fake/Unused A.vst3", b = "/Fake/Unused B.vst3";
+            auto& list = engine.knownPlugins;
+            auto* format = engine.formatManager.getFormat (0);
+
+            engine.setUnchosenPluginFiles ({ a, b });
+            expect (list.getBlacklistedFiles().contains (a) && list.getBlacklistedFiles().contains (b),
+                    "unticked files are skipped by a full scan");
+
+            OwnedArray<PluginDescription> found;
+            expect (format != nullptr && ! list.scanAndAddFile (a, true, found, *format) && found.isEmpty(),
+                    "a scan does not open an unticked file");
+
+            engine.setUnchosenPluginFiles ({ b });
+            expect (! list.getBlacklistedFiles().contains (a) && engine.getUnchosenPluginFiles() == StringArray { b },
+                    "ticking a file again lets the scan add it");
+
+            engine.setUnchosenPluginFiles ({});
+            expect (! list.getBlacklistedFiles().contains (b), "list of unticked files cleared");
+        }
+
+        //==========================================================================
         std::cout << "Presets per chain" << std::endl;
         {
             const int voiceSlot = Engine::firstSlot (Engine::voiceChain) + 2;   // posto 3 della voce

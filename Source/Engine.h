@@ -70,6 +70,12 @@ public:
 
     juce::PropertiesFile& props();
     juce::File getDeadMansPedalFile() const;
+
+    /** File VST3 lasciati senza spunta nella finestra "Choose plugin" (impostazione
+        `unchosenPluginFiles`). Stanno anche tra gli esclusi di KnownPluginList, così una
+        ricerca completa (lista avanzata di JUCE) non li riesamina e non li rimette in lista. */
+    juce::StringArray getUnchosenPluginFiles();
+    void setUnchosenPluginFiles (const juce::StringArray&);
     juce::File getPresetFolder (int chain) const;   // Documents/ChainRig/Preset e .../Voice Presets
 
     /** Chiamata prima di distruggere un plugin (per chiudere la sua finestra). */

@@ -239,6 +239,10 @@ Engine::Engine()
     if (auto xml = props().getXmlValue ("pluginList"))
         knownPlugins.recreateFromXml (*xml);
 
+    // i file tolti dall'utente restano esclusi anche se la lista è stata svuotata
+    for (auto& file : getUnchosenPluginFiles())
+        knownPlugins.addToBlacklist (file);
+
     knownPlugins.addChangeListener (this);
 
     // Ogni plugin viene esaminato in un processo separato: se si blocca o va in crash
@@ -361,6 +365,27 @@ File Engine::getDeadMansPedalFile() const
 {
     return Paths::special (File::userApplicationDataDirectory)
                .getChildFile ("ChainRig").getChildFile ("ScanCrashList.txt");
+}
+
+StringArray Engine::getUnchosenPluginFiles()
+{
+    StringArray files;
+    files.addLines (props().getValue ("unchosenPluginFiles"));
+    files.removeEmptyStrings();
+    return files;
+}
+
+void Engine::setUnchosenPluginFiles (const StringArray& files)
+{
+    for (auto& file : getUnchosenPluginFiles())
+        if (! files.contains (file))
+            knownPlugins.removeFromBlacklist (file);
+
+    for (auto& file : files)
+        knownPlugins.addToBlacklist (file);
+
+    props().setValue ("unchosenPluginFiles", files.joinIntoString ("\n"));
+    props().saveIfNeeded();
 }
 
 File Engine::getPresetFolder (int chain) const

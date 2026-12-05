@@ -103,11 +103,14 @@ void PluginChooser::findFiles()
 void PluginChooser::updateStates()
 {
     const auto& blacklist = engine.knownPlugins.getBlacklistedFiles();
+    const auto unchosen = engine.getUnchosenPluginFiles();
 
     for (auto& entry : entries)
     {
         if (engine.knownPlugins.getTypeForFile (entry.file) != nullptr)
             entry.state = State::inList;
+        else if (unchosen.contains (entry.file))
+            entry.state = State::unchosen;
         else if (blacklist.contains (entry.file))
             entry.state = State::excluded;
         else
@@ -250,6 +253,21 @@ void PluginChooser::apply()
             }
         }
     }
+
+    // Ricorda i file senza spunta: una ricerca completa (lista avanzata) non deve
+    // rimetterli in lista. I file nuovi, mai visti qui, la ricerca li aggiunge ancora.
+    // Gli esclusi per blocco o crash restano esclusi a parte.
+    auto unchosen = engine.getUnchosenPluginFiles();
+
+    for (auto& entry : entries)
+    {
+        if (entry.chosen)
+            unchosen.removeString (entry.file);
+        else if (entry.state != State::excluded)
+            unchosen.addIfNotAlreadyThere (entry.file);
+    }
+
+    engine.setUnchosenPluginFiles (unchosen);
 
     // Esamina quelli spuntati che mancano (anche gli esclusi: l'utente vuole riprovarli)
     filesToScan.clear();
