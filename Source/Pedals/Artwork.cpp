@@ -1108,6 +1108,49 @@ Artwork::Drawing Artwork::vintageMic()
     return d;
 }
 
+Artwork::Drawing Artwork::harmonyStack()
+{
+    Drawing d;
+
+    // pentagramma: cinque righe sottili, interrotte dove stanno le note (scavate attorno alle teste)
+    for (int i = 0; i < 5; ++i)
+        d.fills.push_back (box (22.0f, 62.0f + 18.0f * (float) i, 156.0f, 2.6f, 1.0f));
+
+    // quattro teste impilate a terze, alternate a destra e sinistra del gambo come in un accordo stretto
+    const float xs[4] = { 92.0f, 112.0f, 92.0f, 112.0f };
+    const float ys[4] = { 134.0f, 116.0f, 98.0f, 80.0f };
+    for (int i = 0; i < 4; ++i)
+    {
+        Path head;
+        head.addEllipse (-15.0f, -10.0f, 30.0f, 20.0f);
+        head.applyTransform (AffineTransform::rotation (-0.38f).translated (xs[i], ys[i]));
+        d.cuts.push_back (stroke (head, 7.0f));
+        d.overs.push_back (head);
+    }
+    d.overs.push_back (box (101.0f, 30.0f, 5.5f, 104.0f, 2.0f));   // gambo comune
+    {
+        Path flag;
+        flag.startNewSubPath (104.0f, 30.0f);
+        flag.cubicTo (110.0f, 54.0f, 138.0f, 58.0f, 130.0f, 88.0f);
+        d.overs.push_back (stroke (flag, 6.5f));
+    }
+
+    // le onde delle voci, a sinistra e a destra
+    for (int side = 0; side < 2; ++side)
+        for (int i = 0; i < 2; ++i)
+        {
+            const float rr = 30.0f + 13.0f * (float) i;
+            const float cx = side == 0 ? 58.0f : 150.0f;
+            Path arc;
+            if (side == 0)
+                arc.addCentredArc (cx, 160.0f, rr, rr, 0.0f, pi * 1.2f, pi * 1.8f, true);
+            else
+                arc.addCentredArc (cx, 160.0f, rr, rr, 0.0f, pi * 0.2f, pi * 0.8f, true);
+            d.fills.push_back (stroke (arc, 3.4f - 0.8f * (float) i));
+        }
+    return d;
+}
+
 Artwork::Drawing Artwork::twinNotes()
 {
     Drawing d;
@@ -1173,5 +1216,66 @@ Artwork::Drawing Artwork::tunedWave()
     d.fills.push_back (stroke (line ({ { 92.0f, 96.0f }, { 176.0f, 96.0f } }), 1.4f));
     for (const float y : { 60.0f, 132.0f })   // righe del pentagramma sopra e sotto, leggere
         d.fills.push_back (stroke (line ({ { 112.0f, y }, { 176.0f, y } }), 1.2f));
+    return d;
+}
+
+Artwork::Drawing Artwork::octaveAurora()
+{
+    Drawing d;
+
+    // tre onde una sopra l'altra: ogni onda ha il doppio dei cicli di quella sotto (un'ottava sopra)
+    // ed è più sottile e più chiara, come gli echi dello shimmer che salgono e sfumano
+    struct Band { float y, cycles, amplitude, width; };
+    for (const auto b : { Band { 160.0f, 1.0f, 20.0f, 9.0f }, Band { 112.0f, 2.0f, 14.0f, 6.0f }, Band { 72.0f, 4.0f, 9.0f, 3.5f } })
+    {
+        d.fills.push_back (stroke (curve ([b] (float t)
+        {
+            const float x = 16.0f + 168.0f * t;
+            const float fade = std::sin (pi * t);   // le estremità si assottigliano verso l'asse
+            return Point<float> (x, b.y - b.amplitude * fade * std::sin (twoPi * b.cycles * t));
+        }, 160), b.width));
+    }
+
+    // scintille sempre più piccole verso l'alto
+    for (auto [x, y, r] : { std::tuple { 100.0f, 34.0f, 13.0f }, { 60.0f, 22.0f, 7.0f }, { 146.0f, 18.0f, 6.0f },
+                            { 28.0f, 48.0f, 5.0f }, { 178.0f, 46.0f, 5.0f }, { 122.0f, 6.0f, 3.5f }, { 82.0f, 6.0f, 3.0f } })
+        d.fills.push_back (sparkle (x, y, r));
+    return d;
+}
+
+Artwork::Drawing Artwork::pixelRainbow()
+{
+    Drawing d;
+
+    // sei fasce dell'arcobaleno in colori pastello, fatte di quadretti lungo l'arco; alcuni quadretti (scelti a
+    // mano, sempre gli stessi) sono spostati di lato o mancano, come un'immagine digitale che si rompe
+    const Colour pastels[] { Colour (0xfff2a0b4), Colour (0xfff7bf94), Colour (0xfff1dc8c),
+                             Colour (0xffa9dcb6), Colour (0xff9ec8ea), Colour (0xffc2aee6) };
+    const float cx = 100.0f, cy = 150.0f;
+    for (int band = 0; band < 6; ++band)
+    {
+        const float r = 90.0f - 11.0f * (float) band;
+        const float cell = 9.0f - 0.6f * (float) band;
+        const int count = (int) std::round (pi * r / (cell + 2.0f));
+        for (int k = 0; k <= count; ++k)
+        {
+            const float a = pi * (float) k / (float) count;   // da destra (0) a sinistra (pi)
+            float x = cx + r * std::cos (a), y = cy - r * std::sin (a);
+            const int key = band * 31 + k;
+            if (key % 13 == 3) continue;                                            // quadretto mancante
+            if (key % 9 == 5) { x += (key % 2 == 0 ? 6.0f : -6.0f); y -= 3.0f; }   // spostato di lato
+            d.fills.push_back (box (x - cell * 0.5f, y - cell * 0.5f, cell, cell, 1.2f));
+            d.fillColours.push_back (pastels[band]);
+        }
+    }
+
+    // righe spezzate sotto, come una scansione che salta, una per colore
+    int c = 0;
+    for (auto [x, y, w] : { std::tuple { 18.0f, 164.0f, 52.0f }, { 82.0f, 164.0f, 30.0f }, { 126.0f, 164.0f, 58.0f },
+                            { 34.0f, 176.0f, 40.0f }, { 96.0f, 176.0f, 70.0f }, { 60.0f, 188.0f, 82.0f } })
+    {
+        d.fills.push_back (box (x, y, w, 4.0f, 2.0f));
+        d.fillColours.push_back (pastels[(size_t) (c++ % 6)]);
+    }
     return d;
 }

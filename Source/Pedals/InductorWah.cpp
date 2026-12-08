@@ -67,7 +67,7 @@ InductorWah::Info InductorWah::getInfo()
 
 InductorWah::InductorWah() : PedalProcessor (getInfo())
 {
-    treadle = addKnob ("treadle", "Treadle", 5.0f);   // a metà: wah fermo intorno a 800 Hz
+    treadle = addKnob ("treadle", "Treadle", 10.0f);  // 10 (scelta dell'utente, 3/12): AUTO fa tutta la spazzata; senza AUTO né pedale d'espressione = punta
     sens    = addKnob ("sens",    "Sens",    5.0f);
     decay   = addKnob ("decay",   "Decay",   5.0f);
     autoWah = addSwitch ("auto",  "Auto",    false);
@@ -160,8 +160,10 @@ void InductorWah::processCircuit (float* samples, int n)
     const bool automatic = autoWah->get() > 0.5f;
 
     // AUTO (aggiunta di ChainRig, non nel pedale vero): un rivelatore di livello sull'ingresso sposta il
-    // pedale da TREADLE (o dal pedale d'espressione) verso la punta. SENS: la soglia va da -20 dBFS (0) a
-    // -60 dBFS (10), il pedale arriva in punta 30 dB sopra la soglia. DECAY: ritorno da 50 ms (0) a 2 s (10)
+    // pedale dal tallone fino a TREADLE (o al pedale d'espressione), che fa da escursione. SENS: la soglia va
+    // da -20 dBFS (0) a -60 dBFS (10), il pedale arriva a TREADLE 30 dB sopra la soglia. DECAY: ritorno da
+    // 50 ms (0) a 2 s (10). Prima (fino al 3/12) partiva da TREADLE verso la punta: con TREADLE 5 la spazzata
+    // copriva un'ottava sola (890 Hz-1,7 kHz), "fa pochissimo wah" (l'utente)
     const double threshold = -20.0 - 4.0 * (double) sens->get();
     const double releaseCoeff = 1.0 - std::exp (-1.0 / (0.05 * std::pow (40.0, (double) decay->get() / 10.0) * rate));
     // il bersaglio resta da un blocco all'altro: ripartendo da TREADLE a ogni blocco il pedale veniva tirato
@@ -180,7 +182,7 @@ void InductorWah::processCircuit (float* samples, int n)
             if (automatic)
             {
                 const double db = 20.0 * std::log10 (follower + 1.0e-9);
-                target = base + (1.0 - base) * jlimit (0.0, 1.0, (db - threshold) / 30.0);
+                target = base * jlimit (0.0, 1.0, (db - threshold) / 30.0);
             }
             const bool moving = std::abs (treadleNow - target) >= 1e-5;
             if (! moving)

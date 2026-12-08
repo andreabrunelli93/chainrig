@@ -7,7 +7,10 @@
 /** Delay digitale "nello stile" del pedale di riferimento (digitale: nessun circuito da copiare;
     progetto originale con le specifiche del manuale): 12,5-800 ms in tre gamme (S 12,5-50, M 50-200,
     L 200-800), banda 40 Hz - 7 kHz (-3 dB) dentro l'anello, così ogni ripetizione è un po' più scura.
-    In più (come la versione con il tap): tempo dal BPM del preset / TAP di ChainRig con suddivisioni.
+    In più (come la versione con il tap): tempo dal BPM del preset / TAP / Ableton Link di ChainRig con suddivisioni.
+    Un cambio di BPM nei modi a tempo passa con una dissolvenza incrociata tra la testina vecchia e la nuova
+    (60 ms, potenza costante): con la glissata della manopola un salto da 500 a 600 ms scendeva di più di
+    due ottave per 120 ms e faceva uno spigolo all'inizio e alla fine.
     Comandi: E.LEVEL, F.BACK, D.TIME, MODE; in più DUCK (non c'è sul pedale vero: per la voce). */
 class DigitalDelay final : public PedalProcessor
 {
@@ -50,4 +53,9 @@ private:
     double sampleRate = 48000.0, lastBpm = 120.0, lastDelay = 0.0;
     Biquad lowPass1, lowPass2, highPass;
     double loopState = 0.0;
+
+    // dissolvenza al cambio di BPM: testina vecchia ferma su fadeFromDelay, nuova su delaySmoothed
+    static constexpr double tempoFadeSeconds = 0.06;
+    double fadeFromDelay = 0.0;
+    int fadeLeft = 0, fadeLength = 1, lastMode = -1;
 };

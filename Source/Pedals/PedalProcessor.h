@@ -32,6 +32,15 @@ public:
         // per fila) e grandezza di ogni manopola rispetto alle altre della fila (vuoto = tutte 1)
         std::vector<int> knobRows;
         std::vector<float> knobScale;
+
+        // un colore per ogni manopola, nell'ordine dei parametri (vuoto o mancante = `knob`); la linea di
+        // riferimento resta `pointer`
+        std::vector<juce::Colour> knobColours;
+
+        juce::Colour knobColour (int index) const
+        {
+            return index >= 0 && index < (int) knobColours.size() ? knobColours[(size_t) index] : knob;
+        }
     };
 
     /** Selettore a più posizioni (es. RATIO 2:1 / 4:1 / 10:1): parametro 0 … n-1. */
@@ -40,6 +49,19 @@ public:
         BuiltInParameter* parameter = nullptr;
         juce::StringArray choices;
         int getIndex() const   { return juce::roundToInt (parameter->get()); }
+    };
+
+    /** Comando del pannello laterale (es. le voci del Vocal Harmonizer): troppi per il corpo del pedale,
+        non disegnati da PedalArt né nella miniatura del posto. `group` = colonna del pannello (una per voce),
+        `choices` vuoto = manopola 0-10, altrimenti selettore; `group` -1 = in cima al pannello, accanto alla
+        riga di stato (es. MODE e LEARN). Salvati nello stato come gli altri. */
+    struct PanelControl
+    {
+        BuiltInParameter* parameter = nullptr;
+        juce::StringArray choices;
+        int group = 0;
+        bool isSelector() const   { return ! choices.isEmpty(); }
+        int getIndex() const      { return juce::roundToInt (parameter->get()); }
     };
 
     struct Info
@@ -71,12 +93,57 @@ public:
     const juce::Array<BuiltInParameter*>& getSwitches() const { return switches; }
     const std::vector<Selector>& getSelectors() const         { return selectors; }
     const juce::Array<BuiltInParameter*>& getFaders() const   { return faders; }
+    const std::vector<PanelControl>& getPanelControls() const { return panel; }
+    /** Titoli delle colonne del pannello laterale (es. "VOICE 1"). */
+    virtual juce::String getPanelGroupName (int group) const  { return juce::String (group + 1); }
+    /** Riga di stato mostrata in cima al pannello laterale (es. tonalità e accordo). Thread dell'interfaccia. */
+    virtual juce::String getPanelStatus() const               { return {}; }
+    /** Chiamata 10 volte al secondo dalla finestra aperta (thread dell'interfaccia): azioni che cambiano
+        parametri dopo un'analisi, es. LEARN del Vocal Harmonizer. */
+    virtual void editorTick()                                 {}
+    /** Chiamata quando la finestra del pedale si chiude (thread dell'interfaccia). */
+    virtual void editorClosed()                               {}
+    /** Testo del valore di un comando del pannello laterale (es. "+12 c", "L 40"). */
+    virtual juce::String getPanelValueText (const PanelControl& c) const
+    {
+        return c.isSelector() ? c.choices[c.getIndex()] : juce::String (c.parameter->get(), 1);
+    }
+
+    /** Preset di fabbrica del pedale (elemento PRESET nella finestra, al posto dell'interruttore a pedale
+        disegnato, e programmi nei plugin AU/VST3). Valori veri (manopole 0-10, selettori = indice) per ID;
+        i comandi non elencati tornano al predefinito, tranne quelli che il pedale tiene (keepsOnPreset). */
+    struct FactoryPreset
+    {
+        juce::String name;
+        std::vector<std::pair<juce::String, float>> values;
+    };
+
+    virtual const std::vector<FactoryPreset>& getFactoryPresets() const
+    {
+        static const std::vector<FactoryPreset> none;
+        return none;
+    }
+    /** Comandi che un preset non tocca (es. KEY e SCALE dell'armonizzatore: sono della canzone). */
+    virtual bool keepsOnPreset (const juce::String& /*parameterID*/) const { return false; }
+    /** Imposta i comandi del preset, con i gesti (thread dell'interfaccia). */
+    void applyFactoryPreset (int index);
+    /** Il preset i cui valori coincidono con i comandi attuali, -1 = nessuno (modificato a mano). */
+    int findFactoryPreset() const;
 
     /** Tutti i comandi (manopole, interruttori, selettori): per gli strumenti di prova. */
     juce::Array<BuiltInParameter*> getControls() const;
 
     /** Per le prove offline (pedal_lab_render): statistiche del modello, es. iterazioni del solutore. */
     virtual juce::String getDiagnostics() const               { return {}; }
+
+    /** Pedali che sanno lavorare "tieni premuto" (pedale grande in modo HOLD): non vengono messi in bypass,
+        ricevono `holdState` e fanno da soli la dissolvenza (es. Rainbow Console). Gli altri vengono accesi
+        e spenti dal bypass mentre il pedale grande è premuto. */
+    virtual bool supportsHold() const                         { return false; }
+
+    /** Scritto da Engine::updateBypassStates (thread dell'interfaccia), letto dal thread audio una volta per
+        blocco: 0 = non su un pedale HOLD, 1 = su un pedale HOLD rilasciato, 2 = premuto. */
+    std::atomic<int> holdState { 0 };
 
     /** Valore mostrato dalla manopola nella finestra (0-10). Di solito il parametro; un pedale può
         mostrare altro (es. il pedale d'espressione MIDI che comanda la manopola al suo posto). */
@@ -97,10 +164,14 @@ public:
     bool producesMidi() const override                       { return false; }
     juce::AudioProcessorEditor* createEditor() override;     // PedalEditor.cpp
     bool hasEditor() const override                          { return true; }
-    int getNumPrograms() override                            { return 1; }
-    int getCurrentProgram() override                         { return 0; }
-    void setCurrentProgram (int) override                    {}
-    const juce::String getProgramName (int) override         { return {}; }
+    int getNumPrograms() override                            { return juce::jmax (1, (int) getFactoryPresets().size()); }
+    int getCurrentProgram() override                         { return juce::jmax (0, findFactoryPreset()); }
+    void setCurrentProgram (int index) override              { applyFactoryPreset (index); }
+    const juce::String getProgramName (int index) override
+    {
+        const auto& presets = getFactoryPresets();
+        return juce::isPositiveAndBelow (index, (int) presets.size()) ? presets[(size_t) index].name : juce::String();
+    }
     void changeProgramName (int, const juce::String&) override {}
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
@@ -121,6 +192,11 @@ protected:
     BuiltInParameter* addFader (const juce::String& id, const juce::String& name, float minValue, float maxValue,
                                 float defaultValue, const juce::String& unit = {});
 
+    /** Comandi del pannello laterale: manopola 0-10 o selettore (choices non vuoto). */
+    BuiltInParameter* addPanelKnob (const juce::String& id, const juce::String& name, float defaultValue, int group);
+    BuiltInParameter* addPanelSelector (const juce::String& id, const juce::String& name,
+                                        const juce::StringArray& choices, int defaultIndex, int group);
+
     /** Thread audio fermo. rate = frequenza sovracampionata. */
     virtual void prepareCircuit (double rate) = 0;
     /** Thread audio: n campioni mono alla frequenza sovracampionata, in volt, sul posto. */
@@ -139,6 +215,7 @@ private:
     Info info;
     juce::Array<BuiltInParameter*> knobs, switches, faders;
     std::vector<Selector> selectors;
+    std::vector<PanelControl> panel;
     std::unique_ptr<juce::dsp::Oversampling<float>> oversampling;
     int preparedBlock = 0;
 

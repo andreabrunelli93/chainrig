@@ -22,11 +22,14 @@
 #include "AutoSwell.h"
 #include "NoiseGate.h"
 #include "AlgorithmicReverb.h"
+#include "ShimmerReverb.h"
+#include "RainbowConsole.h"
 #include "AnalogDelay.h"
 #include "DigitalDelay.h"
 #include "VocalStrip.h"
 #include "VocalDoubler.h"
 #include "PitchCorrector.h"
+#include "VocalHarmonizer.h"
 
 namespace Pedals
 {
@@ -57,11 +60,14 @@ namespace Pedals
             { AutoSwell::getInfo(),        [] { return std::make_unique<AutoSwell>(); } },
             { NoiseGate::getInfo(),        [] { return std::make_unique<NoiseGate>(); } },
             { AlgorithmicReverb::getInfo(), [] { return std::make_unique<AlgorithmicReverb>(); } },
+            { ShimmerReverb::getInfo(),    [] { return std::make_unique<ShimmerReverb>(); } },
+            { RainbowConsole::getInfo(),   [] { return std::make_unique<RainbowConsole>(); } },
             { AnalogDelay::getInfo(),      [] { return std::make_unique<AnalogDelay>(); } },
             { DigitalDelay::getInfo(),     [] { return std::make_unique<DigitalDelay>(); } },
             { PitchCorrector::getInfo(),   [] { return std::make_unique<PitchCorrector>(); } },
             { VocalStrip::getInfo(),       [] { return std::make_unique<VocalStrip>(); } },
             { VocalDoubler::getInfo(),     [] { return std::make_unique<VocalDoubler>(); } },
+            { VocalHarmonizer::getInfo(),  [] { return std::make_unique<VocalHarmonizer>(); } },
         };
         return entries;
     }

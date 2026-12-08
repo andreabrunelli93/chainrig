@@ -310,7 +310,8 @@ void BigButton::paint (Graphics& g)
     drawLed (g, Rectangle<float> (18.0f, 18.0f).withCentre ({ bounds.getCentreX(), y + 9.0f }), on, colours.accent);
     y += 18.0f + 14.0f;
 
-    const bool unassigned = button.mode == Engine::ButtonMode::toggle && button.slots.isEmpty();
+    const bool unassigned = (button.mode == Engine::ButtonMode::toggle || button.mode == Engine::ButtonMode::hold)
+                         && button.slots.isEmpty();
     g.setColour (on ? Colour (0xfff6efe2) : (unassigned && ! edit ? Palette::off : Palette::textDim));
     g.setFont (Fonts::display (labelH));
     g.drawFittedText (engine.getButtonDisplayName (this->button()).toUpperCase(),
@@ -320,6 +321,7 @@ void BigButton::paint (Graphics& g)
 
     const bool isScene = button.mode == Engine::ButtonMode::scene;
     const bool isKill  = button.mode == Engine::ButtonMode::kill;
+    const bool isHold  = button.mode == Engine::ButtonMode::hold;
 
     // numeri dei posti come sullo schermo (1-10 in ogni catena)
     Array<int> localSlots;
@@ -327,7 +329,8 @@ void BigButton::paint (Graphics& g)
         localSlots.add (slot - Engine::firstSlot (Engine::chainOfButton (this->button())));
 
     const String what = isScene ? "scene  " + String::fromUTF8 ("·  ") + String (button.sceneOn.size()) + " on"
-                                : (isKill ? String ("hold to mute") : describeSlots (localSlots));
+                                : (isKill ? String ("hold to mute")
+                                          : (isHold ? "hold: " + describeSlots (localSlots) : describeSlots (localSlots)));
     String sub;
     if (edit)
         sub = (! isScene && ! isKill && button.slots.isEmpty()) ? String ("tap to assign slots")
@@ -367,10 +370,13 @@ String BigButton::getTooltip()
     const auto midi = cc >= 0 ? " MIDI: CC " + String (cc) + "." : String();
 
     if (owner.isEditMode())
-        return title + "\nTap to choose the slots it switches, rename it, or make it a scene or a kill switch.";
+        return title + "\nTap to choose the slots it switches, rename it, or make it a scene, a kill switch or a hold switch.";
 
     if (b.mode == Engine::ButtonMode::kill)
         return title + String::fromUTF8 (" · kill switch\nMutes the input while you hold it; delays and reverbs keep ringing.") + midi;
+
+    if (b.mode == Engine::ButtonMode::hold)
+        return title + String::fromUTF8 (" · hold\nIts slots play only while you hold it (a glitch pedal glitches while held).") + midi;
 
     if (b.mode == Engine::ButtonMode::scene)
         return title + String::fromUTF8 (" · scene\nTurns its set of slots on and the others off in one go.") + midi
@@ -1363,6 +1369,20 @@ void MainComponent::paint (Graphics& g)
         }
     }
 
+    // Ableton Link acceso: LINK e il numero dei programmi collegati, accanto al TAP (dal vivo si vede se è agganciato)
+    if (engine.isLinkEnabled())
+    {
+        const int peers = engine.getLinkPeers();
+        const String text = "LINK " + String (peers);
+        g.setFont (Fonts::mono (12.0f));
+        const float width = GlyphArrangement::getStringWidth (g.getCurrentFont(), text) + 16.0f;
+        const auto badge = header.removeFromRight (width).withSizeKeepingCentre (width, 22.0f);
+        g.setColour (peers > 0 ? colours.accent : Palette::textDim);
+        g.drawRoundedRectangle (badge.reduced (0.5f), 4.0f, 1.0f);
+        g.drawText (text, badge, Justification::centred);
+        header.removeFromRight (14.0f);
+    }
+
     g.setColour (Palette::textDim);
     g.setFont (Fonts::mono (12.0f));
     g.drawText (String (active) + " on  " + String::fromUTF8 ("·") + "  " + String (bypassed) + " bypassed  " + String::fromUTF8 ("·") + "  "
@@ -1654,7 +1674,7 @@ void MainComponent::updateTooltips()
 
     tunerButton.setTooltip ("Tuner\nShows the tuner and mutes the output while it is open." + cc (engine.getTunerCC()));
     recButton.setTooltip ("Record\nRecords the output (guitar and voice) to a WAV file in your Downloads folder.");
-    tapButton.setTooltip ("Tap tempo\nTap a few times to set the tempo of synced delays. It is stored in the guitar preset when you save it."
+    tapButton.setTooltip ("Tap tempo\nTap a few times to set the tempo of synced delays. It is stored in the guitar preset when you save it. With LINK on (Settings) it is shared with other apps."
                           + cc (engine.getTapTempoCC()));
     editButton.setTooltip ("Edit footswitches\nTurn it on, then tap a footswitch to choose the slots it switches, "
                            "rename it, or make it a scene or a kill switch. Tap EDIT again when done.");
@@ -1939,7 +1959,7 @@ void MainComponent::bigButtonPressed (int index)
 {
     if (editMode)
         showBigButtonEditMenu (index);
-    else if (engine.getButton (index).mode == Engine::ButtonMode::kill)
+    else if (engine.getButton (index).mode == Engine::ButtonMode::kill || engine.getButton (index).mode == Engine::ButtonMode::hold)
         engine.setButtonActive (index, true);
     else
         engine.toggleButton (index);
@@ -1947,7 +1967,8 @@ void MainComponent::bigButtonPressed (int index)
 
 void MainComponent::bigButtonReleased (int index)
 {
-    if (engine.getButton (index).mode == Engine::ButtonMode::kill && engine.getButton (index).active)
+    const auto mode = engine.getButton (index).mode;
+    if ((mode == Engine::ButtonMode::kill || mode == Engine::ButtonMode::hold) && engine.getButton (index).active)
         engine.setButtonActive (index, false);
 }
 
@@ -1956,16 +1977,18 @@ void MainComponent::showBigButtonEditMenu (int index)
     const auto& button = engine.getButton (index);
     const bool isScene = button.mode == Engine::ButtonMode::scene;
     const bool isKill  = button.mode == Engine::ButtonMode::kill;
+    const bool isHold  = button.mode == Engine::ButtonMode::hold;
     const int chain = Engine::chainOfButton (index);
     const int base = Engine::firstSlot (chain);
     const int cc = engine.getButtonCC (index);
 
-    enum { renameId = 1, modeSwitch, modeScene, modeKill, storeSceneId, slotBase = 100 };
+    enum { renameId = 1, modeSwitch, modeScene, modeKill, storeSceneId, modeHold, slotBase = 100 };
 
     PopupMenu menu;
     menu.addSectionHeader ((chain == Engine::voiceChain ? "Voice footswitch " : "Footswitch ") + String (index % Engine::numButtons + 1)
                            + (cc >= 0 ? "  (MIDI CC " + String (cc) + ")" : String ("  (no MIDI CC: set it in ChainRig.settings)")));
-    menu.addItem (modeSwitch, "Mode: switch (turns slots on/off)", true, ! isScene && ! isKill);
+    menu.addItem (modeSwitch, "Mode: switch (turns slots on/off)", true, ! isScene && ! isKill && ! isHold);
+    menu.addItem (modeHold,   "Mode: hold (slots play only while held)", true, isHold);
     menu.addItem (modeScene,  "Mode: scene (recalls a snapshot)", true, isScene);
     if (chain == Engine::guitarChain)   // il kill taglia la chitarra
         menu.addItem (modeKill, "Mode: kill (mutes the guitar while held, tails ring on)", true, isKill);
@@ -1988,7 +2011,7 @@ void MainComponent::showBigButtonEditMenu (int index)
     else
     {
         menu.addItem (renameId, "Name when no slots are assigned (now: " + button.label + ")...");
-        menu.addSectionHeader ("Slots it switches on/off");
+        menu.addSectionHeader (isHold ? "Slots it plays while held" : "Slots it switches on/off");
 
         for (int s = 0; s < Engine::numSlots; ++s)
         {
@@ -2006,10 +2029,11 @@ void MainComponent::showBigButtonEditMenu (int index)
                      engine.getButton (index).label,
                      [this, index] (String text) { engine.setButtonLabel (index, text); });
         }
-        else if (result == modeSwitch || result == modeScene || result == modeKill)
+        else if (result == modeSwitch || result == modeScene || result == modeKill || result == modeHold)
         {
             engine.setButtonMode (index, result == modeScene ? Engine::ButtonMode::scene
-                                       : (result == modeKill ? Engine::ButtonMode::kill : Engine::ButtonMode::toggle));
+                                       : (result == modeKill ? Engine::ButtonMode::kill
+                                       : (result == modeHold ? Engine::ButtonMode::hold : Engine::ButtonMode::toggle)));
             showBigButtonEditMenu (index);
         }
         else if (result == storeSceneId)
@@ -2029,7 +2053,7 @@ void MainComponent::showBigButtonEditMenu (int index)
 void MainComponent::showPresetMenu()
 {
     enum { save = 1, saveAs, newPreset, openFolder, tempo, noSetlist, newSetlist, editSetlist, openSetlistFolder,
-           presetBase = 1000, setlistBase = 2000, songBase = 3000 };
+           renamePreset, duplicatePreset, presetBase = 1000, setlistBase = 2000, songBase = 3000 };
 
     // il menu è della pedaliera mostrata; scaletta e tempo stanno con la chitarra (la canzone)
     const int chain = viewChain;
@@ -2054,6 +2078,8 @@ void MainComponent::showPresetMenu()
         menu.addSectionHeader ("Voice presets");
     menu.addItem (save, "Save", current.existsAsFile());
     menu.addItem (saveAs, "Save as...");
+    menu.addItem (renamePreset, "Rename...", current.existsAsFile());
+    menu.addItem (duplicatePreset, "Duplicate...", current.existsAsFile());
     menu.addItem (newPreset, guitar ? "New empty preset" : "New empty voice preset");
     menu.addItem (openFolder, guitar ? "Open preset folder" : "Open voice preset folder");
 
@@ -2126,6 +2152,19 @@ void MainComponent::showPresetMenu()
         else if (result == saveAs)
         {
             saveCurrentPresetAs (chain, nullptr);
+        }
+        else if (result == renamePreset || result == duplicatePreset)
+        {
+            const bool rename = result == renamePreset;
+            const auto name = engine.getCurrentPresetFile (chain).getFileNameWithoutExtension();
+            askText (rename ? "Rename preset" : "Duplicate preset: name of the copy", rename ? name : name + " copy",
+                     [this, chain, rename] (String text)
+                     {
+                         String error;
+                         if (! (rename ? engine.renamePreset (chain, text, error) : engine.duplicatePreset (chain, text, error)))
+                             showError (rename ? "Could not rename the preset" : "Could not duplicate the preset", error);
+                         refresh();
+                     });
         }
         else if (result == newPreset)
         {
@@ -2348,7 +2387,7 @@ void MainComponent::showSetlistEditor (const File& existing)
 void MainComponent::showSettingsMenu()
 {
     enum { audioSettings = 1, pluginList, midiMomentary, midiAbsolute, fullScreen, quit,
-           checkUpdatesNow, autoUpdateCheck, donate, spillover, voiceOff, voiceMix, voiceSeparate,
+           checkUpdatesNow, autoUpdateCheck, donate, spillover, voiceOff, voiceMix, voiceSeparate, link,
            inputBase = 100, voiceInputBase = 200 };
 
     PopupMenu inputMenu;
@@ -2403,6 +2442,13 @@ void MainComponent::showSettingsMenu()
     menu.addSubMenu ("MIDI foot controller", midiMenu);
     menu.addItem (fullScreen, "Full screen", true, isFullScreen);
     menu.addItem (spillover, "Let delay and reverb tails ring out on preset change", true, engine.isSpilloverEnabled());
+    if (Engine::isLinkAvailable())
+    {
+        const int peers = engine.getLinkPeers();
+        menu.addItem (link, "LINK: share the tempo with other apps (Ableton Link)"
+                                + (engine.isLinkEnabled() ? String::fromUTF8 ("  ·  ") + String (peers) + (peers == 1 ? " app connected" : " apps connected") : String()),
+                      true, engine.isLinkEnabled());
+    }
     menu.addSeparator();
     menu.addItem (checkUpdatesNow, "Check for updates now");
     menu.addItem (autoUpdateCheck, "Check for updates at startup", true, engine.props().getBoolValue ("checkUpdates", true));
@@ -2423,6 +2469,7 @@ void MainComponent::showSettingsMenu()
             case midiAbsolute:  engine.setMidiMode (Engine::MidiMode::absolute); break;
             case fullScreen:    setFullScreen (! isFullScreen); break;
             case spillover:     engine.setSpilloverEnabled (! engine.isSpilloverEnabled()); break;
+            case link:          engine.setLinkEnabled (! engine.isLinkEnabled()); break;
             case checkUpdatesNow: checkForUpdates (true); break;
             case autoUpdateCheck:
                 engine.props().setValue ("checkUpdates", ! engine.props().getBoolValue ("checkUpdates", true));

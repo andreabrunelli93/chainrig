@@ -249,10 +249,12 @@ public:
     bool hasEditor() const override      { return true; }
     AudioProcessorEditor* createEditor() override;
 
-    int getNumPrograms() override                               { return 1; }
-    int getCurrentProgram() override                            { return 0; }
-    void setCurrentProgram (int) override                       {}
-    const String getProgramName (int) override                  { return {}; }
+    // preset di fabbrica del pedale (elemento PRESET): la copia dal vivo li applica, i parametri li
+    // passano al DAW e alla copia HQ
+    int getNumPrograms() override                               { return live->getNumPrograms(); }
+    int getCurrentProgram() override                            { return live->getCurrentProgram(); }
+    void setCurrentProgram (int index) override                 { live->setCurrentProgram (index); }
+    const String getProgramName (int index) override            { return live->getProgramName (index); }
     void changeProgramName (int, const String&) override        {}
 
     // stato: quello del pedale (stesso formato dei preset di ChainRig) più i due trim

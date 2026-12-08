@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(ChainRig VERSION 0.4.1)
+project(ChainRig VERSION 0.5.0)
 
 # Windows: runtime C++ statico, così sul computer di destinazione non serve installare il Visual C++ Redistributable
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
@@ -42,6 +42,29 @@ if(NOT NAM_PATH)
     set(NAM_PATH ${nam_core_SOURCE_DIR})
 endif()
 
+# Ableton Link (GPLv2 o successiva, compatibile con l'AGPLv3): tempo condiviso con altri programmi
+# (sequencer, Ableton Live, app sul telefono). Spento = niente Link, l'interruttore non compare.
+option(CHAINRIG_LINK "Ableton Link per il tempo condiviso" ON)
+if(CHAINRIG_LINK)
+    include(FetchContent)
+    FetchContent_Declare(link
+        GIT_REPOSITORY https://github.com/Ableton/link.git
+        GIT_TAG Link-4.1.1
+        GIT_SHALLOW TRUE
+        GIT_SUBMODULES modules/asio-standalone)
+    FetchContent_GetProperties(link)
+    if(NOT link_POPULATED)
+        cmake_policy(PUSH)
+        if(POLICY CMP0169)
+            cmake_policy(SET CMP0169 OLD)
+        endif()
+        FetchContent_Populate(link)   # solo i sorgenti: il loro CMakeLists compila esempi e prove
+        cmake_policy(POP)
+    endif()
+    include(${link_SOURCE_DIR}/AbletonLinkConfig.cmake)
+    set(CMAKE_CXX_STANDARD 20)   # AbletonLinkConfig.cmake la porta a 17 per tutto il progetto
+endif()
+
 file(GLOB NAM_SOURCES "${NAM_PATH}/NAM/*.cpp" "${NAM_PATH}/NAM/*/*.cpp")
 # OBJECT e non STATIC: le architetture si registrano con oggetti statici che il linker scarterebbe
 add_library(nam_core OBJECT ${NAM_SOURCES})
@@ -69,11 +92,16 @@ juce_add_gui_app(ChainRig
     ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/assets/logo-1024.png"
     # macOS: senza questo permesso l'ingresso della scheda audio arriva muto
     MICROPHONE_PERMISSION_ENABLED TRUE
-    MICROPHONE_PERMISSION_TEXT "ChainRig usa l'ingresso della scheda audio per la chitarra.")
+    MICROPHONE_PERMISSION_TEXT "ChainRig usa l'ingresso della scheda audio per la chitarra."
+    # macOS 15: Ableton Link usa la rete locale (multicast) anche tra due programmi sullo stesso Mac
+    PLIST_TO_MERGE "<plist><dict><key>NSLocalNetworkUsageDescription</key><string>ChainRig uses the local network for Ableton Link, to share the tempo with other music apps.</string></dict></plist>")
 
 target_sources(ChainRig PRIVATE
     Source/Main.cpp
+    Source/MacActivity.h
     Source/Engine.cpp
+    Source/LinkSync.cpp
+    Source/LinkSync.h
     Source/MainComponent.cpp
     Source/Look.cpp
     Source/Look.h
@@ -91,6 +119,10 @@ target_sources(ChainRig PRIVATE
     Source/Pedals/NoiseGate.h
     Source/Pedals/AlgorithmicReverb.cpp
     Source/Pedals/AlgorithmicReverb.h
+    Source/Pedals/ShimmerReverb.cpp
+    Source/Pedals/ShimmerReverb.h
+    Source/Pedals/RainbowConsole.cpp
+    Source/Pedals/RainbowConsole.h
     Source/Pedals/ReverbEngine.h
     Source/Pedals/AnalogDelay.cpp
     Source/Pedals/AnalogDelay.h
@@ -112,10 +144,13 @@ target_sources(ChainRig PRIVATE
     Source/Pedals/VocalStrip.cpp
     Source/Pedals/VocalDoubler.cpp
     Source/Pedals/PitchCorrector.cpp
+    Source/Pedals/VocalHarmonizer.cpp
     Source/Pedals/GraphicEqualizer.h
     Source/Pedals/VocalStrip.h
     Source/Pedals/VocalDoubler.h
     Source/Pedals/PitchCorrector.h
+    Source/Pedals/VocalHarmonizer.h
+    Source/Pedals/VoicePitch.h
     Source/Pedals/Ducker.h
     Source/Pedals/BbdFlanger.cpp
     Source/Pedals/BbdFlanger.h
@@ -171,6 +206,10 @@ target_sources(ChainRig PRIVATE
     Source/Paths.h
     Source/UpdateChecker.h)
 
+if(APPLE)
+    target_sources(ChainRig PRIVATE Source/MacActivity.mm)   # App Nap (MacActivity.h)
+endif()
+
 target_compile_definitions(ChainRig PRIVATE
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
@@ -179,6 +218,11 @@ target_compile_definitions(ChainRig PRIVATE
     JUCE_ASIO=1                       # usa le intestazioni ASIO incluse in JUCE (solo Windows)
     JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:ChainRig,JUCE_PRODUCT_NAME>"
     JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:ChainRig,JUCE_VERSION>")
+
+if(CHAINRIG_LINK)
+    target_link_libraries(ChainRig PRIVATE Ableton::Link)
+    target_compile_definitions(ChainRig PRIVATE CHAINRIG_LINK=1)
+endif()
 
 if(WIN32 AND CHAINRIG_BLUETOOTH_MIDI)
     target_compile_definitions(ChainRig PRIVATE JUCE_USE_WINRT_MIDI=1)
@@ -216,6 +260,7 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/VocalStrip.cpp
         Source/Pedals/VocalDoubler.cpp
         Source/Pedals/PitchCorrector.cpp
+        Source/Pedals/VocalHarmonizer.cpp
         Source/Pedals/BbdFlanger.cpp
         Source/Pedals/OpAmpOverdrive.cpp
         Source/Pedals/OtaCompressor.cpp
@@ -233,6 +278,8 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/AutoSwell.cpp
         Source/Pedals/NoiseGate.cpp
         Source/Pedals/AlgorithmicReverb.cpp
+        Source/Pedals/ShimmerReverb.cpp
+        Source/Pedals/RainbowConsole.cpp
         Source/Pedals/AnalogDelay.cpp
         Source/Pedals/DigitalDelay.cpp
         Source/Pedals/VcaCompressor.cpp)
@@ -265,6 +312,10 @@ if(CHAINRIG_PEDAL_LAB)
         JUCE_PLUGINHOST_AU=0
         JUCE_MODAL_LOOPS_PERMITTED=1
         JUCE_APPLICATION_VERSION_STRING="test")
+    if(CHAINRIG_LINK)
+        target_link_libraries(engine_test PRIVATE Ableton::Link)
+        target_compile_definitions(engine_test PRIVATE CHAINRIG_LINK=1)
+    endif()
     target_link_libraries(engine_test
         PRIVATE
             nam_core
@@ -294,6 +345,7 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/VocalStrip.cpp
         Source/Pedals/VocalDoubler.cpp
         Source/Pedals/PitchCorrector.cpp
+        Source/Pedals/VocalHarmonizer.cpp
         Source/Pedals/BbdFlanger.cpp
         Source/Pedals/OpAmpOverdrive.cpp
         Source/Pedals/OtaCompressor.cpp
@@ -311,6 +363,8 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/AutoSwell.cpp
         Source/Pedals/NoiseGate.cpp
         Source/Pedals/AlgorithmicReverb.cpp
+        Source/Pedals/ShimmerReverb.cpp
+        Source/Pedals/RainbowConsole.cpp
         Source/Pedals/AnalogDelay.cpp
         Source/Pedals/DigitalDelay.cpp
         Source/Pedals/VcaCompressor.cpp)
@@ -431,8 +485,11 @@ if(CHAINRIG_PLUGINS)
     chainrig_add_pedal_plugin(ChainRigDD3          DigitalDelay      DDL1 "DD-3"               Delay         dd3)
     chainrig_add_pedal_plugin(ChainRigVocalTune    PitchCorrector    PTC1 "Vocal Tune"         "Pitch Shift" vocaltune)
     chainrig_add_pedal_plugin(ChainRigVocalDoubler VocalDoubler      DBL1 "Vocal Doubler"      Fx            vocaldoubler)
+    chainrig_add_pedal_plugin(ChainRigHarmonizer   VocalHarmonizer   HRM1 "Vocal Harmonizer"   "Pitch Shift" vocalharmonizer)
     chainrig_add_pedal_plugin(ChainRigVocalStrip   VocalStrip        VOX1 "Vocal Strip"        EQ            vocalstrip)
     chainrig_add_pedal_plugin(ChainRigHugeSky      AlgorithmicReverb REV1 "HugeSky"            Reverb        hugesky)
+    chainrig_add_pedal_plugin(ChainRigShimmer      ShimmerReverb     SHM1 "Shimmer MoonShine"  Reverb        shimmer)
+    chainrig_add_pedal_plugin(ChainRigRainbow      RainbowConsole    GLT1 "Rainbow Console"    Fx            rainbowconsole)
 
     # ogni pedale dell'elenco (Pedals.cpp) deve avere il suo plugin qui sopra
     file(READ Source/Pedals/Pedals.cpp CHAINRIG_PEDALS_LIST)
