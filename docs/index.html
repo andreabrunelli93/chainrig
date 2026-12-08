@@ -20,7 +20,7 @@
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ChainRig – analog pedals modelled from their circuits, in a free live rig</title>
-<meta name="description" content="28 guitar pedals rebuilt from their schematics, simulated component by component and measured against NAM captures of the real units: Klon, Tube Screamer, Big Muff, RAT, Cry Baby and more. Free, open-source live VST3 host for Windows and macOS.">
+<meta name="description" content="31 built-in pedals, most rebuilt from their schematics, simulated component by component and measured against NAM captures of the real units: Klon, Tube Screamer, Big Muff, RAT, Cry Baby and more. Free, open-source live VST3 host for Windows and macOS.">
 <link rel="canonical" href="https://andreabrunelli93.github.io/chainrig/">
 <meta name="robots" content="index, follow">
 <meta name="google-site-verification" content="nDt3w9c2Ai9Iy_E3XKj7XrBRMHXfYjpVuRE8J4Xj3cc" />
@@ -32,7 +32,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ChainRig">
 <meta property="og:title" content="ChainRig – analog pedals modelled from their circuits">
-<meta property="og:description" content="28 pedals simulated from their schematics and measured against NAM captures of the real units, in a free live rig with VST3 slots, touch footswitches, tuner and MIDI.">
+<meta property="og:description" content="31 pedals, most simulated from their schematics and measured against NAM captures of the real units, in a free live rig with VST3 slots, touch footswitches, tuner and MIDI.">
 <meta property="og:url" content="https://andreabrunelli93.github.io/chainrig/">
 <meta property="og:image" content="https://andreabrunelli93.github.io/chainrig/img/og.jpg">
 <meta property="og:image:width" content="1200">
@@ -45,7 +45,7 @@
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "name": "ChainRig",
-  "description": "Free, open-source live rig for guitarists: 28 built-in pedals modelled from their analog circuits and measured against NAM captures, a 10-slot VST3 chain, touch footswitches, tuner and MIDI foot controller support.",
+  "description": "Free, open-source live rig for guitarists: 31 built-in pedals, most modelled from their analog circuits and measured against NAM captures, a 10-slot VST3 chain, touch footswitches, tuner and MIDI foot controller support.",
   "applicationCategory": "MultimediaApplication",
   "applicationSubCategory": "Guitar effects and audio plugin host",
   "operatingSystem": "Windows 10, Windows 11, macOS",
@@ -291,7 +291,7 @@
       <div>
         <div class="eyebrow">Free · open source · Windows &amp; macOS</div>
         <h1>Analog pedals, <em>rebuilt from the schematic up.</em></h1>
-        <p class="lead">28 pedals simulated component by component from their circuits, then measured against NAM captures of the real units. Played live in a free rig with your own VST3 plugins, four touch footswitches, a tuner and MIDI.</p>
+        <p class="lead">31 pedals, most of them simulated component by component from their circuits, then measured against NAM captures of the real units. Played live in a free rig with your own VST3 plugins, four touch footswitches, a tuner and MIDI.</p>
         <div class="cta">
           <a class="btn primary" href="https://github.com/andreabrunelli93/chainrig/releases/latest">Download for Windows or macOS</a>
           <a class="btn" href="#circuits">See how they're made</a>
@@ -416,10 +416,10 @@
   <section id="pedals">
     <div class="wrap">
       <div class="eyebrow reveal">The pedalboard</div>
-      <h2 class="reveal">28 pedals, each with its own artwork.</h2>
+      <h2 class="reveal">31 pedals, each with its own artwork.</h2>
       <p class="section-lead reveal">Pick them from <b>Built-in effects</b> in any slot. They open in a window drawn like the pedal, with the same knobs as the hardware, and they also run as AU and VST3 plugins in your DAW (macOS, experimental).</p>
       <div class="chips" role="group" aria-label="Filter pedals">
-        <button type="button" class="chip on" data-f="all" aria-pressed="true">All 28</button>
+        <button type="button" class="chip on" data-f="all" aria-pressed="true">All 31</button>
         <button type="button" class="chip" data-f="drive" aria-pressed="false">Drive &amp; fuzz</button>
         <button type="button" class="chip" data-f="filter" aria-pressed="false">Wah, filter &amp; EQ</button>
         <button type="button" class="chip" data-f="dynamics" aria-pressed="false">Dynamics</button>
@@ -558,7 +558,7 @@
         <li class="pcard reveal" data-f="time" style="--d:70ms">
           <div class="tilt"><img src="img/pedals/dd3.jpg" width="418" height="744" loading="lazy" alt="DD-3 pedal in ChainRig"><span class="glare"></span></div>
           <h3>DD-3</h3>
-          <p>Digital delay with its published specs and tempo sync.</p>
+          <p>Digital delay with its published specs and tempo sync, also from Ableton Link.</p>
           <div class="tags"><span class="tag original">Original design</span></div>
         </li>
         <li class="pcard reveal" data-f="time" style="--d:140ms">
@@ -567,35 +567,53 @@
           <p>Hall, plate and room on a 16-line feedback delay network.</p>
           <div class="tags"><span class="tag original">Original design</span></div>
         </li>
-        <li class="pcard reveal" data-f="pitch" style="--d:210ms">
+        <li class="pcard reveal" data-f="time" style="--d:210ms">
+          <div class="tilt"><img src="img/pedals/shimmer.jpg" width="418" height="744" loading="lazy" alt="Shimmer MoonShine pedal in ChainRig"><span class="glare"></span></div>
+          <h3>Shimmer MoonShine</h3>
+          <p>Reverb with an octave or a fifth up in its feedback loop.</p>
+          <div class="tags"><span class="tag original">Original design</span></div>
+        </li>
+        <li class="pcard reveal" data-f="time" style="--d:0ms">
+          <div class="tilt"><img src="img/pedals/rainbow-console.jpg" width="418" height="744" loading="lazy" alt="Rainbow Console pedal in ChainRig"><span class="glare"></span></div>
+          <h3>Rainbow Console</h3>
+          <p>Glitch: bit crusher, stutter, reverse and tape stops in time with the song.</p>
+          <div class="tags"><span class="tag original">Original design</span></div>
+        </li>
+        <li class="pcard reveal" data-f="pitch" style="--d:70ms">
           <div class="tilt"><img src="img/pedals/whammy.jpg" width="418" height="744" loading="lazy" alt="Whammy pedal in ChainRig"><span class="glare"></span></div>
           <h3>Whammy</h3>
           <p>Pitch shift on an expression pedal, from dive bomb to two octaves up.</p>
           <div class="tags"><span class="tag original">Original design</span></div>
         </li>
-        <li class="pcard reveal" data-f="pitch" style="--d:0ms">
+        <li class="pcard reveal" data-f="pitch" style="--d:140ms">
           <div class="tilt"><img src="img/pedals/micro-pog.jpg" width="418" height="744" loading="lazy" alt="Micro POG pedal in ChainRig"><span class="glare"></span></div>
           <h3>Micro POG</h3>
           <p>Polyphonic octaves in 65 bands: chords track.</p>
           <div class="tags"><span class="tag original">Original design</span></div>
         </li>
-        <li class="pcard reveal" data-f="voice" style="--d:70ms">
+        <li class="pcard reveal" data-f="voice" style="--d:210ms">
           <div class="tilt"><img src="img/pedals/vocal-strip.jpg" width="418" height="744" loading="lazy" alt="Vocal Strip pedal in ChainRig"><span class="glare"></span></div>
           <h3>Vocal Strip</h3>
           <p>Low cut, four-band EQ, one-knob compressor and de-esser.</p>
-          <div class="tags"><span class="tag original">Original design</span><span class="tag soon">Next release</span></div>
+          <div class="tags"><span class="tag original">Original design</span></div>
         </li>
-        <li class="pcard reveal" data-f="voice" style="--d:140ms">
+        <li class="pcard reveal" data-f="voice" style="--d:0ms">
           <div class="tilt"><img src="img/pedals/vocal-tune.jpg" width="418" height="744" loading="lazy" alt="Vocal Tune pedal in ChainRig"><span class="glare"></span></div>
           <h3>Vocal Tune</h3>
           <p>Light live pitch correction that keeps your vibrato.</p>
-          <div class="tags"><span class="tag original">Original design</span><span class="tag soon">Next release</span></div>
+          <div class="tags"><span class="tag original">Original design</span></div>
         </li>
-        <li class="pcard reveal" data-f="voice" style="--d:210ms">
+        <li class="pcard reveal" data-f="voice" style="--d:70ms">
           <div class="tilt"><img src="img/pedals/vocal-doubler.jpg" width="418" height="744" loading="lazy" alt="Vocal Doubler pedal in ChainRig"><span class="glare"></span></div>
           <h3>Vocal Doubler</h3>
           <p>Natural double tracking, like a second take.</p>
-          <div class="tags"><span class="tag original">Original design</span><span class="tag soon">Next release</span></div>
+          <div class="tags"><span class="tag original">Original design</span></div>
+        </li>
+        <li class="pcard reveal" data-f="voice" style="--d:140ms">
+          <div class="tilt"><img src="img/pedals/vocal-harmonizer.jpg" width="418" height="744" loading="lazy" alt="Vocal Harmonizer pedal in ChainRig"><span class="glare"></span></div>
+          <h3>Vocal Harmonizer</h3>
+          <p>Up to four harmony voices that follow the key or the chords you play on the guitar.</p>
+          <div class="tags"><span class="tag original">Original design</span></div>
         </li>
       </ul>
     </div>
@@ -615,8 +633,8 @@
         <div class="card reveal"><h3>Built-in NAM slot</h3><p>Play Neural Amp Modeler captures (<code>.nam</code>, A1 and A2) with a cab IR, no separate plugin needed.</p></div>
         <div class="card reveal" style="--d:70ms"><h3>Tuner</h3><p>A precise YIN tuner with a big note display. It mutes the guitar while you tune.</p></div>
         <div class="card reveal" style="--d:140ms"><h3>Gapless preset switching</h3><p>Plugins already in the chain only receive new settings, and delay and reverb tails ring out across the change.</p></div>
-        <div class="card reveal"><h3>Guitar and voice <span class="soonb">next release</span></h3><p>A second board for a microphone, with its own slots, footswitches and presets, mixed with the guitar or sent to outputs 3-4.</p></div>
-        <div class="card reveal" style="--d:70ms"><h3>Setlists, presets, recovery</h3><p>Readable JSON presets, setlists for the gig, tempo per preset, and crash recovery every 10 seconds.</p></div>
+        <div class="card reveal"><h3>Guitar and voice</h3><p>A second board for a microphone, with its own slots, footswitches and presets, mixed with the guitar or sent to outputs 3-4.</p></div>
+        <div class="card reveal" style="--d:70ms"><h3>Setlists, presets, recovery</h3><p>Readable JSON presets, setlists for the gig, tempo per preset shared with other apps over Ableton Link, and crash recovery every 10 seconds.</p></div>
         <div class="card reveal" style="--d:140ms"><h3>Meters, REC, low latency</h3><p>Latching CLIP lights, a REC button that writes the mix to a 24-bit WAV, ASIO on Windows and Core Audio on macOS.</p></div>
       </div>
     </div>
