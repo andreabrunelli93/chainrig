@@ -6,7 +6,7 @@ A live-performance host for guitarists: a 10-slot VST3 chain, 4 large touch foot
 a tuner, MIDI foot controller support, presets, an output meter and a built-in recorder.
 Built with JUCE 9 and C++20 for Windows (ASIO) on touch tablets. It also runs on macOS and Linux.
 
-![ChainRig: a pedalboard of nine built-in pedals and a NAM amp, with four footswitches](docs/screenshot.png)
+![ChainRig: the guitar board with ten built-in pedals, the GUITAR and VOICE switch and four footswitches](docs/screenshot.png)
 
 ## Download
 

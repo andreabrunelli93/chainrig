@@ -1282,13 +1282,15 @@ MainComponent::MainComponent (Engine& e) : engine (e)
         setViewChain (Engine::voiceChain);
 
     // sviluppo: CHAINRIG_SNAPSHOT=file.png salva la finestra in un PNG dopo l'avvio e chiude ChainRig
+    // (CHAINRIG_SNAPSHOT_SCALE=2 per un'immagine a doppia risoluzione, per il sito)
     if (const auto snapshot = SystemStats::getEnvironmentVariable ("CHAINRIG_SNAPSHOT", {}); snapshot.isNotEmpty())
         Timer::callAfterDelay (2500, [safe = SafePointer<MainComponent> (this), snapshot]
         {
             if (safe == nullptr)
                 return;
 
-            const auto image = safe->createComponentSnapshot (safe->getLocalBounds(), true, 1.0f);
+            const float scale = jlimit (1.0f, 4.0f, SystemStats::getEnvironmentVariable ("CHAINRIG_SNAPSHOT_SCALE", "1").getFloatValue());
+            const auto image = safe->createComponentSnapshot (safe->getLocalBounds(), true, scale);
             File (snapshot).deleteFile();
             if (auto stream = File (snapshot).createOutputStream())
                 PNGImageFormat().writeImageToStream (image, *stream);
