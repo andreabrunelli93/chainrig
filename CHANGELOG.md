@@ -4,7 +4,10 @@ All notable changes to ChainRig. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-08
+
 ### Added
+- Ableton Link (tempo only): turn on **LINK** in the Settings menu to share the tempo with other apps on the same computer or network (a sequencer, Ableton Live, a phone app). A tempo you set or tap, or a preset's tempo, goes to the other apps; a tempo changed in another app becomes ChainRig's BPM. No start/stop and no beat position. **LINK n** next to TAP shows how many apps are connected. Off by default; on macOS the first time it may ask for Local Network access.
 - Voice board: a second chain for a microphone on another input, with its own 10 slots, 4 footswitches, input gain and MUTE, and its own presets (`Documents/ChainRig/Voice Presets`). **GUITAR | VOICE** in the top bar (where TAP was) switches the screen; both always play. The voice is off until you pick its input in **Settings → Voice input**, and goes mixed on outputs 1-2 or alone on 3-4 (**Settings → Voice output**). Tuner and kill act on the guitar only; REC records the whole mix. Setlist songs can also pick a voice preset. Voice footswitches, MUTE and preset changes can be mapped to MIDI CCs in the settings file.
 - Vocal Tune: light live pitch correction for the voice (Speed, Amount, Key, Scale) that keeps vibrato and adds only a few milliseconds of delay, under **Built-in effects → Voice**.
 - Vocal Doubler: double tracker for the voice with Double, Detune, Time and Width, under **Built-in effects → Voice**.
@@ -20,6 +23,7 @@ All notable changes to ChainRig. Versions follow [semantic versioning](https://s
 - Vocal Strip: channel strip for the voice board with Low Cut, a one-knob compressor, De-Ess and a four-band EQ (Low, Mid Freq, Mid, Presence, Air), under **Built-in effects → Voice**.
 
 ### Changed
+- DD-3: in the tempo modes a tempo change crossfades to the new delay time in 60 ms instead of gliding, so the repeats no longer dive in pitch or click. Turning D.Time or changing Mode works as before.
 - macOS: ChainRig tells the system it is a live audio app, so App Nap never slows down MIDI commands while its window is hidden (for example behind another full-screen app), and the Mac does not go to sleep while it is open. The screen can still turn off.
 - MIDI commands that take more than 50 ms to be handled are written to `scan.log` (`MIDI  delay`).
 - The NAM slot's file browser opens in the last folder you picked a capture or IR from (remembered across restarts), instead of your home folder.
@@ -29,6 +33,7 @@ All notable changes to ChainRig. Versions follow [semantic versioning](https://s
 - Latency alignment: a chain or a ringing tail that has latency (for example a built-in pedal with oversampling) no longer delays the other sounds at the output.
 
 ### Fixed
+- Choose plugins: plugins you untick stay out of the list, also after a scan from the advanced list.
 - Pedal windows with one row of knobs and a selector or switch below (Whammy, for example): the knob values were hidden under the selector.
 
 ## [0.4.1] - 2026-12-02
