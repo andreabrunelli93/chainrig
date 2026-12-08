@@ -95,6 +95,9 @@ void DigitalDelay::prepareCircuit (double rate)
     delaySmoothed.reset (rate, 0.12);
     delaySmoothed.setCurrentAndTargetValue (delaySeconds (roundToInt (mode->get()), time->get(), lastBpm) * rate);
     loopState = 0.0;
+    fadeLength = jmax (1, roundToInt (tempoFadeSeconds * rate));
+    fadeLeft = 0;
+    lastMode = -1;
     ducker.prepare (rate);
 }
 
@@ -119,7 +122,25 @@ void DigitalDelay::processCircuit (float* samples, int n)
 
     const int m = roundToInt (mode->get());
     lastDelay = delaySeconds (m, time->get(), lastBpm);
-    delaySmoothed.setTargetValue (lastDelay * sampleRate);
+    const double target = lastDelay * sampleRate;
+
+    // nei modi a tempo, con MODE fermo, il ritardo cambia solo col BPM: dissolvenza invece della glissata.
+    // Un altro cambio durante la dissolvenza aspetta la fine (al blocco dopo parte la successiva)
+    if (m >= 3 && m == lastMode)
+    {
+        if (fadeLeft == 0 && std::abs (target - delaySmoothed.getTargetValue()) > 0.5)
+        {
+            fadeFromDelay = delaySmoothed.getCurrentValue();
+            delaySmoothed.setCurrentAndTargetValue (target);
+            fadeLeft = fadeLength;
+        }
+    }
+    else
+    {
+        delaySmoothed.setTargetValue (target);   // manopola o MODE: si gira come un potenziometro
+    }
+
+    lastMode = m;
     levelSmoothed.setTargetValue (level->get());
     feedbackSmoothed.setTargetValue (feedback->get());
     const float duckKnob = duck->get();
@@ -127,7 +148,13 @@ void DigitalDelay::processCircuit (float* samples, int n)
     for (int i = 0; i < n; ++i)
     {
         const double x = samples[i];
-        const double echo = read (delaySmoothed.getNextValue());
+        double echo = read (delaySmoothed.getNextValue());
+
+        if (fadeLeft > 0)
+        {
+            const double a = MathConstants<double>::halfPi * (1.0 - (double) --fadeLeft / (double) fadeLength);
+            echo = echo * std::sin (a) + read (fadeFromDelay) * std::cos (a);
+        }
 
         // anello: ingresso + ripetizione (F.BACK), poi la banda dei convertitori, poi in memoria
         const double fb = maxFeedback * feedbackSmoothed.getNextValue() / 10.0;

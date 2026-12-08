@@ -300,6 +300,7 @@ Engine::Engine()
         }
     }
 
+    recorder.setTempoSync (&linkSync, &playHead.bpm);
     deviceManager.addAudioCallback (&recorder);
     lastAudioSetupKey = getAudioSetupKey();
     deviceManager.addChangeListener (this);
@@ -335,6 +336,10 @@ Engine::Engine()
 
     recorder.setInputChannel (inputChannel);
     updateDeviceInfo();
+
+    if (props().getBoolValue ("linkEnabled", false))
+        linkSync.setEnabled (true, getBpm());
+
     startTimer (500);    // diagnostica audio; ogni 2 s controlla nuove periferiche MIDI (es. pedaliera Bluetooth)
 }
 
@@ -1377,6 +1382,7 @@ void Engine::enableAllMidiInputs()
 void Engine::timerCallback()
 {
     checkAudioHealth();
+    pollLink();
 
     // un plugin ha cambiato parametri o stato (manopole nella sua finestra)
     for (int c = 0; c < numChains; ++c)
@@ -2313,7 +2319,9 @@ bool Engine::loadPresetState (int chain, const var& root, String& errors, const 
     const auto startMs = Time::getMillisecondCounterHiRes();
     const int base = firstSlot (chain);
 
-    if (chain == guitarChain)   // il preset della voce non ha tempo: resta quello della chitarra
+    // il preset della voce non ha tempo: resta quello della chitarra. Con Link acceso, un preset senza
+    // tempo tiene quello della sessione invece di tornare a 120
+    if (chain == guitarChain && (root.hasProperty ("bpm") || ! isLinkEnabled()))
         setBpm (root.hasProperty ("bpm") ? (double) root["bpm"] : 120.0);
 
     // Cambio preset senza buco (solo i posti di questa catena; indici locali 0-9, posto globale = base + i):
@@ -2539,6 +2547,7 @@ void Engine::tapTempo()
     const double bpm = jlimit (30.0, 300.0, 60000.0 / interval);
 
     playHead.bpm = std::round (bpm);   // a tempo intero: è quello che si legge e si ricorda
+    linkSync.publishTempo (playHead.bpm.load());
     recoveryPending = true;      // come i pedali: niente "modifiche non salvate"
     sendChangeMessage();
 }
@@ -2553,7 +2562,38 @@ void Engine::setBpm (double bpm)
         markDirty (guitarChain);   // il tempo è nel preset della chitarra; durante un caricamento markClean() lo annulla
     }
 
+    linkSync.publishTempo (newBpm);   // anche se uguale: Link potrebbe avere un tempo diverso
     sendChangeMessage();
+}
+
+void Engine::setLinkEnabled (bool on)
+{
+    linkSync.setEnabled (on, getBpm());
+    props().setValue ("linkEnabled", on);
+    props().saveIfNeeded();
+    pollLink();
+    sendChangeMessage();
+}
+
+void Engine::pollLink()
+{
+    bool changed = false;
+
+    if (linkSync.takeReceivedTempo())
+    {
+        recoveryPending = true;   // come il TAP: niente "modifiche non salvate"
+        changed = true;
+    }
+
+    if (const int peers = linkSync.numPeers(); peers != linkPeers)
+    {
+        PluginScanner::log ("LINK  " + String (peers) + " peers");
+        linkPeers = peers;
+        changed = true;
+    }
+
+    if (changed)
+        sendChangeMessage();
 }
 
 void Engine::loadAdjacentPreset (int chain, int delta)

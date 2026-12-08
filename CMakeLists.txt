@@ -42,6 +42,29 @@ if(NOT NAM_PATH)
     set(NAM_PATH ${nam_core_SOURCE_DIR})
 endif()
 
+# Ableton Link (GPLv2 o successiva, compatibile con l'AGPLv3): tempo condiviso con altri programmi
+# (sequencer, Ableton Live, app sul telefono). Spento = niente Link, l'interruttore non compare.
+option(CHAINRIG_LINK "Ableton Link per il tempo condiviso" ON)
+if(CHAINRIG_LINK)
+    include(FetchContent)
+    FetchContent_Declare(link
+        GIT_REPOSITORY https://github.com/Ableton/link.git
+        GIT_TAG Link-4.1.1
+        GIT_SHALLOW TRUE
+        GIT_SUBMODULES modules/asio-standalone)
+    FetchContent_GetProperties(link)
+    if(NOT link_POPULATED)
+        cmake_policy(PUSH)
+        if(POLICY CMP0169)
+            cmake_policy(SET CMP0169 OLD)
+        endif()
+        FetchContent_Populate(link)   # solo i sorgenti: il loro CMakeLists compila esempi e prove
+        cmake_policy(POP)
+    endif()
+    include(${link_SOURCE_DIR}/AbletonLinkConfig.cmake)
+    set(CMAKE_CXX_STANDARD 20)   # AbletonLinkConfig.cmake la porta a 17 per tutto il progetto
+endif()
+
 file(GLOB NAM_SOURCES "${NAM_PATH}/NAM/*.cpp" "${NAM_PATH}/NAM/*/*.cpp")
 # OBJECT e non STATIC: le architetture si registrano con oggetti statici che il linker scarterebbe
 add_library(nam_core OBJECT ${NAM_SOURCES})
@@ -69,12 +92,16 @@ juce_add_gui_app(ChainRig
     ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/assets/logo-1024.png"
     # macOS: senza questo permesso l'ingresso della scheda audio arriva muto
     MICROPHONE_PERMISSION_ENABLED TRUE
-    MICROPHONE_PERMISSION_TEXT "ChainRig usa l'ingresso della scheda audio per la chitarra.")
+    MICROPHONE_PERMISSION_TEXT "ChainRig usa l'ingresso della scheda audio per la chitarra."
+    # macOS 15: Ableton Link usa la rete locale (multicast) anche tra due programmi sullo stesso Mac
+    PLIST_TO_MERGE "<plist><dict><key>NSLocalNetworkUsageDescription</key><string>ChainRig uses the local network for Ableton Link, to share the tempo with other music apps.</string></dict></plist>")
 
 target_sources(ChainRig PRIVATE
     Source/Main.cpp
     Source/MacActivity.h
     Source/Engine.cpp
+    Source/LinkSync.cpp
+    Source/LinkSync.h
     Source/MainComponent.cpp
     Source/Look.cpp
     Source/Look.h
@@ -192,6 +219,11 @@ target_compile_definitions(ChainRig PRIVATE
     JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:ChainRig,JUCE_PRODUCT_NAME>"
     JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:ChainRig,JUCE_VERSION>")
 
+if(CHAINRIG_LINK)
+    target_link_libraries(ChainRig PRIVATE Ableton::Link)
+    target_compile_definitions(ChainRig PRIVATE CHAINRIG_LINK=1)
+endif()
+
 if(WIN32 AND CHAINRIG_BLUETOOTH_MIDI)
     target_compile_definitions(ChainRig PRIVATE JUCE_USE_WINRT_MIDI=1)
 endif()
@@ -280,6 +312,10 @@ if(CHAINRIG_PEDAL_LAB)
         JUCE_PLUGINHOST_AU=0
         JUCE_MODAL_LOOPS_PERMITTED=1
         JUCE_APPLICATION_VERSION_STRING="test")
+    if(CHAINRIG_LINK)
+        target_link_libraries(engine_test PRIVATE Ableton::Link)
+        target_compile_definitions(engine_test PRIVATE CHAINRIG_LINK=1)
+    endif()
     target_link_libraries(engine_test
         PRIVATE
             nam_core

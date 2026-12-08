@@ -4,6 +4,7 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <atomic>
 #include "Paths.h"
+#include "LinkSync.h"
 
 //==============================================================================
 /** Registratore e misuratore dell'uscita (canali 1-2, cioè quello che senti).
@@ -108,6 +109,10 @@ public:
         Il misuratore e la registrazione lo seguono: mostrano quello che esce davvero. */
     void setOutputGain (float linear)        { targetOutputGain = juce::jmax (0.0f, linear); }
 
+    /** Ableton Link: all'inizio di ogni blocco scambia il tempo con la sessione e lo scrive in bpm
+        (il BPM del play head del grafo). Da chiamare prima di aprire la scheda audio. */
+    void setTempoSync (LinkSync* sync, std::atomic<double>* bpm)   { linkSync = sync; linkBpm = bpm; }
+
     /** La voce esce su 3-4 (separata): la registrazione la somma a 1-2. */
     void setVoiceOnSeparateOutputs (bool separate)   { voiceSeparate = separate; }
 
@@ -157,6 +162,10 @@ public:
             ++lateCallbacks;   // il blocco è arrivato in ritardo: il sistema non ha chiamato in tempo
 
         lastStartTicks = startTicks;
+
+        // tempo di Link prima della catena: i pedali lo leggono dal play head in questo stesso blocco
+        if (linkSync != nullptr && linkBpm != nullptr)
+            linkSync->processBlockStart (*linkBpm);
 
         player.audioDeviceIOCallbackWithContext (inputs, numInputs, outputs, numOutputs, numSamples, context);
 
@@ -274,6 +283,8 @@ private:
     std::atomic<bool> voiceSeparate { false };
     juce::AudioBuffer<float> mixBuffer;       // preparato in audioDeviceAboutToStart
     std::atomic<float> targetOutputGain { 1.0f };
+    LinkSync* linkSync = nullptr;
+    std::atomic<double>* linkBpm = nullptr;
     float currentOutputGain = 1.0f;           // solo thread audio
 
     // diagnostica dei buchi audio

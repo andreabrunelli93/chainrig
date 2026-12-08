@@ -12,6 +12,7 @@
 #include "../Source/BuiltIns.h"
 #include "../Source/Pedals/PedalProcessor.h"
 #include "../Source/Paths.h"
+#include "../Source/LinkSync.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 
 using namespace juce;
@@ -467,6 +468,153 @@ int main (int argc, char** argv)
             engine.clearSlot (otherSlot);
             file.deleteFile();
             run (signals (n, guitar, voice));
+        }
+
+        //==========================================================================
+        std::cout << "Ableton Link (tempo only)" << std::endl;
+        if (! Engine::isLinkAvailable())
+            std::cout << "        skipped: built without CHAINRIG_LINK" << std::endl;
+        else
+        {
+            const auto silence = [&] { run (signals (blockSize * 4, nullptr, nullptr)); };
+            const auto waitFor = [&] (std::function<bool()> condition, int ms)
+            {
+                for (int t = 0; t < ms && ! condition(); t += 50)
+                {
+                    silence();
+                    engine.pollLink();
+                    pump (50);
+                }
+                silence();
+                engine.pollLink();
+                return condition();
+            };
+
+            expect (! engine.isLinkEnabled() && ! engine.props().getBoolValue ("linkEnabled", false), "off by default");
+
+            // l'Engine non espone LinkSync: il tempo della sessione lo legge un secondo programma (peer).
+            // Prima il peer da solo: se trova un'altra app Link (sequencer, Live, telefono) la prova
+            // cambierebbe il tempo a quella: si salta
+            LinkSync peer;
+            peer.setEnabled (true, 140.0);
+            Thread::sleep (2000);
+            const bool alone = peer.numPeers() == 0;
+
+            if (! alone)
+                std::cout << "        skipped: another Link app is on the network (" << peer.numPeers() << " peers)" << std::endl;
+
+            engine.setBpm (100.0);
+            if (alone)
+                engine.setLinkEnabled (true);
+            expect (! alone || engine.props().getBoolValue ("linkEnabled", false), "switch saved in the settings");
+            const bool connected = alone && waitFor ([&] { return engine.getLinkPeers() == 1 && peer.numPeers() == 1; }, 8000);
+            expect (! alone || connected, "a second Link app on this computer is seen: LINK " + String (engine.getLinkPeers()));
+
+            if (connected)
+            {
+                // il peer c'era prima: ChainRig adotta il suo tempo e non lo cambia
+                expect (waitFor ([&] { return approximatelyEqual (engine.getBpm(), 140.0); }, 3000),
+                        "joining a running session takes its tempo (" + String (engine.getBpm(), 2) + ")");
+                waitFor ([] { return false; }, 1000);
+                expect (std::abs (peer.getSessionTempo() - 140.0) < 0.01 && approximatelyEqual (engine.getBpm(), 140.0),
+                        "joining does not change the other app's tempo (session " + String (peer.getSessionTempo(), 3) + ")");
+
+                const auto file = engine.getPresetFolder (Engine::guitarChain).getChildFile ("Test link.chainrig");
+                expect (engine.savePreset (Engine::guitarChain, file) && ! engine.hasUnsavedChanges (Engine::guitarChain), "saved: no unsaved changes");
+                peer.setSessionTempoAsPeer (133.0);
+                expect (waitFor ([&] { return approximatelyEqual (engine.getBpm(), 133.0); }, 3000),
+                        "tempo from the other app becomes the BPM (" + String (engine.getBpm(), 3) + ")");
+                expect (! engine.hasUnsavedChanges (Engine::guitarChain), "a tempo from Link does not mark the preset as changed");
+
+                // fuori dalla gamma: limitato qui, non ripubblicato (niente eco, niente gara)
+                peer.setSessionTempoAsPeer (20.0);
+                expect (waitFor ([&] { return approximatelyEqual (engine.getBpm(), 30.0); }, 3000), "20 BPM from Link is limited to 30 here");
+                waitFor ([] { return false; }, 500);
+                expect (std::abs (peer.getSessionTempo() - 20.0) < 0.01,
+                        "the received tempo is not published back (session " + String (peer.getSessionTempo(), 3) + ")");
+
+                engine.setBpm (125.0);
+                expect (waitFor ([&] { return std::abs (peer.getSessionTempo() - 125.0) < 0.01; }, 3000), "a BPM set here reaches the other app");
+
+                for (int t = 0; t < 3; ++t)
+                {
+                    if (t > 0)
+                        Thread::sleep (500);
+                    engine.tapTempo();
+                }
+                const double tapped = engine.getBpm();   // 500 ms + il tempo della chiamata: 118-120
+                expect (tapped >= 117.0 && tapped <= 121.0, "TAP: " + String (tapped, 1) + " BPM");
+                expect (waitFor ([&] { return std::abs (peer.getSessionTempo() - tapped) < 0.01; }, 3000), "TAP reaches the other app");
+
+                // preset: con il tempo si pubblica; senza, resta quello della sessione (non 120)
+                engine.setBpm (90.0);
+                expect (engine.savePreset (Engine::guitarChain, file), "preset with tempo saved");
+                peer.setSessionTempoAsPeer (140.0);
+                waitFor ([&] { return approximatelyEqual (engine.getBpm(), 140.0); }, 3000);
+                String errors;
+                expect (engine.loadPreset (Engine::guitarChain, file, errors) && approximatelyEqual (engine.getBpm(), 90.0), "preset tempo loaded");
+                expect (waitFor ([&] { return std::abs (peer.getSessionTempo() - 90.0) < 0.01; }, 3000), "preset tempo reaches the other app");
+
+                auto root = JSON::parse (file);
+                if (auto* object = root.getDynamicObject())
+                    object->removeProperty ("bpm");
+                file.replaceWithText (JSON::toString (root));
+                peer.setSessionTempoAsPeer (111.0);
+                waitFor ([&] { return approximatelyEqual (engine.getBpm(), 111.0); }, 3000);
+                expect (engine.loadPreset (Engine::guitarChain, file, errors) && approximatelyEqual (engine.getBpm(), 111.0),
+                        "a preset without tempo keeps the Link tempo (" + String (engine.getBpm(), 1) + ")");
+                file.deleteFile();
+
+                // DD-3 a 1/4 con una sinusoide: il tempo cambia mentre suona, nessun salto
+                const int ddSlot = 6;
+                expect (load (engine, ddSlot, "DD-3"), "DD-3 in slot 7");
+                if (auto* dd = engine.getSlotProcessor (ddSlot))
+                {
+                    setParameter (*dd, "Mode", 3.0f / 5.0f);
+                    setParameter (*dd, "F.Back", 0.0f);
+                    setParameter (*dd, "E.Level", 1.0f);
+                }
+
+                peer.setSessionTempoAsPeer (120.0);
+                waitFor ([&] { return approximatelyEqual (engine.getBpm(), 120.0); }, 3000);
+
+                int offset = 0;
+                const auto tone = [&offset] (int i) { return 0.125f * (float) std::sin (MathConstants<double>::twoPi * 220.0 * (offset + i) / sampleRate); };
+                const auto worstStep = [] (const AudioBuffer<float>& out)
+                {
+                    float worst = 0.0f;
+                    for (int i = 2; i < out.getNumSamples(); ++i)
+                        worst = jmax (worst, std::abs (out.getSample (0, i) - 2.0f * out.getSample (0, i - 1) + out.getSample (0, i - 2)));
+                    return worst;
+                };
+
+                const int chunk = blockSize * 375;   // 1 s
+                for (int k = 0; k < 2; ++k, offset += chunk)
+                    run (signals (chunk, tone, nullptr));   // eco a regime
+                const float steady = worstStep (run (signals (chunk, tone, nullptr)));
+                offset += chunk;
+
+                peer.setSessionTempoAsPeer (100.0);   // 500 -> 600 ms mentre suona
+                float during = 0.0f;
+                for (int k = 0; k < 40 && ! approximatelyEqual (engine.getBpm(), 100.0); ++k, offset += blockSize * 4)
+                {
+                    during = jmax (during, worstStep (run (signals (blockSize * 4, tone, nullptr))));
+                    pump (5);
+                }
+                expect (approximatelyEqual (engine.getBpm(), 100.0), "DD-3 got the new tempo");
+                during = jmax (during, worstStep (run (signals (chunk, tone, nullptr))));
+                offset += chunk;
+                expect (during < steady * 1.5f, "no click while the delay time follows the tempo (second difference "
+                                                    + String (during, 5) + " vs " + String (steady, 5) + " steady)");
+
+                engine.clearSlot (ddSlot);
+            }
+
+            engine.setLinkEnabled (false);
+            peer.setEnabled (false, 0.0);
+            expect (! engine.isLinkEnabled() && engine.getLinkPeers() == 0, "switched off");
+            engine.setBpm (120.0);
+            silence();
         }
 
         //==========================================================================

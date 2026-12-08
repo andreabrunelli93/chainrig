@@ -7,6 +7,7 @@
 #include <optional>
 #include "Tuner.h"
 #include "Recorder.h"
+#include "LinkSync.h"
 
 //==============================================================================
 /** Il motore: scheda audio, catena di plugin, pulsanti, MIDI, preset.
@@ -199,6 +200,17 @@ public:
     /** Tap tempo (touch o pedale MIDI): la media degli ultimi intervalli diventa il BPM.
         Come i pedali, non conta come modifica non salvata. */
     void tapTempo();
+
+    /** Ableton Link: tempo condiviso con altri programmi (impostazione "linkEnabled", spenta di base).
+        TAP, BPM a mano e BPM dei preset si pubblicano; un tempo che arriva da Link diventa il BPM
+        (come il TAP, non segna il preset come modificato) e non viene ripubblicato. */
+    static bool isLinkAvailable()                 { return LinkSync::isAvailable(); }
+    bool isLinkEnabled() const                    { return linkSync.isEnabled(); }
+    void setLinkEnabled (bool);
+    int getLinkPeers() const                      { return linkPeers; }
+
+    /** Thread dell'interfaccia (dal timer; pubblico per le prove): un tempo arrivato da Link, i peer. */
+    void pollLink();
     juce::String getCurrentPresetName (int chain) const;
 
     //==============================================================================
@@ -345,6 +357,8 @@ private:
 
     mutable juce::ApplicationProperties appProperties;
     TempoPlayHead playHead;                     // deve vivere più a lungo del grafo
+    LinkSync linkSync;                          // e più a lungo del callback (Recorder)
+    int linkPeers = 0;
     juce::AudioProcessorGraph graph;
     juce::AudioProcessorPlayer player;
     Recorder recorder { player };   // avvolge il player: è lui il callback della scheda audio

@@ -1369,6 +1369,20 @@ void MainComponent::paint (Graphics& g)
         }
     }
 
+    // Ableton Link acceso: LINK e il numero dei programmi collegati, accanto al TAP (dal vivo si vede se è agganciato)
+    if (engine.isLinkEnabled())
+    {
+        const int peers = engine.getLinkPeers();
+        const String text = "LINK " + String (peers);
+        g.setFont (Fonts::mono (12.0f));
+        const float width = GlyphArrangement::getStringWidth (g.getCurrentFont(), text) + 16.0f;
+        const auto badge = header.removeFromRight (width).withSizeKeepingCentre (width, 22.0f);
+        g.setColour (peers > 0 ? colours.accent : Palette::textDim);
+        g.drawRoundedRectangle (badge.reduced (0.5f), 4.0f, 1.0f);
+        g.drawText (text, badge, Justification::centred);
+        header.removeFromRight (14.0f);
+    }
+
     g.setColour (Palette::textDim);
     g.setFont (Fonts::mono (12.0f));
     g.drawText (String (active) + " on  " + String::fromUTF8 ("·") + "  " + String (bypassed) + " bypassed  " + String::fromUTF8 ("·") + "  "
@@ -1660,7 +1674,7 @@ void MainComponent::updateTooltips()
 
     tunerButton.setTooltip ("Tuner\nShows the tuner and mutes the output while it is open." + cc (engine.getTunerCC()));
     recButton.setTooltip ("Record\nRecords the output (guitar and voice) to a WAV file in your Downloads folder.");
-    tapButton.setTooltip ("Tap tempo\nTap a few times to set the tempo of synced delays. It is stored in the guitar preset when you save it."
+    tapButton.setTooltip ("Tap tempo\nTap a few times to set the tempo of synced delays. It is stored in the guitar preset when you save it. With LINK on (Settings) it is shared with other apps."
                           + cc (engine.getTapTempoCC()));
     editButton.setTooltip ("Edit footswitches\nTurn it on, then tap a footswitch to choose the slots it switches, "
                            "rename it, or make it a scene or a kill switch. Tap EDIT again when done.");
@@ -2373,7 +2387,7 @@ void MainComponent::showSetlistEditor (const File& existing)
 void MainComponent::showSettingsMenu()
 {
     enum { audioSettings = 1, pluginList, midiMomentary, midiAbsolute, fullScreen, quit,
-           checkUpdatesNow, autoUpdateCheck, donate, spillover, voiceOff, voiceMix, voiceSeparate,
+           checkUpdatesNow, autoUpdateCheck, donate, spillover, voiceOff, voiceMix, voiceSeparate, link,
            inputBase = 100, voiceInputBase = 200 };
 
     PopupMenu inputMenu;
@@ -2428,6 +2442,13 @@ void MainComponent::showSettingsMenu()
     menu.addSubMenu ("MIDI foot controller", midiMenu);
     menu.addItem (fullScreen, "Full screen", true, isFullScreen);
     menu.addItem (spillover, "Let delay and reverb tails ring out on preset change", true, engine.isSpilloverEnabled());
+    if (Engine::isLinkAvailable())
+    {
+        const int peers = engine.getLinkPeers();
+        menu.addItem (link, "LINK: share the tempo with other apps (Ableton Link)"
+                                + (engine.isLinkEnabled() ? String::fromUTF8 ("  ·  ") + String (peers) + (peers == 1 ? " app connected" : " apps connected") : String()),
+                      true, engine.isLinkEnabled());
+    }
     menu.addSeparator();
     menu.addItem (checkUpdatesNow, "Check for updates now");
     menu.addItem (autoUpdateCheck, "Check for updates at startup", true, engine.props().getBoolValue ("checkUpdates", true));
@@ -2448,6 +2469,7 @@ void MainComponent::showSettingsMenu()
             case midiAbsolute:  engine.setMidiMode (Engine::MidiMode::absolute); break;
             case fullScreen:    setFullScreen (! isFullScreen); break;
             case spillover:     engine.setSpilloverEnabled (! engine.isSpilloverEnabled()); break;
+            case link:          engine.setLinkEnabled (! engine.isLinkEnabled()); break;
             case checkUpdatesNow: checkForUpdates (true); break;
             case autoUpdateCheck:
                 engine.props().setValue ("checkUpdates", ! engine.props().getBoolValue ("checkUpdates", true));
