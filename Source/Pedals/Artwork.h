@@ -16,6 +16,10 @@ namespace Artwork
         std::vector<juce::Path> overs;   // di nuovo in inchiostro, sopra i tagli (ciò che sta davanti)
         std::vector<juce::Path> overCuts; // tagli sulle parti davanti
 
+        // colore di ogni parte piena, nell'ordine di `fills` (vuoto o mancante = l'inchiostro del pedale):
+        // per i disegni a colori, non incisi
+        std::vector<juce::Colour> fillColours;
+
         bool empty() const { return fills.empty(); }
     };
 
@@ -40,7 +44,9 @@ namespace Artwork
     Drawing octopus();            // polpo: otto braccia, le ottave (octaver)
     Drawing snail();              // chiocciola (swell lento)
     Drawing castleGate();         // porta del castello con la saracinesca (noise gate)
-    Drawing mountainSky();        // montagne sotto un cielo di stelle e la luna (riverbero)
+    Drawing mountainSky();
+    Drawing octaveAurora();
+    Drawing pixelRainbow();       // arcobaleno a quadretti con alcuni blocchi spostati, come un'immagine che si rompe (glitch)       // onde sovrapposte che salgono di ottava in ottava verso le stelle (shimmer)        // montagne sotto un cielo di stelle e la luna (riverbero)
     Drawing diamondEchoes();      // diamante con le copie che sfumano (delay analogico)
     Drawing pixelBounce();        // campioni di un'onda e delle sue ripetizioni (delay digitale)
     Drawing fuzzyEarmuffs();      // paraorecchie di pelo con l'archetto (fuzz)
@@ -51,6 +57,7 @@ namespace Artwork
     Drawing tulipRow();           // sette tulipani di altezze diverse (equalizzatore grafico)
     Drawing jetContrail();        // aereo a reazione con la scia a spirale (flanger)
     Drawing tunedWave();          // diapason e un'onda che si raddrizza sulla nota (correzione dell'intonazione)
+    Drawing harmonyStack();       // quattro note impilate su un pentagramma, un accordo che canta (armonizzatore)
     Drawing twinNotes();          // due crome, una dietro l'altra come un doppio (doppiatore per la voce)
     Drawing vintageMic();         // microfono d'epoca a capsula nella forcella, con le onde della voce (canale per la voce)
     Drawing singingBird();        // uccello che canta con il becco aperto e le onde della voce (filtro a inviluppo)       // galassia a spirale con due bracci e stelle (phaser)         // luna piena con i crateri che piange e urla, onde del suono (wah)

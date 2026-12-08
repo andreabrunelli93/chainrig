@@ -73,6 +73,7 @@ juce_add_gui_app(ChainRig
 
 target_sources(ChainRig PRIVATE
     Source/Main.cpp
+    Source/MacActivity.h
     Source/Engine.cpp
     Source/MainComponent.cpp
     Source/Look.cpp
@@ -91,6 +92,10 @@ target_sources(ChainRig PRIVATE
     Source/Pedals/NoiseGate.h
     Source/Pedals/AlgorithmicReverb.cpp
     Source/Pedals/AlgorithmicReverb.h
+    Source/Pedals/ShimmerReverb.cpp
+    Source/Pedals/ShimmerReverb.h
+    Source/Pedals/RainbowConsole.cpp
+    Source/Pedals/RainbowConsole.h
     Source/Pedals/ReverbEngine.h
     Source/Pedals/AnalogDelay.cpp
     Source/Pedals/AnalogDelay.h
@@ -112,10 +117,13 @@ target_sources(ChainRig PRIVATE
     Source/Pedals/VocalStrip.cpp
     Source/Pedals/VocalDoubler.cpp
     Source/Pedals/PitchCorrector.cpp
+    Source/Pedals/VocalHarmonizer.cpp
     Source/Pedals/GraphicEqualizer.h
     Source/Pedals/VocalStrip.h
     Source/Pedals/VocalDoubler.h
     Source/Pedals/PitchCorrector.h
+    Source/Pedals/VocalHarmonizer.h
+    Source/Pedals/VoicePitch.h
     Source/Pedals/Ducker.h
     Source/Pedals/BbdFlanger.cpp
     Source/Pedals/BbdFlanger.h
@@ -171,6 +179,10 @@ target_sources(ChainRig PRIVATE
     Source/Paths.h
     Source/UpdateChecker.h)
 
+if(APPLE)
+    target_sources(ChainRig PRIVATE Source/MacActivity.mm)   # App Nap (MacActivity.h)
+endif()
+
 target_compile_definitions(ChainRig PRIVATE
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
@@ -216,6 +228,7 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/VocalStrip.cpp
         Source/Pedals/VocalDoubler.cpp
         Source/Pedals/PitchCorrector.cpp
+        Source/Pedals/VocalHarmonizer.cpp
         Source/Pedals/BbdFlanger.cpp
         Source/Pedals/OpAmpOverdrive.cpp
         Source/Pedals/OtaCompressor.cpp
@@ -233,6 +246,8 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/AutoSwell.cpp
         Source/Pedals/NoiseGate.cpp
         Source/Pedals/AlgorithmicReverb.cpp
+        Source/Pedals/ShimmerReverb.cpp
+        Source/Pedals/RainbowConsole.cpp
         Source/Pedals/AnalogDelay.cpp
         Source/Pedals/DigitalDelay.cpp
         Source/Pedals/VcaCompressor.cpp)
@@ -294,6 +309,7 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/VocalStrip.cpp
         Source/Pedals/VocalDoubler.cpp
         Source/Pedals/PitchCorrector.cpp
+        Source/Pedals/VocalHarmonizer.cpp
         Source/Pedals/BbdFlanger.cpp
         Source/Pedals/OpAmpOverdrive.cpp
         Source/Pedals/OtaCompressor.cpp
@@ -311,6 +327,8 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/AutoSwell.cpp
         Source/Pedals/NoiseGate.cpp
         Source/Pedals/AlgorithmicReverb.cpp
+        Source/Pedals/ShimmerReverb.cpp
+        Source/Pedals/RainbowConsole.cpp
         Source/Pedals/AnalogDelay.cpp
         Source/Pedals/DigitalDelay.cpp
         Source/Pedals/VcaCompressor.cpp)
@@ -431,8 +449,11 @@ if(CHAINRIG_PLUGINS)
     chainrig_add_pedal_plugin(ChainRigDD3          DigitalDelay      DDL1 "DD-3"               Delay         dd3)
     chainrig_add_pedal_plugin(ChainRigVocalTune    PitchCorrector    PTC1 "Vocal Tune"         "Pitch Shift" vocaltune)
     chainrig_add_pedal_plugin(ChainRigVocalDoubler VocalDoubler      DBL1 "Vocal Doubler"      Fx            vocaldoubler)
+    chainrig_add_pedal_plugin(ChainRigHarmonizer   VocalHarmonizer   HRM1 "Vocal Harmonizer"   "Pitch Shift" vocalharmonizer)
     chainrig_add_pedal_plugin(ChainRigVocalStrip   VocalStrip        VOX1 "Vocal Strip"        EQ            vocalstrip)
     chainrig_add_pedal_plugin(ChainRigHugeSky      AlgorithmicReverb REV1 "HugeSky"            Reverb        hugesky)
+    chainrig_add_pedal_plugin(ChainRigShimmer      ShimmerReverb     SHM1 "Shimmer MoonShine"  Reverb        shimmer)
+    chainrig_add_pedal_plugin(ChainRigRainbow      RainbowConsole    GLT1 "Rainbow Console"    Fx            rainbowconsole)
 
     # ogni pedale dell'elenco (Pedals.cpp) deve avere il suo plugin qui sopra
     file(READ Source/Pedals/Pedals.cpp CHAINRIG_PEDALS_LIST)

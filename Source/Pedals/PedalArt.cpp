@@ -366,9 +366,11 @@ namespace
             g.setColour (Colours::white.withAlpha (0.3f));
             for (auto& part : look.emblem.fills)
                 g.fillPath (part, fitted.translated (0.0f, 1.2f));
-            g.setColour (look.ink);
-            for (auto& part : look.emblem.fills)
-                g.fillPath (part, fitted);
+            for (size_t i = 0; i < look.emblem.fills.size(); ++i)
+            {
+                g.setColour (i < look.emblem.fillColours.size() ? look.emblem.fillColours[i] : look.ink);
+                g.fillPath (look.emblem.fills[i], fitted);
+            }
             g.setColour (look.enclosureTop.interpolatedWith (look.enclosureBottom, 0.5f));
             for (auto& part : look.emblem.cuts)
                 g.fillPath (part, fitted);
@@ -557,7 +559,7 @@ juce::Rectangle<float> PedalArt::fit (juce::Rectangle<float> area)
 }
 
 //==============================================================================
-Image PedalArt::renderEnclosure (const PedalProcessor& pedal, float pixelsPerUnit)
+Image PedalArt::renderEnclosure (const PedalProcessor& pedal, float pixelsPerUnit, bool withFootswitch)
 {
     const int w = jmax (1, roundToInt (width * pixelsPerUnit)), h = jmax (1, roundToInt (height * pixelsPerUnit));
     const auto& look = pedal.getInfo().look;
@@ -591,12 +593,15 @@ Image PedalArt::renderEnclosure (const PedalProcessor& pedal, float pixelsPerUni
 
     // l'interruttore a pedale è cromato: sopra l'usura, non si consuma
     g.addTransform (scale);
-    paintFootswitch (g, l.footswitch);
+    if (withFootswitch)
+        paintFootswitch (g, l.footswitch);
     return enclosure;
 }
 
-void PedalArt::drawKnob (Graphics& g, juce::Rectangle<float> knob, float position01, const PedalProcessor::Look& look)
+void PedalArt::drawKnob (Graphics& g, juce::Rectangle<float> knob, float position01, const PedalProcessor::Look& look,
+                         int knobIndex)
 {
+    const auto colour = look.knobColour (knobIndex);
     const float size = knob.getWidth();
     const auto c = knob.getCentre();
     const float angle = startAngle + jlimit (0.0f, 1.0f, position01) * (endAngle - startAngle);
@@ -604,13 +609,13 @@ void PedalArt::drawKnob (Graphics& g, juce::Rectangle<float> knob, float positio
     g.setColour (Colours::black.withAlpha (0.35f));
     g.fillEllipse (knob.translated (0.0f, size * 0.05f).expanded (1.0f));
 
-    g.setGradientFill (ColourGradient (look.knob.brighter (0.35f), c.x, knob.getY(),
-                                       look.knob.darker (0.6f), c.x, knob.getBottom(), false));
+    g.setGradientFill (ColourGradient (colour.brighter (0.35f), c.x, knob.getY(),
+                                       colour.darker (0.6f), c.x, knob.getBottom(), false));
     g.fillEllipse (knob);
 
     const auto face = knob.reduced (size * 0.1f);
-    g.setGradientFill (ColourGradient (look.knob.brighter (0.55f), face.getX() + face.getWidth() * 0.3f, face.getY(),
-                                       look.knob, face.getCentreX(), face.getBottom(), true));
+    g.setGradientFill (ColourGradient (colour.brighter (0.55f), face.getX() + face.getWidth() * 0.3f, face.getY(),
+                                       colour, face.getCentreX(), face.getBottom(), true));
     g.fillEllipse (face);
     g.setColour (Colours::black.withAlpha (0.5f));
     g.drawEllipse (face, jmax (0.5f, size * 0.01f));
@@ -660,7 +665,7 @@ void PedalArt::drawThumbnail (Graphics& g, const PedalProcessor& pedal, const Im
     for (size_t i = 0; i < l.knobs.size(); ++i)
     {
         const auto& range = pedal.getKnobs()[(int) i]->range;
-        drawKnob (g, l.knobs[i], range.convertTo0to1 (pedal.getKnobDisplayValue ((int) i)), look);
+        drawKnob (g, l.knobs[i], range.convertTo0to1 (pedal.getKnobDisplayValue ((int) i)), look, (int) i);
     }
     for (size_t i = 0; i < l.faders.size(); ++i)
     {

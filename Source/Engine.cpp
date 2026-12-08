@@ -608,7 +608,7 @@ String Engine::getButtonDisplayName (int index) const
 
     const auto& button = buttons[(size_t) index];
 
-    if (button.mode != ButtonMode::toggle)
+    if (button.mode != ButtonMode::toggle && button.mode != ButtonMode::hold)
         return button.label;
 
     auto sorted = button.slots;
@@ -936,7 +936,16 @@ void Engine::updateBypassStates()
         if (const auto& s = slots[(size_t) i]; s.node.has_value())
             if (auto* node = graph.getNodeForId (*s.node))
             {
-                const bool shouldBypass = ! isSlotActive (i);
+                // HOLD su un pedale che sa farlo: mai in bypass, il pedale riceve premuto/rilasciato
+                auto* pedal = dynamic_cast<PedalProcessor*> (node->getProcessor());
+                bool onHold = false;
+                for (const auto& b : buttons)
+                    onHold = onHold || (b.mode == ButtonMode::hold && b.slots.contains (i));
+                const bool soft = pedal != nullptr && pedal->supportsHold() && onHold && ! s.userBypassed;
+                if (pedal != nullptr)
+                    pedal->holdState = soft ? (isSlotActive (i) ? 2 : 1) : 0;
+
+                const bool shouldBypass = soft ? false : ! isSlotActive (i);
                 if (node->userRequestedBypass() != shouldBypass)
                     node->setBypassed (shouldBypass);
 
@@ -1135,7 +1144,7 @@ void Engine::setSlotUserBypass (int slot, bool bypassed)
 bool Engine::isSlotControlledByButton (int slot) const
 {
     for (const auto& b : buttons)
-        if (b.mode == ButtonMode::toggle && b.slots.contains (slot))
+        if ((b.mode == ButtonMode::toggle || b.mode == ButtonMode::hold) && b.slots.contains (slot))
             return true;
     return false;
 }
@@ -1150,7 +1159,7 @@ bool Engine::isSlotActive (int slot) const
 
     // Controllato da uno o più pulsanti: suona se almeno uno è acceso
     for (const auto& b : buttons)
-        if (b.mode == ButtonMode::toggle && b.active && b.slots.contains (slot))
+        if ((b.mode == ButtonMode::toggle || b.mode == ButtonMode::hold) && b.active && b.slots.contains (slot))
             return true;
 
     return false;
@@ -1167,8 +1176,8 @@ void Engine::toggleButton (int index)
     if (! isPositiveAndBelow (index, totalButtons))
         return;
 
-    if (buttons[(size_t) index].mode == ButtonMode::kill)
-        return;                // il kill si comanda solo con pressione e rilascio: un tocco non deve lasciare muto
+    if (buttons[(size_t) index].mode == ButtonMode::kill || buttons[(size_t) index].mode == ButtonMode::hold)
+        return;                // kill e hold si comandano solo con pressione e rilascio: un tocco non deve restare acceso
     if (buttons[(size_t) index].mode == ButtonMode::scene)
         recallScene (index);   // una scena si richiama sempre, non si "spegne"
     else
@@ -1197,7 +1206,8 @@ void Engine::setButtonActive (int index, bool active)
 
     buttons[(size_t) index].active = active;
     updateBypassStates();
-    recoveryPending = true;
+    if (buttons[(size_t) index].mode != ButtonMode::hold)
+        recoveryPending = true;   // un pedale tenuto premuto non è uno stato da recuperare
     sendChangeMessage();
 }
 
@@ -1225,7 +1235,7 @@ void Engine::setButtonMode (int index, ButtonMode mode)
     b.active = false;
 
     // le etichette automatiche del modo precedente tornano quella predefinita del pedale
-    if (b.label.startsWith ("SCENE ") || b.label == "KILL")
+    if (b.label.startsWith ("SCENE ") || b.label == "KILL" || b.label == "HOLD")
         b.label = defaultButtonLabel (index);
 
     if (mode == ButtonMode::scene)
@@ -1240,6 +1250,11 @@ void Engine::setButtonMode (int index, ButtonMode mode)
         b.slots.clear();   // non accende né spegne posti
         if (b.label == defaultButtonLabel (index))
             b.label = "KILL";
+    }
+    else if (mode == ButtonMode::hold)
+    {
+        if (b.label == defaultButtonLabel (index))
+            b.label = "HOLD";   // i posti restano: un pedale HOLD li suona finché è premuto
     }
 
     refreshKillState();
@@ -1383,10 +1398,22 @@ void Engine::timerCallback()
         enableAllMidiInputs();
 }
 
+// Ritardo tra l'arrivo di un messaggio MIDI e il thread dell'interfaccia (App Nap, interfaccia occupata).
+// Sempre nel registro sopra 50 ms; tutti con CHAINRIG_MIDI_DELAY_LOG=1 (per le prove).
+static void noteMidiDelay (double receivedAtMs)
+{
+    static const bool logAll = SystemStats::getEnvironmentVariable ("CHAINRIG_MIDI_DELAY_LOG", {}) == "1";
+    const double delayMs = Time::getMillisecondCounterHiRes() - receivedAtMs;
+
+    if (logAll || delayMs > 50.0)
+        PluginScanner::log ("MIDI  delay " + String (delayMs, 2) + " ms");
+}
+
 void Engine::handleIncomingMidiMessage (MidiInput*, const MidiMessage& message)
 {
     // Thread MIDI: non toccare nulla qui, passa al thread dell'interfaccia
     WeakReference<Engine> weakThis (this);
+    const double receivedAtMs = Time::getMillisecondCounterHiRes();
 
     if (message.isController())
     {
@@ -1405,8 +1432,10 @@ void Engine::handleIncomingMidiMessage (MidiInput*, const MidiMessage& message)
             return;
         }
 
-        MessageManager::callAsync ([weakThis, cc, value]
+        MessageManager::callAsync ([weakThis, cc, value, receivedAtMs]
         {
+            noteMidiDelay (receivedAtMs);
+
             if (auto* self = weakThis.get())
                 self->handleControllerOnMessageThread (cc, value);
         });
@@ -1415,8 +1444,10 @@ void Engine::handleIncomingMidiMessage (MidiInput*, const MidiMessage& message)
     {
         const int program = message.getProgramChangeNumber();
 
-        MessageManager::callAsync ([weakThis, program]
+        MessageManager::callAsync ([weakThis, program, receivedAtMs]
         {
+            noteMidiDelay (receivedAtMs);
+
             if (auto* self = weakThis.get())
             {
                 if (self->isSetlistActive())   // in scaletta: Program Change = numero della canzone
@@ -1454,8 +1485,8 @@ void Engine::handleControllerOnMessageThread (int cc, int value)
     for (int i = 0; i < totalButtons; ++i)
         if (cc == getButtonCC (i))
         {
-            if (buttons[(size_t) i].mode == ButtonMode::kill)
-                setButtonActive (i, pressed);   // sempre momentaneo: muto finché il pedale è giù
+            if (buttons[(size_t) i].mode == ButtonMode::kill || buttons[(size_t) i].mode == ButtonMode::hold)
+                setButtonActive (i, pressed);   // sempre momentaneo: muto (kill) o acceso (hold) finché il pedale è giù
             else
                 apply (buttons[(size_t) i].active, [this, i] (bool on) { setButtonActive (i, on); });
         }
@@ -1891,6 +1922,118 @@ File Engine::getPresetFileByName (int chain, const String& name) const
     return getPresetFolder (chain).getChildFile (File::createLegalFileName (name) + presetExtension);
 }
 
+namespace
+{
+    // nome valido per un file di preset nella cartella della catena, o un errore
+    bool checkPresetName (const File& folder, const String& newName, const char* extension, File& target, String& error,
+                          const File& renaming = {})
+    {
+        const auto legal = File::createLegalFileName (newName.trim());
+        if (legal.isEmpty())
+        {
+            error = "The name is empty.";
+            return false;
+        }
+
+        target = folder.getChildFile (legal + extension);
+        // cambiare solo maiuscole e minuscole: su macOS e Windows il file "esiste già" (è lui)
+        const bool sameFile = renaming != File() && target.getFullPathName().equalsIgnoreCase (renaming.getFullPathName());
+        if (renaming != File() && target.getFullPathName() == renaming.getFullPathName())
+        {
+            error = "The name is the same.";
+            return false;
+        }
+        if (target.exists() && ! sameFile)
+        {
+            error = "A preset called \"" + legal + "\" already exists.";
+            return false;
+        }
+        return true;
+    }
+}
+
+bool Engine::renamePreset (int chain, const String& newName, String& error)
+{
+    auto& state = chains[(size_t) chain];
+    const auto oldFile = state.presetFile;
+
+    if (! oldFile.existsAsFile())
+    {
+        error = "This preset has not been saved yet: use Save as.";
+        return false;
+    }
+
+    File target;
+    if (! checkPresetName (oldFile.getParentDirectory(), newName, presetExtension, target, error, oldFile))
+        return false;
+
+    if (! oldFile.moveFileTo (target))
+    {
+        error = "Could not rename " + oldFile.getFileName() + ".";
+        return false;
+    }
+
+    const auto oldName = oldFile.getFileNameWithoutExtension();
+    const auto name = target.getFileNameWithoutExtension();
+    state.presetFile = target;
+    props().setValue (chain == guitarChain ? "lastPreset" : "lastVoicePreset", target.getFullPathName());
+    props().saveIfNeeded();
+    recoveryPending = true;   // il recupero deve puntare al file nuovo
+
+    // le scalette riferiscono i preset per nome: tutte, anche quelle non aperte
+    for (const auto& file : getSetlistFiles())
+    {
+        auto entries = readSetlist (file);
+        bool changed = false;
+
+        for (auto& e : entries)
+        {
+            auto& field = chain == guitarChain ? e.preset : e.voicePreset;
+            if (field == oldName)
+            {
+                field = name;
+                changed = true;
+            }
+        }
+
+        if (changed)
+        {
+            writeSetlistFile (file, entries);
+            if (file == currentSetlistFile)
+                setlist = entries;   // stessa posizione: cambia solo il nome
+        }
+    }
+
+    PluginScanner::log ("PRESET renamed: " + oldName + " -> " + name);
+    sendChangeMessage();
+    return true;
+}
+
+bool Engine::duplicatePreset (int chain, const String& newName, String& error)
+{
+    const auto source = chains[(size_t) chain].presetFile;
+
+    if (! source.existsAsFile())
+    {
+        error = "This preset has not been saved yet: use Save as.";
+        return false;
+    }
+
+    File target;
+    if (! checkPresetName (source.getParentDirectory(), newName, presetExtension, target, error))
+        return false;
+
+    if (! source.copyFileTo (target))
+    {
+        error = "Could not copy " + source.getFileName() + ".";
+        return false;
+    }
+
+    PluginScanner::log ("PRESET duplicated: " + source.getFileNameWithoutExtension() + " -> " + target.getFileNameWithoutExtension());
+    sendChangeMessage();
+    return true;
+}
+
 //==============================================================================
 File Engine::getSetlistFolder() const
 {
@@ -1919,10 +2062,8 @@ Array<Engine::SetlistEntry> Engine::readSetlist (const File& file)
     return entries;
 }
 
-bool Engine::saveSetlist (const File& fileIn, const Array<SetlistEntry>& entries)
+bool Engine::writeSetlistFile (const File& file, const Array<SetlistEntry>& entries)
 {
-    const auto file = fileIn.withFileExtension (setlistExtension);
-
     Array<var> songs;
     for (const auto& e : entries)
     {
@@ -1938,7 +2079,14 @@ bool Engine::saveSetlist (const File& fileIn, const Array<SetlistEntry>& entries
     root->setProperty ("version", 1);
     root->setProperty ("songs", songs);
 
-    if (! file.replaceWithText (JSON::toString (var (root.get()))))
+    return file.replaceWithText (JSON::toString (var (root.get())));
+}
+
+bool Engine::saveSetlist (const File& fileIn, const Array<SetlistEntry>& entries)
+{
+    const auto file = fileIn.withFileExtension (setlistExtension);
+
+    if (! writeSetlistFile (file, entries))
         return false;
 
     // se è la scaletta in uso (o una nuova), diventa quella attiva restando sulla canzone attuale
@@ -2106,7 +2254,8 @@ var Engine::createPresetState (int chain) const
         for (auto s : b.slots)
             controlled.add (s - base);
         buttonObj->setProperty ("slots", controlled);
-        buttonObj->setProperty ("mode", b.mode == ButtonMode::scene ? "scene" : (b.mode == ButtonMode::kill ? "kill" : "switch"));
+        buttonObj->setProperty ("mode", b.mode == ButtonMode::scene ? "scene" : (b.mode == ButtonMode::kill ? "kill"
+                                      : (b.mode == ButtonMode::hold ? "hold" : "switch")));
 
         Array<var> sceneOn;
         for (auto s : b.sceneOn)
@@ -2343,11 +2492,12 @@ bool Engine::loadPresetState (int chain, const var& root, String& errors, const 
             button.slots.clear();
             button.sceneOn.clear();
             const auto mode = b["mode"].toString();
-            button.mode = mode == "scene" ? ButtonMode::scene : (mode == "kill" ? ButtonMode::kill : ButtonMode::toggle);
+            button.mode = mode == "scene" ? ButtonMode::scene : (mode == "kill" ? ButtonMode::kill
+                        : (mode == "hold" ? ButtonMode::hold : ButtonMode::toggle));
             if (button.mode == ButtonMode::kill && chain != guitarChain)
                 button.mode = ButtonMode::toggle;   // il kill è solo della chitarra
-            if (button.mode == ButtonMode::kill)
-                button.active = false;   // un preset non parte mai muto
+            if (button.mode == ButtonMode::kill || button.mode == ButtonMode::hold)
+                button.active = false;   // un preset non parte mai muto né con un pedale HOLD premuto
 
             if (const auto* controlled = b["slots"].getArray())
                 for (const auto& s : *controlled)

@@ -61,6 +61,24 @@ BuiltInParameter* PedalProcessor::addFader (const String& id, const String& name
     return p;
 }
 
+BuiltInParameter* PedalProcessor::addPanelKnob (const String& id, const String& name, float defaultValue, int group)
+{
+    auto* p = new BuiltInParameter (id, name, { 0.0f, 10.0f, 0.01f }, defaultValue, {});
+    addHostedParameter (std::unique_ptr<HostedParameter> (p));
+    panel.push_back ({ p, {}, group });
+    return p;
+}
+
+BuiltInParameter* PedalProcessor::addPanelSelector (const String& id, const String& name, const StringArray& choices,
+                                                    int defaultIndex, int group)
+{
+    jassert (choices.size() > 1);
+    auto* p = new BuiltInParameter (id, name, { 0.0f, (float) (choices.size() - 1), 1.0f }, (float) defaultIndex, {});
+    addHostedParameter (std::unique_ptr<HostedParameter> (p));
+    panel.push_back ({ p, choices, group });
+    return p;
+}
+
 Array<BuiltInParameter*> PedalProcessor::getControls() const
 {
     auto all = knobs;
@@ -68,7 +86,67 @@ Array<BuiltInParameter*> PedalProcessor::getControls() const
     all.addArray (switches);
     for (auto& s : selectors)
         all.add (s.parameter);
+    for (auto& c : panel)
+        all.add (c.parameter);
     return all;
+}
+
+namespace
+{
+    const float* presetValue (const PedalProcessor::FactoryPreset& preset, const String& id)
+    {
+        for (auto& v : preset.values)
+            if (v.first == id)
+                return &v.second;
+        return nullptr;
+    }
+}
+
+void PedalProcessor::applyFactoryPreset (int index)
+{
+    const auto& presets = getFactoryPresets();
+    if (! isPositiveAndBelow (index, (int) presets.size()))
+        return;
+
+    const auto& preset = presets[(size_t) index];
+    for (auto* p : getControls())
+    {
+        const auto id = p->getParameterID();
+        if (keepsOnPreset (id))
+            continue;
+        const auto* v = presetValue (preset, id);
+        const float target = v != nullptr ? *v : p->getDefaultRealValue();
+        if (approximatelyEqual (p->get(), target))
+            continue;
+        p->beginChangeGesture();
+        p->set (target);
+        p->endChangeGesture();
+    }
+}
+
+int PedalProcessor::findFactoryPreset() const
+{
+    const auto& presets = getFactoryPresets();
+    const auto controls = getControls();
+    for (int i = 0; i < (int) presets.size(); ++i)
+    {
+        bool same = true;
+        for (auto* p : controls)
+        {
+            const auto id = p->getParameterID();
+            if (keepsOnPreset (id))
+                continue;
+            const auto* v = presetValue (presets[(size_t) i], id);
+            if (std::abs (p->get() - (v != nullptr ? *v : p->getDefaultRealValue())) > 0.05f)
+            {
+                same = false;
+                break;
+            }
+        }
+        if (same)
+            return i;
+    }
+    return -1;
 }
 
 bool PedalProcessor::isBusesLayoutSupported (const BusesLayout& layout) const
@@ -136,6 +214,11 @@ void PedalProcessor::getStateInformation (MemoryBlock& dest)
         xml.setAttribute (sw->getParameterID(), sw->isOn());
     for (auto& s : selectors)
         xml.setAttribute (s.parameter->getParameterID(), s.getIndex());
+    for (auto& c : panel)
+        if (c.isSelector())
+            xml.setAttribute (c.parameter->getParameterID(), c.getIndex());
+        else
+            xml.setAttribute (c.parameter->getParameterID(), (double) c.parameter->get());
     copyXmlToBinary (xml, dest);
 }
 
@@ -155,4 +238,6 @@ void PedalProcessor::setStateInformation (const void* data, int size)
     for (auto& s : selectors)
         s.parameter->set ((float) xml->getIntAttribute (s.parameter->getParameterID(),
                                                         roundToInt (s.parameter->getDefaultRealValue())));
+    for (auto& c : panel)
+        c.parameter->set ((float) xml->getDoubleAttribute (c.parameter->getParameterID(), c.parameter->getDefaultRealValue()));
 }

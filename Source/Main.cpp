@@ -1,5 +1,6 @@
 #include "MainComponent.h"
 #include "PluginScanner.h"
+#include "MacActivity.h"
 
 using namespace juce;
 
@@ -59,8 +60,16 @@ public:
             return;
         }
 
+       #if JUCE_MAC
+        MacActivity::beginLiveActivity();   // niente App Nap: i comandi MIDI non aspettano a finestra nascosta
+       #endif
+
         engine = std::make_unique<Engine>();
         mainWindow = std::make_unique<MainWindow> (*engine);
+
+        // Prove: nasconde l'app dopo l'avvio (come quando un'altra app a tutto schermo sta davanti)
+        if (SystemStats::getEnvironmentVariable ("CHAINRIG_HIDE", {}) == "1")
+            Timer::callAfterDelay (1500, [] { Process::hide(); });
     }
 
     void shutdown() override

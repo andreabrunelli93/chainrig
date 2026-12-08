@@ -1,6 +1,7 @@
 #pragma once
 
 #include "PedalProcessor.h"
+#include "VoicePitch.h"
 
 //==============================================================================
 /** Correzione dell'intonazione dal vivo, leggera (progetto originale; il riferimento è il genere dei
@@ -33,14 +34,7 @@ protected:
     void processCircuit (float* samples, int n) override;
 
 private:
-    struct Biquad
-    {
-        double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, z1 = 0, z2 = 0;
-        double process (double x) noexcept { const double y = b0 * x + z1; z1 = b1 * x - a1 * y + z2; z2 = b2 * x - a2 * y; return y; }
-        void reset() noexcept { z1 = z2 = 0; }
-    };
-
-    void analyse();                                  // YIN sull'ultima finestra sottocampionata
+    void updateTarget();                             // dopo ogni analisi del rilevatore
     double nearestAllowed (double midi) const;       // nota della scala più vicina
     double readTap (double delay) const noexcept;
     double refineJump (double fromDelay, double jump) const noexcept;
@@ -50,22 +44,9 @@ private:
     BuiltInParameter* key = nullptr;
     BuiltInParameter* scale = nullptr;
 
-    double sampleRate = 48000.0, analysisRate = 24000.0;
-    int decimation = 2, decimationPhase = 0;
-    Biquad antiAlias[2];
-
-    // rilevatore
-    std::vector<float> history, window, diff;
-    int historyMask = 0, historyWrite = 0, windowLength = 0, minTau = 0, maxTau = 0, hop = 0, untilAnalysis = 0;
-    double recent[3] {};
-    int recentCount = 0;
-    bool voiced = false;
-    int unvoicedHops = 0;
-    double periodSamples = 0.0;          // periodo dell'ultima nota intonata, a piena frequenza
-    double smoothedMidi = 0.0, targetMidi = -1.0, desired = 0.0;
-    std::vector<double> averageRing;     // altezze delle ultime analisi (un periodo di vibrato)
-    int averagePos = 0, averageCount = 1;
-    double averageSum = 0.0;
+    double sampleRate = 48000.0;
+    VoicePitch pitch;
+    double targetMidi = -1.0, desired = 0.0;
 
     // correzione (semitoni) e spostamento
     double correction = 0.0;
@@ -76,5 +57,5 @@ private:
 
     // per le prove
     double latencyMin = 1e9, latencyMax = 0.0, latencySum = 0.0, maxCorrection = 0.0;
-    juce::int64 latencyCount = 0, analyses = 0, voicedAnalyses = 0, splices = 0;
+    juce::int64 latencyCount = 0, splices = 0;
 };

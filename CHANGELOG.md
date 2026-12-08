@@ -8,12 +8,20 @@ All notable changes to ChainRig. Versions follow [semantic versioning](https://s
 - Voice board: a second chain for a microphone on another input, with its own 10 slots, 4 footswitches, input gain and MUTE, and its own presets (`Documents/ChainRig/Voice Presets`). **GUITAR | VOICE** in the top bar (where TAP was) switches the screen; both always play. The voice is off until you pick its input in **Settings → Voice input**, and goes mixed on outputs 1-2 or alone on 3-4 (**Settings → Voice output**). Tuner and kill act on the guitar only; REC records the whole mix. Setlist songs can also pick a voice preset. Voice footswitches, MUTE and preset changes can be mapped to MIDI CCs in the settings file.
 - Vocal Tune: light live pitch correction for the voice (Speed, Amount, Key, Scale) that keeps vibrato and adds only a few milliseconds of delay, under **Built-in effects → Voice**.
 - Vocal Doubler: double tracker for the voice with Double, Detune, Time and Width, under **Built-in effects → Voice**.
+- Vocal Harmonizer: up to four harmony voices for the voice board, under **Built-in effects → Voice**. The harmonies follow the key and scale, or the chords you play on the guitar; **Learn the key from the guitar** listens while you play and sets Key and Scale. Each voice has its own interval, level, pan, detune, delay and formant; Tight, Humanize, Dry and Harmony are global. On a footswitch in **hold** mode the harmonies freeze into a pad while the voice carries on.
+- Factory presets for built-in pedals: a **Preset** selector in the pedal window, where the footswitch was drawn (it did nothing there). Arrows step through the presets, the middle opens the list, and it shows "Edited" once you turn a knob. In the AU/VST3 plugins they are the plugin's presets in the DAW. Vocal Harmonizer comes with ten: Third & Fifth, Close Third, Low Third, Falsetto Octave, Octave Down, Open Fifths, Wide Doubles, Cabin Choir, Prism Stack, Distant Choir. They leave Key, Scale and Mode as they are.
+- Presets: **Rename...** and **Duplicate...** in the preset menu, for both boards. A renamed preset stays selected and setlists that use it follow the new name.
+- Rainbow Console: glitch pedal with bit crusher, stutter, reverse and tape faults in time with the preset BPM, under **Built-in effects → Glitch**.
+- Hold mode for footswitches: the assigned slots play only while the footswitch is held (touch or MIDI). Rainbow Console glitches on every slice while held and fades back to clean on release.
+- Shimmer MoonShine: reverb with a pitch shifter in its feedback loop (+Oct, +5th, +Oct +5th, -Oct), under **Built-in effects → Reverb**.
 - Duck knob on DD-3 and HugeSky: the echoes or the reverb step back while you sing or play and come back in the pauses. At 0 (default) nothing changes.
 - Double-click a slot (with a mouse) to open its plugin editor. A single click still opens the slot menu; with touch the menu opens right away as before.
 - Hints: hold the mouse over buttons, slots, footswitches and meters to see what they do and their MIDI CC.
 - Vocal Strip: channel strip for the voice board with Low Cut, a one-knob compressor, De-Ess and a four-band EQ (Low, Mid Freq, Mid, Presence, Air), under **Built-in effects → Voice**.
 
 ### Changed
+- macOS: ChainRig tells the system it is a live audio app, so App Nap never slows down MIDI commands while its window is hidden (for example behind another full-screen app), and the Mac does not go to sleep while it is open. The screen can still turn off.
+- MIDI commands that take more than 50 ms to be handled are written to `scan.log` (`MIDI  delay`).
 - The NAM slot's file browser opens in the last folder you picked a capture or IR from (remembered across restarts), instead of your home folder.
 - Footswitches with no slots assigned show their label dimmed and "tap EDIT to assign".
 - TAP moved above the board, next to the chain summary.

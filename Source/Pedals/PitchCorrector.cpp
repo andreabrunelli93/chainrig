@@ -5,20 +5,8 @@ using namespace juce;
 namespace
 {
     // Scelte dichiarate (nessun riferimento pubblicato da copiare)
-    constexpr double analysisTargetRate = 24000.0;          // copia sottocampionata per YIN
-    constexpr double detectorLowPassHz = 1500.0;            // le fondamentali della voce stanno sotto
-    constexpr double windowS = 0.020, hopS = 0.005;
-    constexpr double minHz = 70.0, maxHz = 1100.0;
-    constexpr double yinThreshold = 0.15;
-    constexpr double gateDb = -50.0;                        // sotto: non intonato (pause, respiri)
     constexpr double speedSlowS = 0.4, speedFastS = 0.002;  // SPEED 0 … 10 (3 = 81 ms)
-    // altezza media su un periodo di vibrato (5,5 Hz): la correzione guarda il centro della nota, non il
-    // vibrato. Con una media più corta (lisciatura fino a 50 ms) la correzione inseguiva il vibrato in ritardo
-    // e lo amplificava: ±40 cent uscivano ±47 (SPEED 3) e ±56 (SPEED 6). Un salto oltre 0,7 semitoni è una
-    // nota nuova: la media riparte da lì (altrimenti trascinava l'inizio della nota verso quella prima)
-    constexpr double averageS = 0.18, newNoteJump = 0.7;
     constexpr double releaseS = 0.06;                       // senza nota la correzione torna a 0
-    constexpr double forgetS = 0.15;                        // dopo una pausa la nota si sceglie da capo
     constexpr double hysteresis = 0.3;                      // semitoni: il vibrato non fa saltare la nota
     constexpr double minDelayS = 0.0015;
     constexpr double unvoicedMaxDelayS = 0.015;             // in pausa si salta solo per non accumulare latenza
@@ -30,12 +18,6 @@ namespace
 
     inline double speedSeconds (float knob) noexcept   { return speedSlowS * std::pow (speedFastS / speedSlowS, knob / 10.0); }
     inline double coeff (double tau, double rate) noexcept { return 1.0 - std::exp (-1.0 / (tau * rate)); }
-
-    void setLowPass (auto& f, double fc, double q, double rate)
-    {
-        const double w = MathConstants<double>::twoPi * fc / rate, al = std::sin (w) / (2.0 * q), c = std::cos (w), a0 = 1.0 + al;
-        f.b0 = f.b2 = (1.0 - c) * 0.5 / a0; f.b1 = (1.0 - c) / a0; f.a1 = -2.0 * c / a0; f.a2 = (1.0 - al) / a0;
-    }
 }
 
 PitchCorrector::Info PitchCorrector::getInfo()
@@ -72,35 +54,7 @@ PitchCorrector::PitchCorrector() : PedalProcessor (getInfo())
 void PitchCorrector::prepareCircuit (double rate)
 {
     sampleRate = rate;
-    decimation = jmax (1, roundToInt (rate / analysisTargetRate));
-    analysisRate = rate / decimation;
-    for (auto& f : antiAlias)
-        f.reset();
-    setLowPass (antiAlias[0], detectorLowPassHz, 0.5412, rate);   // Butterworth 4° ordine
-    setLowPass (antiAlias[1], detectorLowPassHz, 1.3066, rate);
-    decimationPhase = 0;
-
-    windowLength = roundToInt (windowS * analysisRate);
-    minTau = jmax (2, (int) (analysisRate / maxHz));
-    maxTau = (int) std::ceil (analysisRate / minHz);
-    hop = jmax (1, roundToInt (hopS * analysisRate));
-    const int span = windowLength + maxTau + 2;
-    history.assign ((size_t) nextPowerOfTwo (span + hop + 4), 0.0f);
-    historyMask = (int) history.size() - 1;
-    historyWrite = 0;
-    window.assign ((size_t) span, 0.0f);
-    diff.assign ((size_t) maxTau + 2, 0.0f);
-    untilAnalysis = hop;
-
-    recentCount = 0;
-    voiced = false;
-    unvoicedHops = 0;
-    periodSamples = 0.0;
-    smoothedMidi = 0.0;
-    averageRing.assign ((size_t) jmax (1, roundToInt (averageS / (hop / analysisRate))), 0.0);
-    averagePos = 0;
-    averageSum = 0.0;
-    averageCount = (int) averageRing.size();
+    pitch.prepare (rate);
     targetMidi = -1.0;
     desired = correction = 0.0;
 
@@ -112,7 +66,7 @@ void PitchCorrector::prepareCircuit (double rate)
     fadePos = -1;
 
     latencyMin = 1e9; latencyMax = 0.0; latencySum = 0.0; maxCorrection = 0.0;
-    latencyCount = analyses = voicedAnalyses = splices = 0;
+    latencyCount = splices = 0;
 }
 
 double PitchCorrector::nearestAllowed (double midi) const
@@ -130,114 +84,17 @@ double PitchCorrector::nearestAllowed (double midi) const
     return best;
 }
 
-void PitchCorrector::analyse()
+void PitchCorrector::updateTarget()
 {
-    ++analyses;
-
-    // ultima finestra, dalla più vecchia alla più recente
-    const int span = (int) window.size();
-    double energy = 0.0;
-    for (int i = 0; i < span; ++i)
+    if (! pitch.isVoiced())
     {
-        const float v = history[(size_t) ((historyWrite - span + i) & historyMask)];
-        window[(size_t) i] = v;
-        energy += (double) v * v;
-    }
-
-    double hz = 0.0;
-    if (10.0 * std::log10 (energy / span + 1e-30) > gateDb)
-    {
-        // YIN: differenza, differenza normalizzata cumulativa, primo minimo sotto la soglia
-        const float* x = window.data();
-        // otto somme parziali: il compilatore può vettorizzare senza cambiare l'ordine delle somme
-        // (con una somma sola la riduzione resta seriale: 2,5% del blocco, ora vedi la nota locale)
-        const int blocks = windowLength / 8;
-        for (int tau = 1; tau <= maxTau; ++tau)
-        {
-            const float* y = x + tau;
-            float acc[8] {};
-            for (int b = 0; b < blocks; ++b)
-                for (int k = 0; k < 8; ++k)
-                {
-                    const float delta = x[8 * b + k] - y[8 * b + k];
-                    acc[k] += delta * delta;
-                }
-            float sum = ((acc[0] + acc[1]) + (acc[2] + acc[3])) + ((acc[4] + acc[5]) + (acc[6] + acc[7]));
-            for (int j = 8 * blocks; j < windowLength; ++j)
-            {
-                const float delta = x[j] - y[j];
-                sum += delta * delta;
-            }
-            diff[(size_t) tau] = sum;
-        }
-        diff[0] = 1.0f;
-        float running = 0.0f;
-        for (int tau = 1; tau <= maxTau; ++tau)
-        {
-            running += diff[(size_t) tau];
-            diff[(size_t) tau] = running > 0.0f ? diff[(size_t) tau] * (float) tau / running : 1.0f;
-        }
-
-        int best = -1;
-        for (int tau = minTau; tau <= maxTau; ++tau)
-            if (diff[(size_t) tau] < yinThreshold)
-            {
-                while (tau + 1 <= maxTau && diff[(size_t) tau + 1] < diff[(size_t) tau])
-                    ++tau;
-                best = tau;
-                break;
-            }
-
-        if (best > 0 && best < maxTau)
-        {
-            const double a = diff[(size_t) best - 1], b = diff[(size_t) best], c = diff[(size_t) best + 1];
-            const double denom = a - 2.0 * b + c;
-            const double refined = best + (std::abs (denom) > 1e-12 ? 0.5 * (a - c) / denom : 0.0);
-            hz = analysisRate / refined;
-        }
-    }
-
-    const double hopSeconds = hop / analysisRate;
-    if (hz <= 0.0)
-    {
-        voiced = false;
         desired = 0.0;
-        if (++unvoicedHops * hopSeconds > forgetS)
-        {
+        if (pitch.isLongPause())
             targetMidi = -1.0;
-            recentCount = 0;
-        }
         return;
     }
 
-    ++voicedAnalyses;
-    unvoicedHops = 0;
-
-    // mediana delle ultime tre (contro gli errori d'ottava isolati)
-    recent[2] = recent[1]; recent[1] = recent[0]; recent[0] = hz;
-    recentCount = jmin (3, recentCount + 1);
-    double used = hz;
-    if (recentCount == 3)
-        used = jmax (jmin (recent[0], recent[1]), jmin (jmax (recent[0], recent[1]), recent[2]));
-
-    const double midi = 69.0 + 12.0 * std::log2 (used / 440.0);
-    periodSamples = sampleRate / used;
-
-    const int length = (int) averageRing.size();
-    if (! voiced || std::abs (midi - averageSum / averageCount) > newNoteJump)
-    {
-        std::fill (averageRing.begin(), averageRing.end(), midi);
-        averageSum = midi * length;
-        averageCount = length;
-    }
-    else
-    {
-        averageSum += midi - averageRing[(size_t) averagePos];
-        averageRing[(size_t) averagePos] = midi;
-    }
-    averagePos = (averagePos + 1) % length;
-    smoothedMidi = averageSum / averageCount;
-    voiced = true;
+    const double smoothedMidi = pitch.getSmoothedMidi();
 
     // nota bersaglio con isteresi; da capo se la nota attuale non è nella scala o è lontana (nota nuova)
     const double candidate = nearestAllowed (smoothedMidi);
@@ -307,21 +164,11 @@ void PitchCorrector::processCircuit (float* samples, int n)
     {
         const double x = samples[i];
 
-        // rilevatore: copia filtrata e sottocampionata; un'analisi ogni `hop` campioni sottocampionati
-        const double filtered = antiAlias[1].process (antiAlias[0].process (x));
-        if (++decimationPhase >= decimation)
-        {
-            decimationPhase = 0;
-            history[(size_t) historyWrite] = (float) filtered;
-            historyWrite = (historyWrite + 1) & historyMask;
-            if (--untilAnalysis <= 0)
-            {
-                analyse();
-                untilAnalysis = hop;
-            }
-        }
+        // rilevatore: un'analisi ogni 5 ms (VoicePitch)
+        if (pitch.push (x))
+            updateTarget();
 
-        correction += (voiced ? speedCoeff : releaseCoeff) * (desired - correction);
+        correction += (pitch.isVoiced() ? speedCoeff : releaseCoeff) * (desired - correction);
         const double ratio = std::exp2 (correction / 12.0);
 
         line[(size_t) lineWrite] = (float) x;
@@ -345,11 +192,11 @@ void PitchCorrector::processCircuit (float* samples, int n)
             out = readTap (delay);
 
             // salto di un periodo quando il tap esce da [minimo, minimo + periodo]
-            const double period = periodSamples > 0.0 ? periodSamples : 0.005 * sampleRate;
+            const double period = pitch.getPeriodSamples() > 0.0 ? pitch.getPeriodSamples() : 0.005 * sampleRate;
             double jump = 0.0;
             if (delay < minDelay)
                 jump = period;
-            else if (delay > minDelay + 1.15 * period && (voiced || delay > unvoicedMaxDelayS * sampleRate))
+            else if (delay > minDelay + 1.15 * period && (pitch.isVoiced() || delay > unvoicedMaxDelayS * sampleRate))
                 jump = -period;
 
             if (std::abs (jump) > 0.0)
@@ -376,6 +223,6 @@ String PitchCorrector::getDiagnostics() const
 {
     return "latenza " + String (latencyMin, 2) + " … " + String (latencyMax, 2) + " ms (media "
            + String (latencyCount > 0 ? latencySum / (double) latencyCount : 0.0, 2) + "), correzione massima "
-           + String (maxCorrection * 100.0, 1) + " cent, analisi intonate " + String (voicedAnalyses) + "/" + String (analyses)
+           + String (maxCorrection * 100.0, 1) + " cent, analisi intonate " + String (pitch.getVoicedAnalyses()) + "/" + String (pitch.getAnalyses())
            + ", salti " + String (splices);
 }

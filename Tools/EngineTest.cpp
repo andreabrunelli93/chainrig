@@ -381,6 +381,95 @@ int main (int argc, char** argv)
         }
 
         //==========================================================================
+        std::cout << "Unchosen plugin files" << std::endl;
+        {
+            const String a = "/Fake/Unused A.vst3", b = "/Fake/Unused B.vst3";
+            auto& list = engine.knownPlugins;
+            auto* format = engine.formatManager.getFormat (0);
+
+            engine.setUnchosenPluginFiles ({ a, b });
+            expect (list.getBlacklistedFiles().contains (a) && list.getBlacklistedFiles().contains (b),
+                    "unticked files are skipped by a full scan");
+
+            OwnedArray<PluginDescription> found;
+            expect (format != nullptr && ! list.scanAndAddFile (a, true, found, *format) && found.isEmpty(),
+                    "a scan does not open an unticked file");
+
+            engine.setUnchosenPluginFiles ({ b });
+            expect (! list.getBlacklistedFiles().contains (a) && engine.getUnchosenPluginFiles() == StringArray { b },
+                    "ticking a file again lets the scan add it");
+
+            engine.setUnchosenPluginFiles ({});
+            expect (! list.getBlacklistedFiles().contains (b), "list of unticked files cleared");
+        }
+
+        //==========================================================================
+        std::cout << "Hold footswitch" << std::endl;
+        {
+            const int glitchSlot = 6, otherSlot = 7, hold = 2;
+            expect (load (engine, glitchSlot, "Rainbow Console"), "Rainbow Console in slot 7");
+            auto* glitch = dynamic_cast<PedalProcessor*> (engine.getSlotProcessor (glitchSlot));
+            expect (glitch != nullptr && glitch->supportsHold(), "Rainbow Console supports hold");
+
+            engine.setButtonMode (hold, Engine::ButtonMode::hold);
+            engine.setButtonControlsSlot (hold, glitchSlot, true);
+            expect (engine.getButton (hold).mode == Engine::ButtonMode::hold && engine.getButton (hold).label == "HOLD", "footswitch 3 in hold mode");
+            expect (engine.getButtonDisplayName (hold).containsIgnoreCase ("Rainbow"), "hold footswitch shows the slot name");
+            expect (glitch != nullptr && glitch->holdState == 1, "released: pedal told it is on a hold footswitch");
+
+            engine.toggleButton (hold);
+            expect (! engine.getButton (hold).active, "a tap does not latch a hold footswitch");
+
+            // rilasciato: la chitarra passa uguale (il pedale non è in bypass ma è asciutto)
+            run (signals (n, guitar, voice));
+            auto out = run (signals (n, guitar, voice));
+            // qui la voce è collegata e in mix: 1-2 = chitarra + voce
+            const auto mix = [&] (int i) { return guitar (i) + voice (i); };
+            expect (maxDiff (out, 0, mix) < 1.0e-6f, "released: guitar passes unchanged through the glitch pedal (max diff " + String (maxDiff (out, 0, mix)) + ")");
+
+            engine.setButtonActive (hold, true);
+            expect (glitch != nullptr && glitch->holdState == 2 && engine.isSlotActive (glitchSlot), "held: pedal told it is pressed");
+            run (signals (n, guitar, voice));
+            out = run (signals (n, guitar, voice));
+            expect (maxDiff (out, 0, mix) > 1.0e-3f, "held: the guitar is glitched");
+            engine.setButtonActive (hold, false);
+            expect (glitch != nullptr && glitch->holdState == 1, "released again");
+
+            // un pedale che non sa fare hold: bypass finché non è premuto
+            expect (load (engine, otherSlot, "EP Booster"), "EP Booster in slot 8");
+            engine.setButtonControlsSlot (hold, otherSlot, true);
+            auto* other = dynamic_cast<PedalProcessor*> (engine.getSlotProcessor (otherSlot));
+            expect (! engine.isSlotActive (otherSlot) && other != nullptr && other->holdState == 0, "other pedal: off while released");
+            engine.setButtonActive (hold, true);
+            expect (engine.isSlotActive (otherSlot), "other pedal: on while held");
+
+            // salvato come "hold", ricaricato mai premuto
+            const auto file = engine.getPresetFolder (Engine::guitarChain).getChildFile ("Test hold.chainrig");
+            expect (engine.savePreset (Engine::guitarChain, file), "hold preset saved");
+            expect (JSON::parse (file)["buttons"][hold]["mode"].toString() == "hold", "saved with mode hold");
+            String errors;
+            expect (engine.loadPreset (Engine::guitarChain, file, errors), "hold preset loaded " + errors);
+            expect (engine.getButton (hold).mode == Engine::ButtonMode::hold && ! engine.getButton (hold).active,
+                    "loaded: hold mode, never held at load");
+            glitch = dynamic_cast<PedalProcessor*> (engine.getSlotProcessor (glitchSlot));
+            expect (glitch != nullptr && glitch->holdState == 1, "loaded: pedal knows it is on a released hold footswitch");
+
+            // tolto dal pedale HOLD: torna un pedale normale
+            engine.setButtonControlsSlot (hold, glitchSlot, false);
+            expect (glitch != nullptr && glitch->holdState == 0, "unassigned: hold state cleared");
+            engine.setButtonControlsSlot (hold, glitchSlot, true);
+            engine.setButtonMode (hold, Engine::ButtonMode::toggle);
+            expect (glitch != nullptr && glitch->holdState == 0 && engine.getButton (hold).label != "HOLD", "switch mode: hold cleared, label back");
+
+            engine.setButtonControlsSlot (hold, glitchSlot, false);
+            engine.setButtonControlsSlot (hold, otherSlot, false);
+            engine.clearSlot (glitchSlot);
+            engine.clearSlot (otherSlot);
+            file.deleteFile();
+            run (signals (n, guitar, voice));
+        }
+
+        //==========================================================================
         std::cout << "Voice on outputs 3-4 and recording" << std::endl;
         {
             auto s = engine.deviceManager.getAudioDeviceSetup();   // la scheda di prova parte con 2 uscite attive
@@ -470,26 +559,75 @@ int main (int argc, char** argv)
         }
 
         //==========================================================================
-        std::cout << "Unchosen plugin files" << std::endl;
+        std::cout << "Vocal Harmonizer on the voice hears the guitar chords" << std::endl;
         {
-            const String a = "/Fake/Unused A.vst3", b = "/Fake/Unused B.vst3";
-            auto& list = engine.knownPlugins;
-            auto* format = engine.formatManager.getFormat (0);
+            const int harmonySlot = Engine::firstSlot (Engine::voiceChain);
+            expect (load (engine, harmonySlot, "Vocal Harmonizer"), "Vocal Harmonizer in voice slot 1");
+            auto* harmonizer = dynamic_cast<PedalProcessor*> (engine.getSlotProcessor (harmonySlot));
+            expect (harmonizer != nullptr, "it is a built-in pedal");
 
-            engine.setUnchosenPluginFiles ({ a, b });
-            expect (list.getBlacklistedFiles().contains (a) && list.getBlacklistedFiles().contains (b),
-                    "unticked files are skipped by a full scan");
+            // Sol maggiore sulla chitarra (Sol, Si, Re su due ottave), voce muta: l'accordo arriva dalla catena 0
+            const auto chord = [] (int i)
+            {
+                float s = 0.0f;
+                for (double hz : { 98.0, 123.47, 146.83, 196.0, 246.94, 293.66 })
+                    s += 0.05f * (float) std::sin (MathConstants<double>::twoPi * hz * i / sampleRate);
+                return s;
+            };
+            AudioBuffer<float> out;
+            for (int pass = 0; pass < 3; ++pass)   // ~0,64 s
+                out = run (signals (n * 2, chord, nullptr));
+            const auto status = harmonizer != nullptr ? harmonizer->getPanelStatus() : String();
+            expect (status.contains ("GUITAR G") && ! status.contains ("GUITAR Gm"), "chord G read from the guitar input (" + status + ")");
+            bool finite = true;
+            for (int ch = 0; ch < 2; ++ch)
+                for (int i = 0; i < out.getNumSamples(); ++i)
+                    finite = finite && std::isfinite (out.getSample (ch, i));
+            expect (finite, "output is finite");
 
-            OwnedArray<PluginDescription> found;
-            expect (format != nullptr && ! list.scanAndAddFile (a, true, found, *format) && found.isEmpty(),
-                    "a scan does not open an unticked file");
+            // LEARN, poi la finestra si chiude prima degli 8 s: la tonalità trovata va subito in KEY
+            if (harmonizer != nullptr)
+            {
+                setParameter (*harmonizer, "Learn key", 1.0f);
+                // un accordo solo è ambiguo (Sol-Si-Re è anche metà di Si minore): giro G-C-D-G
+                for (auto notes : { std::vector<double> { 98.0, 123.47, 146.83, 196.0, 246.94, 293.66 },
+                                    std::vector<double> { 130.81, 164.81, 196.0, 261.63, 329.63 },
+                                    std::vector<double> { 146.83, 220.0, 293.66, 369.99 },
+                                    std::vector<double> { 98.0, 123.47, 146.83, 196.0, 246.94, 293.66 } })
+                {
+                    const auto strum = [notes] (int i)
+                    {
+                        float s = 0.0f;
+                        for (double hz : notes)
+                            s += 0.05f * (float) std::sin (MathConstants<double>::twoPi * hz * i / sampleRate);
+                        return s;
+                    };
+                    for (int pass = 0; pass < 2; ++pass)
+                        run (signals (n * 2, strum, nullptr));
+                }
+                harmonizer->editorClosed();
+                const auto after = harmonizer->getPanelStatus();
+                expect (after.startsWith ("KEY G major") && ! after.contains ("LEARNING"),
+                        "LEARN ends when the window closes and sets the key (" + after + ")");
 
-            engine.setUnchosenPluginFiles ({ b });
-            expect (! list.getBlacklistedFiles().contains (a) && engine.getUnchosenPluginFiles() == StringArray { b },
-                    "ticking a file again lets the scan add it");
-
-            engine.setUnchosenPluginFiles ({});
-            expect (! list.getBlacklistedFiles().contains (b), "list of unticked files cleared");
+                // preset di fabbrica: ognuno si riconosce dopo averlo applicato, KEY resta quella della canzone
+                const auto& presets = harmonizer->getFactoryPresets();
+                expect (presets.size() >= 10 && harmonizer->getNumPrograms() == (int) presets.size(), "ten or more factory presets, also as programs");
+                bool allFound = true;
+                for (int i = 0; i < (int) presets.size(); ++i)
+                {
+                    harmonizer->setCurrentProgram (i);
+                    allFound = allFound && harmonizer->getCurrentProgram() == i && harmonizer->findFactoryPreset() == i;
+                }
+                expect (allFound, "each preset is recognised after applying it");
+                expect (harmonizer->getPanelStatus().startsWith ("KEY G major"), "presets keep the learned key");
+                setParameter (*harmonizer, "Tight", 0.55f);
+                expect (harmonizer->findFactoryPreset() == -1, "a knob moved by hand = no preset (Edited)");
+                harmonizer->applyFactoryPreset (0);
+                expect (harmonizer->findFactoryPreset() == 0 && std::abs (harmonizer->getKnobs()[2]->get() - 3.0f) < 0.01f,
+                        "first preset brings the defaults back");
+            }
+            engine.clearSlot (harmonySlot);
         }
 
         //==========================================================================
@@ -576,6 +714,73 @@ int main (int argc, char** argv)
             expect (engine.getSlotProcessor (Engine::firstSlot (Engine::voiceChain) + 2) == voicePedal,
                     "song B (no voice preset) leaves the voice as it is");
             engine.closeSetlist();
+        }
+
+        //==========================================================================
+        std::cout << "Rename and duplicate presets" << std::endl;
+        {
+            String errors, renameError;
+            const auto guitarFile = engine.getPresetFileByName (Engine::guitarChain, "Test guitar");
+            const auto voiceFile = engine.getPresetFileByName (Engine::voiceChain, "Test voice");
+            expect (engine.loadPreset (Engine::guitarChain, guitarFile, errors), "guitar preset loaded " + errors);
+            expect (engine.loadPreset (Engine::voiceChain, voiceFile, errors), "voice preset loaded " + errors);
+
+            // due scalette: una aperta, una no
+            Array<Engine::SetlistEntry> openSongs, otherSongs;
+            openSongs.add ({ "One", "Test guitar", "Test voice" });
+            openSongs.add ({ "Two", "Other", {} });
+            otherSongs.add ({ "Three", "Test guitar", {} });
+            const auto openFile = engine.getSetlistFolder().getChildFile ("Rename open.chainset");
+            const auto otherFile = engine.getSetlistFolder().getChildFile ("Rename other.chainset");
+            expect (Engine::writeSetlistFile (otherFile, otherSongs), "setlist written without opening it");
+            expect (engine.getCurrentSetlistFile() != otherFile, "writing a setlist file does not open it");
+            expect (engine.saveSetlist (openFile, openSongs), "setlist saved and opened");
+
+            engine.setSlotUserBypass (4, true);   // modifica non salvata: deve restare
+            expect (engine.hasUnsavedChanges (Engine::guitarChain), "guitar preset changed before the rename");
+            expect (engine.renamePreset (Engine::guitarChain, "Renamed guitar", renameError), "guitar preset renamed ");
+            const auto renamed = engine.getPresetFileByName (Engine::guitarChain, "Renamed guitar");
+            expect (renamed.existsAsFile() && ! guitarFile.exists(), "file renamed on disk");
+            expect (engine.getCurrentPresetFile (Engine::guitarChain) == renamed, "current preset follows the new name");
+            expect (engine.props().getValue ("lastPreset") == renamed.getFullPathName(), "lastPreset follows the new name");
+            expect (engine.hasUnsavedChanges (Engine::guitarChain), "unsaved changes survive the rename");
+            expect (engine.getSetlist()[0].preset == "Renamed guitar" && engine.getSetlist()[1].preset == "Other",
+                    "open setlist updated in memory");
+            expect (Engine::readSetlist (openFile)[0].preset == "Renamed guitar", "open setlist updated on disk");
+            expect (Engine::readSetlist (otherFile)[0].preset == "Renamed guitar" && engine.getCurrentSetlistFile() == openFile,
+                    "other setlist updated on disk and not opened");
+
+            expect (! engine.renamePreset (Engine::guitarChain, "Renamed guitar", renameError), "same name refused: ");
+            engine.getPresetFileByName (Engine::guitarChain, "Taken").replaceWithText ("{}");
+            expect (! engine.renamePreset (Engine::guitarChain, "Taken", renameError) && renamed.existsAsFile(), "existing name refused: ");
+            expect (! engine.renamePreset (Engine::guitarChain, "   ", renameError), "empty name refused: ");
+            expect (engine.renamePreset (Engine::guitarChain, "renamed GUITAR", renameError)
+                     && engine.getCurrentPresetFile (Engine::guitarChain).getFileName() == "renamed GUITAR.chainrig"
+                     && engine.getPresetFolder (Engine::guitarChain).findChildFiles (File::findFiles, false, "renamed GUITAR.chainrig")
+                            .getFirst().getFileName() == "renamed GUITAR.chainrig",
+                    "rename that changes only the case");
+
+            expect (engine.renamePreset (Engine::voiceChain, "Renamed voice", renameError), "voice preset renamed ");
+            expect (engine.getSetlist()[0].voicePreset == "Renamed voice" && engine.props().getValue ("lastVoicePreset").endsWith ("Renamed voice.chainrig"),
+                    "voice rename updates voicePreset and lastVoicePreset");
+
+            const auto guitarText = engine.getCurrentPresetFile (Engine::guitarChain).loadFileAsString();
+            expect (engine.duplicatePreset (Engine::guitarChain, "Copy of guitar", renameError), "guitar preset duplicated ");
+            const auto copy = engine.getPresetFileByName (Engine::guitarChain, "Copy of guitar");
+            expect (copy.loadFileAsString() == guitarText, "copy has the saved content");
+            expect (engine.getCurrentPresetFile (Engine::guitarChain).getFileName() == "renamed GUITAR.chainrig"
+                     && engine.hasUnsavedChanges (Engine::guitarChain), "after duplicating, the current preset (and its changes) stays");
+            expect (! engine.duplicatePreset (Engine::guitarChain, "Copy of guitar", renameError), "duplicate onto an existing name refused");
+
+            // di nuovo come prima, per le prove dopo
+            engine.setSlotUserBypass (4, false);
+            expect (engine.renamePreset (Engine::guitarChain, "Test guitar", renameError) && engine.renamePreset (Engine::voiceChain, "Test voice", renameError),
+                    "names restored ");
+            copy.deleteFile();
+            engine.getPresetFileByName (Engine::guitarChain, "Taken").deleteFile();
+            engine.closeSetlist();
+            openFile.deleteFile();
+            otherFile.deleteFile();
         }
 
         //==========================================================================

@@ -35,8 +35,11 @@ public:
     /** switch: accende e spegne i posti assegnati.
         scene: richiama un'istantanea di quali posti sono accesi (una sola scena attiva alla volta).
         kill: finché è premuto (touch o MIDI, valore >= 64) taglia la chitarra all'ingresso, come il kill switch
-              sulla chitarra: le code di delay e riverbero continuano. */
-    enum class ButtonMode { toggle, scene, kill };
+              sulla chitarra: le code di delay e riverbero continuano.
+        hold: i posti assegnati suonano solo finché è premuto (touch o MIDI, valore >= 64). I pedali che lo
+              sanno fare (PedalProcessor::supportsHold, es. Rainbow Console) restano accesi e sfumano da soli;
+              gli altri vengono tolti dal bypass mentre è premuto. */
+    enum class ButtonMode { toggle, scene, kill, hold };
 
     struct TouchButton
     {
@@ -149,6 +152,12 @@ public:
     juce::File getCurrentPresetFile (int chain) const   { return chains[(size_t) chain].presetFile; }
     juce::File getPresetFileByName (int chain, const juce::String& name) const;
 
+    /** Rinomina il file del preset attuale (modifiche non salvate comprese: restano da salvare).
+        Le scalette che lo usano (preset o voicePreset) e lastPreset seguono il nome nuovo. */
+    bool renamePreset (int chain, const juce::String& newName, juce::String& error);
+    /** Copia il file salvato del preset attuale con un altro nome; si resta sul preset attuale. */
+    bool duplicatePreset (int chain, const juce::String& newName, juce::String& error);
+
     //==============================================================================
     // Scaletta: elenco ordinato di canzoni, ognuna con il suo preset. Quando è attiva,
     // < >, i CC avanti/indietro e il Program Change seguono la scaletta (senza ricominciare
@@ -170,6 +179,7 @@ public:
 
     static juce::Array<SetlistEntry> readSetlist (const juce::File&);
     bool saveSetlist (const juce::File&, const juce::Array<SetlistEntry>&);   // la rende anche attiva
+    static bool writeSetlistFile (const juce::File&, const juce::Array<SetlistEntry>&);   // scrive soltanto
     bool openSetlist (const juce::File&);
     void closeSetlist();
     bool loadSetlistEntry (int index, juce::String& errors);

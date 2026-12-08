@@ -30,10 +30,12 @@ namespace PedalArt
     juce::Rectangle<float> valueArea (juce::Rectangle<float> knob);
 
     /** Tutto ciò che non cambia: corpo, usura, tacche, etichette, fondo dei pulsanti, disegno, nome,
-        interruttore a pedale. pixelsPerUnit: 2 per la finestra, circa 0,25 per la miniatura. */
-    juce::Image renderEnclosure (const PedalProcessor&, float pixelsPerUnit);
+        interruttore a pedale. pixelsPerUnit: 2 per la finestra, circa 0,25 per la miniatura.
+        withFootswitch false: al suo posto la finestra mette l'elemento PRESET (pedali con preset di fabbrica). */
+    juce::Image renderEnclosure (const PedalProcessor&, float pixelsPerUnit, bool withFootswitch = true);
 
-    void drawKnob (juce::Graphics&, juce::Rectangle<float> knob, float position01, const PedalProcessor::Look&);
+    void drawKnob (juce::Graphics&, juce::Rectangle<float> knob, float position01, const PedalProcessor::Look&,
+                   int knobIndex = -1);
     /** Cappuccio di un cursore nella sua corsa: position01 = 0 in basso, 1 in alto. */
     void drawFader (juce::Graphics&, juce::Rectangle<float> travel, float position01, const PedalProcessor::Look&);
     juce::Rectangle<float> faderLabelArea (juce::Rectangle<float> travel);

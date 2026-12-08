@@ -19,7 +19,7 @@
     GCB-95F catturato (picco da 347 a 1732 Hz, passi quasi uguali in ottave); se arriva il pedale
     d'espressione MIDI (Expression.h) comanda lui al posto della manopola.
     AUTO (aggiunta di ChainRig, non nel pedale vero): un rivelatore di livello sull'ingresso apre il pedale
-    da TREADLE verso la punta quando si suona forte; SENS = soglia, DECAY = tempo di ritorno. */
+    dal tallone fino a TREADLE quando si suona forte; SENS = soglia, DECAY = tempo di ritorno. */
 class InductorWah final : public PedalProcessor
 {
 public:
