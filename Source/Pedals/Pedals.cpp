@@ -23,6 +23,7 @@
 #include "NoiseGate.h"
 #include "AlgorithmicReverb.h"
 #include "ShimmerReverb.h"
+#include "StudioReverb.h"
 #include "RainbowConsole.h"
 #include "AnalogDelay.h"
 #include "DigitalDelay.h"
@@ -61,6 +62,7 @@ namespace Pedals
             { NoiseGate::getInfo(),        [] { return std::make_unique<NoiseGate>(); } },
             { AlgorithmicReverb::getInfo(), [] { return std::make_unique<AlgorithmicReverb>(); } },
             { ShimmerReverb::getInfo(),    [] { return std::make_unique<ShimmerReverb>(); } },
+            { StudioReverb::getInfo(),     [] { return std::make_unique<StudioReverb>(); } },
             { RainbowConsole::getInfo(),   [] { return std::make_unique<RainbowConsole>(); } },
             { AnalogDelay::getInfo(),      [] { return std::make_unique<AnalogDelay>(); } },
             { DigitalDelay::getInfo(),     [] { return std::make_unique<DigitalDelay>(); } },

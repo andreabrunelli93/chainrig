@@ -50,6 +50,8 @@ public:
     void setStateInformation (const void*, int) override;
 
     static constexpr int numVoices = 4;
+    static constexpr double splitHz = 3000.0;   // sopra: banda che può essere rumore (respiro, sibilanti)
+    static constexpr double analysisLagPeriods = 2.85;   // grano - marcatore letto, in periodi (il minimo con il marcatore sempre pronto)
 
 protected:
     void prepareCircuit (double rate) override;
@@ -57,7 +59,7 @@ protected:
     void processCircuitStereo (float* left, float* right, int n) override;
 
 private:
-    struct Mark { juce::int64 pos = 0; double period = 0.0; };
+    struct Mark { double pos = 0.0; double period = 0.0; double noise = 0.0; };   // pos frazionaria; noise 0-1 = banda alta non periodica
 
     struct Voice
     {
@@ -75,6 +77,7 @@ private:
         double env = 0.0, gainL = 0.0, gainR = 0.0, delaySmoothed = 0.0;
 
         juce::Random random;                 // HUMANIZE: bersagli lenti d'intonazione e di tempo
+        juce::Random scatter;                // spostamento casuale della banda alta dei grani
         double humanFrom[2] {}, humanTo[2] {}, humanNow[2] {};
         juce::int64 humanLeft = 0, humanLength = 1;
         juce::int64 grains = 0;
@@ -88,9 +91,11 @@ private:
 
     // PSOLA
     void writeInput (float x) noexcept;
+    float readSplit (double pos, double highOffset) const noexcept;
     float readInput (double pos) const noexcept;
     void updateMarks() noexcept;
-    const Mark* latestMark (juce::int64 limit) const noexcept;
+    const Mark* latestMark (double limit) const noexcept;
+    const Mark* nearestMark (double target, double limit) const noexcept;
     void placeGrain (Voice&, int index) noexcept;
     float readVoice (const Voice&, double delaySamples) const noexcept;
     void captureFreeze() noexcept;
@@ -113,12 +118,15 @@ private:
     juce::int64 lastVoiced = -1000000;
     double activeHoldSamples = 0.0;
 
-    std::vector<float> input;
+    std::vector<float> input, inputLow, inputHigh;   // bande di un crossover Linkwitz-Riley 4° (somma = passa-tutto)
+    double lowZ[2][2] {}, highZ[2][2] {};
+    double lowB[3] {}, highB[3] {}, splitA1 = 0, splitA2 = 0;
     int inputMask = 0;
     std::array<Mark, 64> marks;
     int markCount = 0, markWrite = 0;
-    juce::int64 lastMark = -1, markHoldoff = 0;
-    double lastMarkPeriod = 0.0;
+    double lastMark = -1.0;
+    juce::int64 markHoldoff = 0;
+    double lastMarkPeriod = 0.0, lastMarkNoise = 0.0;
     int accMask = 0, clearLag = 0;
     double dryGain = 1.0, harmonyGain = 0.5;
 

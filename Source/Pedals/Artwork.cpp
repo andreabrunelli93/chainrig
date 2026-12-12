@@ -1108,6 +1108,84 @@ Artwork::Drawing Artwork::vintageMic()
     return d;
 }
 
+Artwork::Drawing Artwork::starWall()
+{
+    Drawing d;
+    // il colore dell'inchiostro del pedale (crema): gli echi sono lo stesso inchiostro sempre più trasparente
+    const Colour ink (0xfff4ead8);
+    // disegno largo (circa 200 x 120): il riquadro dell'emblema è basso e fino a 1,6 volte più largo che alto
+
+    // muro pieno in basso: tre file di mattoni sfalsati, i giunti sono lo spazio tra un mattone e l'altro
+    const float left = 26.0f, right = 174.0f, brickH = 15.0f, gap = 3.6f, brickW = 34.0f, top = 104.0f;
+    for (int row = 0; row < 3; ++row)
+    {
+        const float y = top + (brickH + gap) * (float) row;
+        float x = left - (row % 2 == 1 ? brickW * 0.5f : 0.0f);
+        while (x < right)
+        {
+            const float x0 = jmax (left, x), x1 = jmin (right, x + brickW);
+            if (x1 - x0 > 4.0f)
+            {
+                d.fills.push_back (box (x0, y, x1 - x0, brickH, 1.4f));
+                d.fillColours.push_back (ink);
+            }
+            x += brickW + gap;
+        }
+    }
+
+    // echi del muro che salgono nell'aria: copie della fila di mattoni più alta, sempre più in alto, più
+    // larghe e curvate ad arco come un fronte d'onda che si allarga; mattoni più sottili, qualcuno perso,
+    // inchiostro che sfuma
+    const int echoes = 4;
+    for (int e = 1; e <= echoes; ++e)
+    {
+        const float t = (float) e / (float) echoes;
+        const float spread = 1.0f + 0.12f * (float) e;
+        const float baseY = top - 21.0f * (float) e;
+        const float bulge = 5.5f * (float) e;
+        const float h = brickH * (1.0f - 0.4f * t);
+        const float w = brickW * (1.0f - 0.2f * t);
+        const float pitch = (brickW + gap) * (1.0f + 0.1f * t);
+        const float alpha = 0.62f * (1.0f - t) + 0.3f;
+        const float half = 74.0f * spread;
+        const float offset = (e % 2 == 1 ? 0.5f : 0.0f) * pitch;
+        int n = 0;
+        for (float u = -74.0f - offset; u < 74.0f; u += pitch, ++n)
+        {
+            const float xc = 100.0f + (u + 0.5f * w) * spread;
+            if (std::abs (xc - 100.0f) > half - 6.0f)
+                continue;
+            if (e >= 3 && (n * 5 + e) % (e == 4 ? 3 : 4) == 0)   // salendo si perde qualche mattone (sempre gli stessi)
+                continue;
+            const float q = (xc - 100.0f) / half;
+            const float yc = baseY + 0.5f * h - bulge * (1.0f - q * q);
+            const float slope = 2.0f * bulge * q / half;
+            const float bw = w * spread * 0.9f;
+            Path brick = box (-0.5f * bw, -0.5f * h, bw, h, 1.2f);
+            brick.applyTransform (AffineTransform::rotation (std::atan (slope)).translated (xc, yc));
+            d.fills.push_back (brick);
+            d.fillColours.push_back (ink.withAlpha (alpha));
+        }
+    }
+
+    // stella a cinque punte nel muro pieno, in un tondo scavato nei mattoni
+    const float cx = 100.0f, cy = top + 1.5f * (brickH + gap) - 1.6f, outer = 23.0f, inner = 9.4f;
+    Path star;
+    for (int k = 0; k < 10; ++k)
+    {
+        const float a = -pi * 0.5f + pi * 0.2f * (float) k;
+        const float rr = k % 2 == 0 ? outer : inner;
+        if (k == 0) star.startNewSubPath (cx + rr * std::cos (a), cy + rr * std::sin (a));
+        else        star.lineTo (cx + rr * std::cos (a), cy + rr * std::sin (a));
+    }
+    star.closeSubPath();
+    Path halo;
+    halo.addEllipse (cx - 29.0f, cy - 29.0f, 58.0f, 58.0f);
+    d.cuts.push_back (halo);
+    d.overs.push_back (star);
+    return d;
+}
+
 Artwork::Drawing Artwork::harmonyStack()
 {
     Drawing d;
