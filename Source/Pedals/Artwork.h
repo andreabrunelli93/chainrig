@@ -57,6 +57,7 @@ namespace Artwork
     Drawing tulipRow();           // sette tulipani di altezze diverse (equalizzatore grafico)
     Drawing jetContrail();        // aereo a reazione con la scia a spirale (flanger)
     Drawing tunedWave();          // diapason e un'onda che si raddrizza sulla nota (correzione dell'intonazione)
+    Drawing starWall();           // muro di mattoni con la stella, i cui echi salgono ad arco e sfumano nell'aria (riverbero da studio)
     Drawing harmonyStack();       // quattro note impilate su un pentagramma, un accordo che canta (armonizzatore)
     Drawing twinNotes();          // due crome, una dietro l'altra come un doppio (doppiatore per la voce)
     Drawing vintageMic();         // microfono d'epoca a capsula nella forcella, con le onde della voce (canale per la voce)

@@ -11,6 +11,7 @@
 #include "../Source/Engine.h"
 #include "../Source/BuiltIns.h"
 #include "../Source/Pedals/PedalProcessor.h"
+#include "../Source/Pedals/StudioReverb.h"
 #include "../Source/Paths.h"
 #include "../Source/LinkSync.h"
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -776,6 +777,26 @@ int main (int argc, char** argv)
                         "first preset brings the defaults back");
             }
             engine.clearSlot (harmonySlot);
+        }
+
+        //==========================================================================
+        std::cout << "Wall of Fame factory presets" << std::endl;
+        {
+            StudioReverb reverb;
+            const auto& presets = reverb.getFactoryPresets();
+            expect (presets.size() >= 10 && reverb.getNumPrograms() == (int) presets.size(), "ten or more factory presets, also as programs");
+            expect (reverb.findFactoryPreset() == 0, "the defaults are the first preset");
+            bool allFound = true;
+            for (int i = 0; i < (int) presets.size(); ++i)
+            {
+                reverb.setCurrentProgram (i);
+                allFound = allFound && reverb.getCurrentProgram() == i && reverb.findFactoryPreset() == i;
+            }
+            expect (allFound, "each preset is recognised after applying it");
+            reverb.getKnobs()[0]->setValueNotifyingHost (0.33f);
+            expect (reverb.findFactoryPreset() == -1, "a knob moved by hand = no preset (Edited)");
+            reverb.applyFactoryPreset (0);
+            expect (reverb.findFactoryPreset() == 0 && std::abs (reverb.getKnobs()[0]->get() - 5.0f) < 0.01f, "first preset brings the defaults back");
         }
 
         //==========================================================================

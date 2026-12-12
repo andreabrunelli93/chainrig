@@ -120,6 +120,7 @@ target_sources(ChainRig PRIVATE
     Source/Pedals/AlgorithmicReverb.cpp
     Source/Pedals/AlgorithmicReverb.h
     Source/Pedals/ShimmerReverb.cpp
+    Source/Pedals/StudioReverb.cpp
     Source/Pedals/ShimmerReverb.h
     Source/Pedals/RainbowConsole.cpp
     Source/Pedals/RainbowConsole.h
@@ -279,6 +280,7 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/NoiseGate.cpp
         Source/Pedals/AlgorithmicReverb.cpp
         Source/Pedals/ShimmerReverb.cpp
+        Source/Pedals/StudioReverb.cpp
         Source/Pedals/RainbowConsole.cpp
         Source/Pedals/AnalogDelay.cpp
         Source/Pedals/DigitalDelay.cpp
@@ -364,6 +366,7 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/NoiseGate.cpp
         Source/Pedals/AlgorithmicReverb.cpp
         Source/Pedals/ShimmerReverb.cpp
+        Source/Pedals/StudioReverb.cpp
         Source/Pedals/RainbowConsole.cpp
         Source/Pedals/AnalogDelay.cpp
         Source/Pedals/DigitalDelay.cpp
@@ -489,6 +492,7 @@ if(CHAINRIG_PLUGINS)
     chainrig_add_pedal_plugin(ChainRigVocalStrip   VocalStrip        VOX1 "Vocal Strip"        EQ            vocalstrip)
     chainrig_add_pedal_plugin(ChainRigHugeSky      AlgorithmicReverb REV1 "HugeSky"            Reverb        hugesky)
     chainrig_add_pedal_plugin(ChainRigShimmer      ShimmerReverb     SHM1 "Shimmer MoonShine"  Reverb        shimmer)
+    chainrig_add_pedal_plugin(ChainRigWallOfFame   StudioReverb      SRV1 "Wall of Fame"       Reverb        walloffame)
     chainrig_add_pedal_plugin(ChainRigRainbow      RainbowConsole    GLT1 "Rainbow Console"    Fx            rainbowconsole)
 
     # ogni pedale dell'elenco (Pedals.cpp) deve avere il suo plugin qui sopra

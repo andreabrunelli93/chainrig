@@ -363,9 +363,13 @@ namespace
             const float h = jmin (l.art.getHeight(), 220.0f);
             const auto area = l.art.withSizeKeepingCentre (jmin (l.art.getWidth(), h * 1.6f), h);
             const auto fitted = RectanglePlacement (RectanglePlacement::centred).getTransformToFit (bounds, area);
-            g.setColour (Colours::white.withAlpha (0.3f));
-            for (auto& part : look.emblem.fills)
-                g.fillPath (part, fitted.translated (0.0f, 1.2f));
+            // ombra chiara sotto ogni parte, trasparente quanto la parte (gli echi che sfumano non hanno un'ombra piena)
+            for (size_t i = 0; i < look.emblem.fills.size(); ++i)
+            {
+                const float a = i < look.emblem.fillColours.size() ? look.emblem.fillColours[i].getFloatAlpha() : 1.0f;
+                g.setColour (Colours::white.withAlpha (0.3f * a));
+                g.fillPath (look.emblem.fills[i], fitted.translated (0.0f, 1.2f));
+            }
             for (size_t i = 0; i < look.emblem.fills.size(); ++i)
             {
                 g.setColour (i < look.emblem.fillColours.size() ? look.emblem.fillColours[i] : look.ink);
