@@ -156,11 +156,23 @@ void VocalHarmonizer::prepareCircuit (double rate)
     activeHoldSamples = voicedHoldS * rate;
 
     input.assign ((size_t) nextPowerOfTwo ((int) (0.25 * rate)), 0.0f);
+    inputLow.assign (input.size(), 0.0f);
+    inputHigh.assign (input.size(), 0.0f);
+    {
+        // Butterworth 2° due volte per banda (Linkwitz-Riley 4°)
+        const double w = MathConstants<double>::twoPi * jmin (splitHz, 0.4 * rate) / rate, al = std::sin (w) / (2.0 * MathConstants<double>::sqrt2 * 0.5), c = std::cos (w), a0 = 1.0 + al;
+        lowB[0] = lowB[2] = (1.0 - c) * 0.5 / a0; lowB[1] = (1.0 - c) / a0;
+        highB[0] = highB[2] = (1.0 + c) * 0.5 / a0; highB[1] = -(1.0 + c) / a0;
+        splitA1 = -2.0 * c / a0; splitA2 = (1.0 - al) / a0;
+        for (auto& z : lowZ) z[0] = z[1] = 0.0;
+        for (auto& z : highZ) z[0] = z[1] = 0.0;
+    }
     inputMask = (int) input.size() - 1;
     markCount = markWrite = 0;
-    lastMark = -1;
+    lastMark = -1.0;
     markHoldoff = 0;
     lastMarkPeriod = 0.0;
+    lastMarkNoise = 0.0;
     markTotal = 0;
 
     const double maxPeriod = rate / minVoiceHz;
@@ -179,6 +191,7 @@ void VocalHarmonizer::prepareCircuit (double rate)
         voice.gainL = voice.gainR = 0.0;
         voice.delaySmoothed = voice.delay->get() / 10.0 * maxDelayMs * 1e-3 * rate;
         voice.random.setSeed (seeds[v]);
+        voice.scatter.setSeed (seeds[v] * 7919 + 13);
         for (int k = 0; k < 2; ++k)
             voice.humanFrom[k] = voice.humanTo[k] = voice.humanNow[k] = 0.0;
         nextHuman (voice);
@@ -321,6 +334,34 @@ void VocalHarmonizer::updateNotes()
 void VocalHarmonizer::writeInput (float x) noexcept
 {
     input[(size_t) (now & inputMask)] = x;
+    const auto filter = [this] (double y, double (&z)[2][2], const double (&b)[3])
+    {
+        for (auto& s : z)
+        {
+            const double out = b[0] * y + s[0];
+            s[0] = b[1] * y - splitA1 * out + s[1];
+            s[1] = b[2] * y - splitA2 * out;
+            y = out;
+        }
+        return y;
+    };
+    inputLow[(size_t) (now & inputMask)] = (float) filter (x, lowZ, lowB);
+    inputHigh[(size_t) (now & inputMask)] = (float) filter (x, highZ, highB);
+}
+
+float VocalHarmonizer::readSplit (double pos, double highOffset) const noexcept
+{
+    // banda bassa in pos, banda alta (ingresso - bassa) in pos + highOffset
+    const auto read = [this] (const std::vector<float>& b, double p)
+    {
+        const auto i = (int64) std::floor (p);
+        const auto t = (float) (p - (double) i);
+        const auto v = [&] (int64 k) { return b[(size_t) (k & inputMask)]; };
+        return hermite (v (i - 1), v (i), v (i + 1), v (i + 2), t);
+    };
+    if (highOffset == 0.0)
+        return read (input, pos);
+    return read (inputLow, pos) + read (inputHigh, pos + highOffset);
 }
 
 float VocalHarmonizer::readInput (double pos) const noexcept
@@ -343,7 +384,7 @@ void VocalHarmonizer::updateMarks() noexcept
     if (now < markHoldoff)
         return;
 
-    if (lastMark < 0 || (double) (now - lastMark) > 3.0 * period)
+    if (lastMark < 0.0 || (double) now - lastMark > 3.0 * period)
     {
         // dopo una pausa: un punto d'appoggio sul picco dell'ultimo periodo completo; il primo marcatore
         // vero è il periodo dopo, se somiglia a questo (due periodi intonati di fila)
@@ -357,35 +398,40 @@ void VocalHarmonizer::updateMarks() noexcept
                 bestValue = v;
                 best = k;
             }
-        lastMark = best;
+        lastMark = (double) best;
         return;
     }
     else
     {
-        const int64 candidate = lastMark + roundToInt (period);
-        if (now < candidate + range + length + 2)
+        // il marcatore nuovo è il precedente più il ritardo a cui il periodo nuovo somiglia di più al
+        // precedente (correlazione normalizzata su tutto il grano, due periodi: uno che finisce nel rumore
+        // non passa la soglia). Il ritardo è frazionario (parabola sui tre punti attorno al massimo):
+        // con marcatori interi i grani avevano un errore di fase di ±0,5 campioni tra loro
+        const auto oldMark = (int64) std::llround (lastMark);
+        const int lagCentre = roundToInt (period);
+        if (now < oldMark + lagCentre + range + length + 3)
             return;
 
-        // il punto in cui il periodo nuovo somiglia di più al precedente: i grani restano in fase. Si
-        // confronta tutto il grano (due periodi): uno che finisce nel rumore non passa la soglia
-        const int64 oldStart = lastMark - length;
-        double bestScore = -2.0;
-        int bestOffset = 0;
-        for (int offset = -range; offset <= range; ++offset)
+        const int64 oldStart = oldMark - length;
+        const auto score = [&] (int lag)
         {
-            const int64 newStart = candidate + offset - length;
+            const int64 newStart = oldStart + lag;
             double xy = 0.0, xx = 1e-20, yy = 1e-20;
             for (int k = 0; k < 2 * length; ++k)
             {
                 const double a = input[(size_t) ((oldStart + k) & inputMask)], b = input[(size_t) ((newStart + k) & inputMask)];
                 xy += a * b; xx += a * a; yy += b * b;
             }
-            if (const double score = xy / std::sqrt (xx * yy); score > bestScore)
+            return xy / std::sqrt (xx * yy);
+        };
+        double bestScore = -2.0;
+        int bestLag = lagCentre;
+        for (int lag = lagCentre - range; lag <= lagCentre + range; ++lag)
+            if (const double sc = score (lag); sc > bestScore)
             {
-                bestScore = score;
-                bestOffset = offset;
+                bestScore = sc;
+                bestLag = lag;
             }
-        }
         // il rilevatore si accorge di una consonante 10-20 ms dopo: un periodo che non somiglia al precedente
         // (rumore) non diventa un marcatore e i grani restano sull'ultima vocale
         if (bestScore < minMarkCorrelation)
@@ -393,17 +439,35 @@ void VocalHarmonizer::updateMarks() noexcept
             markHoldoff = now + (int64) period;   // si riprova un periodo dopo (non a ogni campione)
             return;
         }
-        lastMark = candidate + bestOffset;
+        const double before = score (bestLag - 1), after = score (bestLag + 1);
+        const double curvature = before - 2.0 * bestScore + after;
+        const double shift = curvature < 0.0 ? jlimit (-0.5, 0.5, 0.5 * (before - after) / curvature) : 0.0;
+        // quanto è rumorosa la banda alta di questo periodo: correlazione col precedente al ritardo trovato,
+        // 0,5 o più = armoniche (0), 0 o meno = rumore (1). Una vocale sintetica pulita resta a 0
+        {
+            const int64 newStart = oldStart + bestLag;
+            double xy = 0.0, xx = 1e-20, yy = 1e-20;
+            for (int k = 0; k < 2 * length; ++k)
+            {
+                const auto ia = (size_t) ((oldStart + k) & inputMask), ib = (size_t) ((newStart + k) & inputMask);
+                const double a = inputHigh[ia], b = inputHigh[ib];
+                xy += a * b; xx += a * a; yy += b * b;
+            }
+            lastMarkNoise = jlimit (0.0, 1.0, 1.0 - 2.0 * xy / std::sqrt (xx * yy));
+        }
+        lastMark = lastMark + (double) bestLag + shift;
+        // il periodo del grano è la distanza misurata tra i due marcatori, non quello del rilevatore: YIN
+        // guarda 20 ms e arriva 10-20 ms dopo, e con il vibrato i grani non coincidevano con i periodi veri
+        lastMarkPeriod = (double) bestLag + shift;
     }
 
-    lastMarkPeriod = period;
-    marks[(size_t) markWrite] = { lastMark, period };
+    marks[(size_t) markWrite] = { lastMark, lastMarkPeriod, lastMarkNoise };
     markWrite = (markWrite + 1) % (int) marks.size();
     markCount = jmin ((int) marks.size(), markCount + 1);
     ++markTotal;
 }
 
-const VocalHarmonizer::Mark* VocalHarmonizer::latestMark (int64 limit) const noexcept
+const VocalHarmonizer::Mark* VocalHarmonizer::latestMark (double limit) const noexcept
 {
     for (int k = 1; k <= markCount; ++k)
     {
@@ -412,6 +476,24 @@ const VocalHarmonizer::Mark* VocalHarmonizer::latestMark (int64 limit) const noe
             return &m;
     }
     return nullptr;
+}
+
+const VocalHarmonizer::Mark* VocalHarmonizer::nearestMark (double target, double limit) const noexcept
+{
+    const Mark* best = nullptr;
+    double bestDistance = 0.0;
+    for (int k = 1; k <= markCount; ++k)
+    {
+        const auto& m = marks[(size_t) ((markWrite - k + (int) marks.size()) % (int) marks.size())];
+        if (m.pos > limit)
+            continue;
+        const double distance = std::abs (m.pos - target);
+        if (best != nullptr && distance >= bestDistance)
+            break;   // i marcatori vanno indietro nel tempo: da qui si allontanano
+        best = &m;
+        bestDistance = distance;
+    }
+    return best;
 }
 
 void VocalHarmonizer::captureFreeze() noexcept
@@ -423,10 +505,10 @@ void VocalHarmonizer::captureFreeze() noexcept
     const auto& m = marks[(size_t) ((markWrite - 1 + (int) marks.size()) % (int) marks.size())];
     const int half = (int) freeze.size() / 2;
     // il marcatore più recente con il grano intero già scritto
-    const auto* usable = latestMark (now - half + 2);
+    const auto* usable = latestMark ((double) (now - half + 1));
     const auto& chosen = usable != nullptr ? *usable : m;
     for (int k = -half; k < half; ++k)
-        freeze[(size_t) (k + half)] = input[(size_t) ((chosen.pos + k) & inputMask)];
+        freeze[(size_t) (k + half)] = input[(size_t) ((std::llround (chosen.pos) + k) & inputMask)];
     freezeCentre = half;
     freezePeriod = chosen.period;
     freezeValid = usable != nullptr;
@@ -456,7 +538,10 @@ void VocalHarmonizer::placeGrain (Voice& v, int index) noexcept
 
     double ratio = 1.0, spacing = 0.0;
     int half = 0;
-    const int centre = (int) std::llround (v.synthNext);
+    // posizione frazionaria del grano: arrotondata al campione, l'uscita aveva un tremolio di ±0,5 campioni
+    // da un grano all'altro (rumore di fase sulle armoniche alte: residuo -24 dB sopra 2 kHz, suono metallico)
+    const auto base = (int64) std::floor (v.synthNext);
+    const double frac = v.synthNext - (double) base;
 
     if (frozen)
     {
@@ -464,14 +549,15 @@ void VocalHarmonizer::placeGrain (Voice& v, int index) noexcept
         const double limit = freezeCentre - 3.0;
         const double step = jmin (formantRatio, (limit - 1.0) / half);
         const float g = grainGain (freezePeriod, spacing);
-        for (int k = -half; k <= half; ++k)
+        for (int k = -half + 1; k <= half; ++k)
         {
-            const float w = 0.5f + 0.5f * std::cos (MathConstants<float>::pi * (float) k / (float) half);
-            const double pos = freezeCentre + k * step;
+            const double u = k - frac;
+            const float w = 0.5f + 0.5f * std::cos (MathConstants<float>::pi * (float) (u / half));
+            const double pos = freezeCentre + u * step;
             const auto i = (int) std::floor (pos);
             const auto t = (float) (pos - i);
             const float x = g * hermite (freeze[(size_t) (i - 1)], freeze[(size_t) i], freeze[(size_t) (i + 1)], freeze[(size_t) (i + 2)], t);
-            const auto slot = (size_t) ((centre + k) & accMask);
+            const auto slot = (size_t) ((base + k) & accMask);
             v.acc[slot] += w * x;
             v.weight[slot] += w;
         }
@@ -480,22 +566,39 @@ void VocalHarmonizer::placeGrain (Voice& v, int index) noexcept
     {
         // prima con il periodo più recente, poi con quello del marcatore scelto
         geometry (lastMarkPeriod, ratio, spacing, half);
-        const auto* m = latestMark (now - (int64) std::ceil (half * formantRatio) - 3);
+        // il marcatore letto è il più vicino a (centro del grano - analysisLagPeriods periodi): tempo d'analisi
+        // e di sintesi avanzano insieme. Con "l'ultimo disponibile" il ritardo scivolava e, con l'altezza che
+        // cambia, un periodo ogni tanto veniva ripetuto o saltato (vibrato all'unisono: 20 su 400 grani,
+        // residuo -47 dB contro -68 dell'ingresso; ora 1 su 400). Latenza: prima variava tra 2,2 e 4,2
+        // periodi a seconda della nota, ora è stabile (treno d'impulsi: uguale a 110 e 440 Hz, +4,5 ms a 220).
+        // Un ritardo che parte dal marcatore più recente e cresce solo quando serve è stato provato: con il
+        // vibrato cresceva senza fermarsi (133 ms in 2 s)
+        const double limit = (double) now - std::ceil (half * formantRatio) - 3.0;
+        const auto* m = nearestMark (v.synthNext - analysisLagPeriods * lastMarkPeriod, limit);
         if (m == nullptr)
         {
             v.synthNext += jmax (1.0, spacing);
             return;
         }
         geometry (m->period, ratio, spacing, half);
-        const int64 maxReach = now - m->pos - 3;   // dati già scritti dopo il marcatore
-        const double step = jmin (formantRatio, (double) maxReach / half);
+        const double maxReach = (double) now - m->pos - 3.0;   // dati già scritti dopo il marcatore
+        const double step = jmin (formantRatio, maxReach / half);
         const float g = grainGain (m->period, spacing);
+        // banda alta (sopra splitHz) spostata a caso, quanto è rumorosa nell'ingresso: un grano ripetuto
+        // (armonie verso l'alto) ripeteva anche il respiro, che diventava un ronzio periodico (metallico:
+        // su due voci vere la periodicità sopra 3 kHz passava da 0,40-0,49 a 0,55-0,69). Le armoniche
+        // pulite (noise ~0) restano allineate. Quanto: misurato perché l'uscita torni alla periodicità
+        // dell'ingresso, 0 all'ottava sotto (nessun grano ripetuto), 0,15 ms all'unisono, 0,5 ms da una terza in su
+        const double scatterMs = ratio < 1.0 ? 0.3 * jmax (0.0, ratio - 0.5) : 0.15 + 0.35 * jmin (1.0, (ratio - 1.0) / 0.2);
+        double scatter = m->noise * scatterMs * 1e-3 * sampleRate * (2.0 * v.scatter.nextDouble() - 1.0);
+        scatter = jmin (scatter, maxReach - half * step);
 
-        for (int k = -half; k <= half; ++k)
+        for (int k = -half + 1; k <= half; ++k)
         {
-            const float w = 0.5f + 0.5f * std::cos (MathConstants<float>::pi * (float) k / (float) half);
-            const float x = g * readInput ((double) m->pos + k * step);
-            const auto slot = (size_t) ((centre + k) & accMask);
+            const double u = k - frac;
+            const float w = 0.5f + 0.5f * std::cos (MathConstants<float>::pi * (float) (u / half));
+            const float x = g * readSplit (m->pos + u * step, scatter);
+            const auto slot = (size_t) ((base + k) & accMask);
             v.acc[slot] += w * x;
             v.weight[slot] += w;
         }
