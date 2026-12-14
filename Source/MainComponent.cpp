@@ -1282,6 +1282,30 @@ MainComponent::MainComponent (Engine& e) : engine (e)
         addAndMakeVisible (*audioSetup);
     }
 
+    // animazione di avvio (si può spegnere nel menu; mai nelle foto di CHAINRIG_SNAPSHOT).
+    // sviluppo: CHAINRIG_INTRO_FRAMES=cartella salva i fotogrammi a 30 al secondo e chiude ChainRig
+    const auto introFrames = SystemStats::getEnvironmentVariable ("CHAINRIG_INTRO_FRAMES", {});
+    if (introFrames.isNotEmpty()
+         || (engine.props().getBoolValue ("showIntro", true) && SystemStats::getEnvironmentVariable ("CHAINRIG_SNAPSHOT", {}).isEmpty()))
+    {
+        intro = std::make_unique<IntroOverlay> (getCurrentVersion(), [safe = SafePointer<MainComponent> (this)]
+        {
+            MessageManager::callAsync ([safe]
+            {
+                if (safe != nullptr)
+                    safe->intro.reset();
+            });
+        });
+        addAndMakeVisible (*intro);
+
+        if (introFrames.isNotEmpty())
+            Timer::callAfterDelay (1500, [safe = SafePointer<MainComponent> (this), introFrames]
+            {
+                if (safe != nullptr)
+                    safe->writeIntroFrames (File (introFrames));
+            });
+    }
+
     setSize (1368, 912);   // tablet 3:2 (2736x1824) al 200%
     refresh();
     updateStatus();
@@ -1491,6 +1515,8 @@ void MainComponent::resized()
     tunerOverlay.setBounds (getLocalBounds());
     if (audioSetup != nullptr)
         audioSetup->setBounds (getLocalBounds());
+    if (intro != nullptr)
+        intro->setBounds (getLocalBounds());
 }
 
 //==============================================================================
@@ -1763,6 +1789,8 @@ void MainComponent::refresh()
         tunerOverlay.toFront (false);
     if (audioSetup != nullptr)
         audioSetup->toFront (false);
+    if (intro != nullptr)
+        intro->toFront (false);
 
     for (auto* s : slotViews)  s->repaint();
     for (auto* b : bigButtons) b->repaint();
@@ -2410,7 +2438,7 @@ void MainComponent::showSetlistEditor (const File& existing)
 
 void MainComponent::showSettingsMenu()
 {
-    enum { audioSettings = 1, askAudioDevice, pluginList, midiMomentary, midiAbsolute, fullScreen, quit,
+    enum { audioSettings = 1, askAudioDevice, showIntro, pluginList, midiMomentary, midiAbsolute, fullScreen, quit,
            checkUpdatesNow, autoUpdateCheck, donate, spillover, voiceOff, voiceMix, voiceSeparate, link,
            inputBase = 100, voiceInputBase = 200 };
 
@@ -2466,6 +2494,7 @@ void MainComponent::showSettingsMenu()
     menu.addSubMenu ("Voice output", voiceOutputMenu);
     menu.addSubMenu ("MIDI foot controller", midiMenu);
     menu.addItem (fullScreen, "Full screen", true, isFullScreen);
+    menu.addItem (showIntro, "Play the intro animation at startup", true, engine.props().getBoolValue ("showIntro", true));
     menu.addItem (spillover, "Let delay and reverb tails ring out on preset change", true, engine.isSpilloverEnabled());
     if (Engine::isLinkAvailable())
     {
@@ -2490,6 +2519,10 @@ void MainComponent::showSettingsMenu()
         {
             case audioSettings: showAudioSettings(); break;
             case askAudioDevice: engine.setAskAudioDeviceAtStartup (! engine.getAskAudioDeviceAtStartup()); break;
+            case showIntro:
+                engine.props().setValue ("showIntro", ! engine.props().getBoolValue ("showIntro", true));
+                engine.props().saveIfNeeded();
+                break;
             case pluginList:    showPluginChooser(); break;
             case midiMomentary: engine.setMidiMode (Engine::MidiMode::momentary); break;
             case midiAbsolute:  engine.setMidiMode (Engine::MidiMode::absolute); break;
@@ -2529,6 +2562,27 @@ void MainComponent::launchDialog (const String& title, Component* content)
 
     if (auto* window = options.launchAsync())
         window->setAlwaysOnTop (true);
+}
+
+void MainComponent::writeIntroFrames (const File& folder)
+{
+    // fotogrammi dell'animazione (30 al secondo), con l'interfaccia sotto come nell'app; poi chiude
+    if (intro != nullptr)
+    {
+        folder.createDirectory();
+        int index = 0;
+        for (double ms = 0.0; ms <= IntroOverlay::lengthMs; ms += 1000.0 / 30.0, ++index)
+        {
+            intro->showFrameForTest (ms);
+            const auto image = createComponentSnapshot (getLocalBounds(), true, 1.0f);
+            const auto file = folder.getChildFile (String::formatted ("intro_%04d.png", index));
+            file.deleteFile();
+            if (auto stream = file.createOutputStream())
+                PNGImageFormat().writeImageToStream (image, *stream);
+        }
+    }
+
+    JUCEApplication::getInstance()->systemRequestedQuit();
 }
 
 void MainComponent::showAudioSettings()

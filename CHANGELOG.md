@@ -6,6 +6,7 @@ All notable changes to ChainRig. Versions follow [semantic versioning](https://s
 
 ### Added
 - Audio device window at startup: ChainRig opens silent and asks for the output, input, sample rate and buffer size, and plays only after you press **START**. Before, it reopened the last device or the system one, and on a laptop the built-in microphone and speakers could feed back straight away. **Don't ask again** skips the window next time, unless the saved device is missing (ChainRig no longer falls back to the system device silently) or is the computer's built-in microphone and speakers. Turn the question back on in **Settings → Ask for the audio device at startup**.
+- Intro animation at startup (5.7 s): the pick spins in, the chainring rolls in and locks around it, CHAINRIG rises letter by letter over a cable, and the version types itself out. Tap to skip; turn it off in **Settings → Play the intro animation at startup**. Audio is not delayed by it.
 
 ## [0.5.0] - 2026-12-08
 

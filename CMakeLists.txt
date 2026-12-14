@@ -105,6 +105,8 @@ target_sources(ChainRig PRIVATE
     Source/MainComponent.cpp
     Source/AudioSetupOverlay.cpp
     Source/AudioSetupOverlay.h
+    Source/IntroOverlay.cpp
+    Source/IntroOverlay.h
     Source/Look.cpp
     Source/Look.h
     Source/SlotArt.cpp

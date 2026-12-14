@@ -157,6 +157,8 @@ Differences from the pedals inside ChainRig:
 
 ## First run
 
+ChainRig starts with a short intro animation (tap to skip, or turn it off in **Settings → Play the intro animation at startup**).
+
 1. **Audio device.** At startup ChainRig shows the **AUDIO DEVICE** window and stays silent until you press **START**, so a laptop's built-in microphone and speakers cannot howl before you pick your interface. Choose the driver (**ASIO** on Windows, **CoreAudio** on macOS), the output and the input; 48 kHz with a 64-256 sample buffer is a good start. **Test** plays a tone on the output, and the meter next to the input shows its level. Tick **Don't ask again** to start straight away next time: the window still comes back if that device is missing, or if it is the computer's own microphone and speakers. Turn the question back on in **Settings → Ask for the audio device at startup**; change the device any time in **Settings → Audio device...**.
 2. **Settings → Guitar input**: pick the input your guitar is plugged into. For a microphone too: **Settings → Voice input** (and **Voice output** if you want it on outputs 3-4).
 3. **Settings → Choose plugins...**: filter by name, tick the plugins you use live and press **APPLY**. **None** unticks everything visible. **Advanced...** opens JUCE's full plugin list, where you can add custom folders.
