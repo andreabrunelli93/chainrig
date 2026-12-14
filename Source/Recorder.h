@@ -109,6 +109,12 @@ public:
         Il misuratore e la registrazione lo seguono: mostrano quello che esce davvero. */
     void setOutputGain (float linear)        { targetOutputGain = juce::jmax (0.0f, linear); }
 
+    /** Uscite mute (e niente REC) finché l'utente non conferma la scheda audio all'avvio:
+        con il microfono e le casse del portatile la catena andrebbe subito in innesco.
+        Quando si riapre l'uscita, il primo blocco sale con una rampa. */
+    void setOutputsHeld (bool held)          { outputsHeld = held; }
+    bool areOutputsHeld() const              { return outputsHeld.load(); }
+
     /** Ableton Link: all'inizio di ogni blocco scambia il tempo con la sessione e lo scrive in bpm
         (il BPM del play head del grafo). Da chiamare prima di aprire la scheda audio. */
     void setTempoSync (LinkSync* sync, std::atomic<double>* bpm)   { linkSync = sync; linkBpm = bpm; }
@@ -182,6 +188,27 @@ public:
 
         if (numOutputs <= 0 || outputs[0] == nullptr)
             return;
+
+        // Scheda non ancora confermata: niente esce, niente va nel misuratore né nel file
+        if (outputsHeld.load())
+        {
+            for (int ch = 0; ch < numOutputs; ++ch)
+                if (outputs[ch] != nullptr)
+                    juce::FloatVectorOperations::clear (outputs[ch], numSamples);
+
+            wasHeld = true;
+            return;
+        }
+
+        if (wasHeld)
+        {
+            for (int ch = 0; ch < numOutputs; ++ch)
+                if (outputs[ch] != nullptr)
+                    for (int i = 0; i < numSamples; ++i)
+                        outputs[ch][i] *= (float) i / (float) numSamples;
+
+            wasHeld = false;
+        }
 
         // Volume d'uscita: chitarra e voce escono sui canali 1-2, la voce separata su 3-4
         if (const float target = targetOutputGain.load(); ! juce::exactlyEqual (target, currentOutputGain) || ! juce::exactlyEqual (target, 1.0f))
@@ -295,6 +322,8 @@ private:
     std::atomic<int> inputChannel { 0 };
     std::atomic<float> inputPeak { 0.0f }, outputPeakDiag { 0.0f };
     std::atomic<bool> clipped { false };
+    std::atomic<bool> outputsHeld { false };
+    bool wasHeld = false;                     // solo thread audio
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Recorder)
 };

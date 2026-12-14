@@ -1264,6 +1264,24 @@ MainComponent::MainComponent (Engine& e) : engine (e)
     engine.onProcessorAboutToBeDeleted = [this] (AudioProcessor* p) { pluginWindows.erase (p); };
     engine.addChangeListener (this);
 
+    // scheda audio da confermare (vedi Engine::isAudioDeviceChoicePending): finestra sopra tutto
+    if (engine.isAudioDeviceChoicePending())
+    {
+        audioSetup = std::make_unique<AudioSetupOverlay> (engine, [safe = SafePointer<MainComponent> (this)]
+        {
+            // non cancellare la finestra mentre gestisce il suo clic
+            MessageManager::callAsync ([safe]
+            {
+                if (safe != nullptr)
+                {
+                    safe->audioSetup.reset();
+                    safe->refresh();
+                }
+            });
+        });
+        addAndMakeVisible (*audioSetup);
+    }
+
     setSize (1368, 912);   // tablet 3:2 (2736x1824) al 200%
     refresh();
     updateStatus();
@@ -1471,6 +1489,8 @@ void MainComponent::resized()
 
     renderBoard();
     tunerOverlay.setBounds (getLocalBounds());
+    if (audioSetup != nullptr)
+        audioSetup->setBounds (getLocalBounds());
 }
 
 //==============================================================================
@@ -1741,6 +1761,8 @@ void MainComponent::refresh()
     tunerOverlay.setVisible (engine.isTunerActive());
     if (engine.isTunerActive())
         tunerOverlay.toFront (false);
+    if (audioSetup != nullptr)
+        audioSetup->toFront (false);
 
     for (auto* s : slotViews)  s->repaint();
     for (auto* b : bigButtons) b->repaint();
@@ -2388,7 +2410,7 @@ void MainComponent::showSetlistEditor (const File& existing)
 
 void MainComponent::showSettingsMenu()
 {
-    enum { audioSettings = 1, pluginList, midiMomentary, midiAbsolute, fullScreen, quit,
+    enum { audioSettings = 1, askAudioDevice, pluginList, midiMomentary, midiAbsolute, fullScreen, quit,
            checkUpdatesNow, autoUpdateCheck, donate, spillover, voiceOff, voiceMix, voiceSeparate, link,
            inputBase = 100, voiceInputBase = 200 };
 
@@ -2437,6 +2459,7 @@ void MainComponent::showSettingsMenu()
     PopupMenu menu;
     menu.addSectionHeader ("ChainRig " + getCurrentVersion());
     menu.addItem (audioSettings, "Audio device...");
+    menu.addItem (askAudioDevice, "Ask for the audio device at startup", true, engine.getAskAudioDeviceAtStartup());
     menu.addItem (pluginList, "Choose plugins...");
     menu.addSubMenu ("Guitar input", inputMenu);
     menu.addSubMenu ("Voice input", voiceInputMenu);
@@ -2466,6 +2489,7 @@ void MainComponent::showSettingsMenu()
         switch (result)
         {
             case audioSettings: showAudioSettings(); break;
+            case askAudioDevice: engine.setAskAudioDeviceAtStartup (! engine.getAskAudioDeviceAtStartup()); break;
             case pluginList:    showPluginChooser(); break;
             case midiMomentary: engine.setMidiMode (Engine::MidiMode::momentary); break;
             case midiAbsolute:  engine.setMidiMode (Engine::MidiMode::absolute); break;

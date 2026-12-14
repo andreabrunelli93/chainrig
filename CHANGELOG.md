@@ -4,6 +4,9 @@ All notable changes to ChainRig. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+### Added
+- Audio device window at startup: ChainRig opens silent and asks for the output, input, sample rate and buffer size, and plays only after you press **START**. Before, it reopened the last device or the system one, and on a laptop the built-in microphone and speakers could feed back straight away. **Don't ask again** skips the window next time, unless the saved device is missing (ChainRig no longer falls back to the system device silently) or is the computer's built-in microphone and speakers. Turn the question back on in **Settings → Ask for the audio device at startup**.
+
 ## [0.5.0] - 2026-12-08
 
 ### Added

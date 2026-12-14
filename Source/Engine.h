@@ -228,6 +228,18 @@ public:
     VoiceOutput getVoiceOutput() const            { return voiceOutput; }
     void setVoiceOutput (VoiceOutput);
     bool isVoiceOutputSeparate() const;           // separata e la scheda ha davvero le uscite 3-4
+    /** Scelta della scheda all'avvio: finché non è confermata le uscite restano mute e la scheda
+        scelta non viene salvata. Si chiede a ogni avvio (salvo "Don't ask again") e sempre se la scheda
+        salvata manca o non si apre, o se sono il microfono e le casse del computer. */
+    bool isAudioDeviceChoicePending() const       { return audioChoicePending; }
+    /** Microfono o casse del computer (portatile, iMac, scheda integrata di Windows). */
+    static bool isBuiltInAudioDevice (const juce::String& name, bool input);
+    void requireAudioDeviceChoice();              // uscite mute finché non si chiama confirmAudioDevice
+    void confirmAudioDevice (bool askAgainAtStartup);
+    juce::String getMissingAudioDeviceName() const { return missingAudioDevice; }   // scheda salvata che non c'era
+    bool getAskAudioDeviceAtStartup();
+    void setAskAudioDeviceAtStartup (bool ask);
+
     int getNumDeviceOutputs() const;              // uscite che la scheda ha (non solo quelle attive)
 
     // Stadio d'ingresso di ogni catena: gain (salvato nelle impostazioni, non nel preset) e MUTE
@@ -387,6 +399,8 @@ private:
     void saveSetlistPosition();
 
     juce::StringArray knownMidiInputs;
+    juce::String missingAudioDevice;
+    bool audioChoicePending = false;         // finestra della scheda aperta all'avvio, uscite mute
     juce::String lastAudioSetupKey;          // per riconoscere i change message dovuti solo al MIDI
     juce::String getAudioSetupKey() const;
     float outputGainDb = 0.0f;

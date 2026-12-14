@@ -2,6 +2,7 @@
 
 #include "Engine.h"
 #include "Look.h"
+#include "AudioSetupOverlay.h"
 #include "UpdateChecker.h"
 #include <map>
 
@@ -310,6 +311,7 @@ private:
         juce::Image logo;
     } coffeeButton;
     InputStrip inputStrip { engine };
+    std::unique_ptr<AudioSetupOverlay> audioSetup;   // scelta della scheda all'avvio (uscite mute fino a START)
     juce::TooltipWindow tooltipWindow { nullptr, 700 };   // suggerimenti al passaggio del mouse (non col dito), finestra propria
 
     std::map<juce::AudioProcessor*, std::unique_ptr<PluginWindow>> pluginWindows;

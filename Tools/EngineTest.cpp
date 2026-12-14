@@ -287,6 +287,51 @@ int main (int argc, char** argv)
         }
 
         //==========================================================================
+        std::cout << "Startup audio device choice: silent until confirmed" << std::endl;
+        {
+            const auto savedBefore = engine.props().getValue ("audioDevice");
+            engine.requireAudioDeviceChoice();
+            expect (engine.isAudioDeviceChoicePending(), "choice pending");
+
+            auto held = run (signals (n, guitar, voice));
+            expect (held.getMagnitude (0, n) == 0.0f && held.getMagnitude (1, n) == 0.0f, "outputs exactly silent while the device is not confirmed");
+
+            // un cambio di scheda mentre si sceglie non sostituisce quella salvata
+            const auto original = engine.deviceManager.getAudioDeviceSetup();
+            auto monitor = original;
+            monitor.inputDeviceName = monitor.outputDeviceName = "Monitor";
+            monitor.useDefaultInputChannels = monitor.useDefaultOutputChannels = true;
+            engine.deviceManager.setAudioDeviceSetup (monitor, true);
+            pump();
+            expect (currentDevice != nullptr && currentDevice->monitor, "switched device while choosing");
+            engine.saveSettings();
+            const bool keptWhileSwitched = engine.props().getValue ("audioDevice") == savedBefore;
+            engine.deviceManager.setAudioDeviceSetup (original, true);
+            pump();
+            expect (currentDevice != nullptr && ! currentDevice->monitor, "back to the interface");
+            expect (keptWhileSwitched && engine.props().getValue ("audioDevice") == savedBefore, "unconfirmed device not saved");
+
+            engine.confirmAudioDevice (false);
+            expect (! engine.isAudioDeviceChoicePending() && ! engine.getAskAudioDeviceAtStartup(), "confirmed, don't ask again saved");
+            expect (engine.props().getXmlValue ("audioDevice") != nullptr
+                        && engine.props().getXmlValue ("audioDevice")->getStringAttribute ("audioOutputDeviceName") == "Test device",
+                    "confirmed device saved");
+
+            auto out = run (signals (n, guitar, voice));
+            const int settle = blockSize * 8;   // dissolvenze dopo il cambio di scheda
+            expect (maxDiff (out, 0, guitar, settle) < 1.0e-6f && maxDiff (out, 1, guitar, settle) < 1.0e-6f,
+                    "after START outputs 1-2 = guitar input");
+
+            engine.setAskAudioDeviceAtStartup (true);
+            expect (engine.getAskAudioDeviceAtStartup(), "ask again restored");
+
+            expect (Engine::isBuiltInAudioDevice ("Microfono MacBook Pro", true) && Engine::isBuiltInAudioDevice ("MacBook Pro Speakers", false)
+                        && Engine::isBuiltInAudioDevice ("Microphone Array (Realtek(R) Audio)", true)
+                        && ! Engine::isBuiltInAudioDevice ("Clarett 2Pre USB", true) && ! Engine::isBuiltInAudioDevice ("Focusrite USB ASIO", false),
+                    "built-in microphone and speakers recognised (always ask), interfaces not");
+        }
+
+        //==========================================================================
         std::cout << "Voice on input 2, mixed" << std::endl;
         engine.setVoiceInputChannel (1);
         expect (engine.isVoiceConnected(), "voice connected");
