@@ -1357,3 +1357,83 @@ Artwork::Drawing Artwork::pixelRainbow()
     }
     return d;
 }
+
+Artwork::Drawing Artwork::bullhorn()
+{
+    Drawing d;
+    // disegno largo (circa 190 x 130): il riquadro dell'emblema è basso
+
+    // tromba conica verso destra, con il fondo del driver dietro
+    d.fills.push_back (box (24.0f, 58.0f, 26.0f, 34.0f, 6.0f));
+    d.fills.push_back (polygon ({ { 46.0f, 62.0f }, { 128.0f, 28.0f }, { 128.0f, 122.0f }, { 46.0f, 88.0f } }));
+    d.fills.push_back (ellipse (118.0f, 26.0f, 22.0f, 98.0f));
+    // bocca della tromba (in negativo) e due fasce sul cono
+    d.cuts.push_back (ellipse (123.0f, 34.0f, 12.0f, 82.0f));
+    d.cuts.push_back (stroke (line ({ { 74.0f, 52.0f }, { 74.0f, 98.0f } }), 3.0f));
+    d.cuts.push_back (stroke (line ({ { 100.0f, 41.0f }, { 100.0f, 109.0f } }), 3.0f));
+    d.cuts.push_back (stroke (line ({ { 31.0f, 66.0f }, { 31.0f, 84.0f } }), 2.4f));
+
+    // impugnatura e grilletto sotto il cono
+    d.overs.push_back (polygon ({ { 54.0f, 84.0f }, { 72.0f, 86.0f }, { 76.0f, 132.0f }, { 58.0f, 132.0f } }));
+    d.overs.push_back (box (55.0f, 126.0f, 24.0f, 9.0f, 4.0f));
+    {
+        Path trigger;
+        trigger.addCentredArc (82.0f, 102.0f, 9.0f, 11.0f, 0.0f, pi * 0.95f, pi * 1.75f, true);
+        d.overs.push_back (stroke (trigger, 4.0f));
+    }
+    for (float y = 96.0f; y < 126.0f; y += 7.0f)
+        d.overCuts.push_back (stroke (line ({ { 60.0f, y }, { 70.0f, y + 0.6f } }), 2.0f));
+
+    // la voce: archi a scatti che escono dalla bocca
+    for (int i = 0; i < 3; ++i)
+    {
+        const float r = 20.0f + 15.0f * (float) i;
+        const float half = 0.30f - 0.05f * (float) i;            // metà dell'apertura (frazioni di pi)
+        for (const float from : { -half, 0.08f * half })
+        {
+            Path arc;
+            arc.addCentredArc (140.0f, 75.0f, r, r, 0.0f, pi * (0.5f + from), pi * (0.5f + from + 0.92f * half), true);
+            d.fills.push_back (stroke (arc, 5.0f - 0.8f * (float) i));
+        }
+    }
+    return d;
+}
+
+Artwork::Drawing Artwork::robotChoir()
+{
+    Drawing d;
+    // disegno largo (circa 180 x 140): il riquadro dell'emblema è basso
+
+    // testa con le orecchie a bullone e l'antenna che riceve (tre archi)
+    d.fills.push_back (box (52.0f, 40.0f, 96.0f, 94.0f, 16.0f));
+    d.fills.push_back (box (40.0f, 72.0f, 14.0f, 30.0f, 5.0f));
+    d.fills.push_back (box (146.0f, 72.0f, 14.0f, 30.0f, 5.0f));
+    d.fills.push_back (box (97.0f, 18.0f, 6.0f, 24.0f, 2.0f));
+    d.fills.push_back (circle (100.0f, 16.0f, 6.0f));
+    for (int i = 0; i < 2; ++i)
+    {
+        const float r = 13.0f + 9.0f * (float) i;
+        for (const float side : { 0.0f, pi })
+        {
+            Path arc;
+            arc.addCentredArc (100.0f, 16.0f, r, r, 0.0f, side + pi * 0.32f, side + pi * 0.68f, true);
+            d.fills.push_back (stroke (arc, 3.4f - 0.8f * (float) i));
+        }
+    }
+
+    // occhi rotondi in negativo, con la pupilla
+    d.cuts.push_back (circle (80.0f, 70.0f, 11.0f));
+    d.cuts.push_back (circle (120.0f, 70.0f, 11.0f));
+    d.overs.push_back (circle (82.0f, 70.0f, 4.5f));
+    d.overs.push_back (circle (122.0f, 70.0f, 4.5f));
+
+    // bocca: lo spettro delle bande, barre di altezze diverse in un riquadro scavato
+    d.cuts.push_back (box (66.0f, 92.0f, 68.0f, 32.0f, 5.0f));
+    const float heights[] = { 10.0f, 18.0f, 26.0f, 20.0f, 13.0f, 22.0f, 16.0f, 8.0f };
+    for (int i = 0; i < 8; ++i)
+    {
+        const float h = heights[i];
+        d.overs.push_back (box (70.0f + 7.8f * (float) i, 108.0f - h * 0.5f, 5.0f, h, 1.5f));
+    }
+    return d;
+}

@@ -12,6 +12,9 @@
 #include "../Source/BuiltIns.h"
 #include "../Source/Pedals/PedalProcessor.h"
 #include "../Source/Pedals/StudioReverb.h"
+#include "../Source/Pedals/LoFiVoice.h"
+#include "../Source/Pedals/ChannelVocoder.h"
+#include "../Source/Pedals/MidiKeyboard.h"
 #include "../Source/Paths.h"
 #include "../Source/LinkSync.h"
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -797,6 +800,85 @@ int main (int argc, char** argv)
             expect (reverb.findFactoryPreset() == -1, "a knob moved by hand = no preset (Edited)");
             reverb.applyFactoryPreset (0);
             expect (reverb.findFactoryPreset() == 0 && std::abs (reverb.getKnobs()[0]->get() - 5.0f) < 0.01f, "first preset brings the defaults back");
+        }
+
+        //==========================================================================
+        std::cout << "Megaphone factory presets" << std::endl;
+        {
+            LoFiVoice megaphone;
+            const auto& presets = megaphone.getFactoryPresets();
+            expect (presets.size() >= 6 && megaphone.getNumPrograms() == (int) presets.size(), "six or more factory presets, also as programs");
+            expect (megaphone.findFactoryPreset() == 0, "the defaults are the first preset");
+            bool allFound = true;
+            for (int i = 0; i < (int) presets.size(); ++i)
+            {
+                megaphone.setCurrentProgram (i);
+                allFound = allFound && megaphone.getCurrentProgram() == i && megaphone.findFactoryPreset() == i;
+            }
+            expect (allFound, "each preset is recognised after applying it");
+            megaphone.applyFactoryPreset (0);
+            expect (megaphone.findFactoryPreset() == 0, "first preset brings the defaults back");
+
+            const int voiceSlot = Engine::firstSlot (Engine::voiceChain) + 5;
+            expect (load (engine, voiceSlot, "Megaphone") && engine.getSlotKind (voiceSlot) == Engine::SlotKind::fx,
+                    "Megaphone loads on the voice as an FX slot");
+            engine.clearSlot (voiceSlot);
+        }
+
+        //==========================================================================
+        std::cout << "Vocoder plays MIDI notes" << std::endl;
+        {
+            // le note di qualunque porta arrivano alla tastiera condivisa (thread MIDI di Engine)
+            engine.injectMidi (MidiMessage::noteOn (3, 60, (uint8) 100));
+            expect (MidiKeyboard::shared.held (60) > 0, "a note from the keyboard is held (any channel)");
+            engine.injectMidi (MidiMessage::controllerEvent (1, 64, 127));
+            engine.injectMidi (MidiMessage::noteOff (3, 60));
+            expect (MidiKeyboard::shared.held (60) > 0, "sustain pedal keeps it after note off");
+            engine.injectMidi (MidiMessage::controllerEvent (1, 64, 0));
+            expect (MidiKeyboard::shared.held (60) == 0, "sustain up releases it");
+
+            // plugin: le note arrivano nel MidiBuffer
+            ChannelVocoder vocoder;
+            const double rate = 48000.0;
+            const int block = 256;
+            vocoder.setPlayConfigDetails (2, 2, rate, block);
+            vocoder.prepareToPlay (rate, block);
+            AudioBuffer<float> audio (2, block);
+            int64 t = 0;
+            auto run = [&] (int blocks, MidiBuffer midi)
+            {
+                float peak = 0.0f;
+                for (int b = 0; b < blocks; ++b)
+                {
+                    for (int i = 0; i < block; ++i, ++t)
+                        audio.setSample (0, i, 0.1f * (float) std::sin (MathConstants<double>::twoPi * 180.0 * (double) t / rate));
+                    vocoder.processBlock (audio, midi);
+                    midi.clear();
+                    peak = jmax (peak, audio.getMagnitude (0, 0, block));
+                }
+                return peak;
+            };
+            expect (run (40, {}) == 0.0f, "voice without keys: silence");
+            MidiBuffer on;
+            on.addEvent (MidiMessage::noteOn (1, 57, (uint8) 100), 0);
+            expect (run (40, on) > 0.01f, "note from the MidiBuffer plays the synth");
+            MidiBuffer off;
+            off.addEvent (MidiMessage::noteOff (1, 57), 0);
+            run (400, off);   // RELEASE predefinito 80 ms
+            expect (run (10, {}) == 0.0f, "after note off and release: silence again");
+            expect (vocoder.acceptsMidi(), "vocoder accepts MIDI");
+            bool allFound = vocoder.findFactoryPreset() == 0;
+            for (int i = 0; i < vocoder.getNumPrograms(); ++i)
+            {
+                vocoder.setCurrentProgram (i);
+                allFound = allFound && vocoder.findFactoryPreset() == i;
+            }
+            expect (allFound && vocoder.getNumPrograms() >= 6, "vocoder factory presets recognised (defaults first)");
+
+            const int voiceSlot = Engine::firstSlot (Engine::voiceChain) + 6;
+            expect (load (engine, voiceSlot, "Vocoder") && engine.getSlotKind (voiceSlot) == Engine::SlotKind::fx,
+                    "Vocoder loads on the voice as an FX slot");
+            engine.clearSlot (voiceSlot);
         }
 
         //==========================================================================

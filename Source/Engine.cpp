@@ -1,5 +1,6 @@
 #include "Engine.h"
 #include "Pedals/Expression.h"
+#include "Pedals/MidiKeyboard.h"
 #include "PluginScanner.h"
 #include "Paths.h"
 #include "BuiltIns.h"
@@ -1401,7 +1402,13 @@ void Engine::timerCallback()
         current.add (device.identifier);
 
     if (current != knownMidiInputs)
+    {
+        // una porta sparita (tastiera staccata con un tasto giù): niente note appese nel Vocoder
+        for (const auto& id : knownMidiInputs)
+            if (! current.contains (id))
+                MidiKeyboard::shared.allNotesOff();
         enableAllMidiInputs();
+    }
 }
 
 // Ritardo tra l'arrivo di un messaggio MIDI e il thread dell'interfaccia (App Nap, interfaccia occupata).
@@ -1421,8 +1428,17 @@ void Engine::handleIncomingMidiMessage (MidiInput*, const MidiMessage& message)
     WeakReference<Engine> weakThis (this);
     const double receivedAtMs = Time::getMillisecondCounterHiRes();
 
+    // tasti di una tastiera (Vocoder): note di qualunque porta e canale, lette dai pedali integrati
+    if (message.isNoteOnOrOff())
+    {
+        MidiKeyboard::shared.handle (message);
+        return;
+    }
+
     if (message.isController())
     {
+        MidiKeyboard::shared.handle (message);   // sustain (CC 64) e All Notes Off; poi come gli altri CC
+
         const int cc = message.getControllerNumber();
         const int value = message.getControllerValue();
 

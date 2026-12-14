@@ -29,6 +29,8 @@
 #include "DigitalDelay.h"
 #include "VocalStrip.h"
 #include "VocalDoubler.h"
+#include "LoFiVoice.h"
+#include "ChannelVocoder.h"
 #include "PitchCorrector.h"
 #include "VocalHarmonizer.h"
 
@@ -69,6 +71,8 @@ namespace Pedals
             { PitchCorrector::getInfo(),   [] { return std::make_unique<PitchCorrector>(); } },
             { VocalStrip::getInfo(),       [] { return std::make_unique<VocalStrip>(); } },
             { VocalDoubler::getInfo(),     [] { return std::make_unique<VocalDoubler>(); } },
+            { LoFiVoice::getInfo(),        [] { return std::make_unique<LoFiVoice>(); } },
+            { ChannelVocoder::getInfo(),   [] { return std::make_unique<ChannelVocoder>(); } },
             { VocalHarmonizer::getInfo(),  [] { return std::make_unique<VocalHarmonizer>(); } },
         };
         return entries;

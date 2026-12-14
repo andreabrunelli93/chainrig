@@ -3,6 +3,9 @@
 All notable changes to ChainRig. Versions follow [semantic versioning](https://semver.org): small improvements bump the last number (0.2.1), new major features the middle one.
 
 ## [Unreleased]
+- **Megaphone**: built-in voice pedal for a megaphone, radio, telephone or walkie-talkie voice, with eight factory presets (also as an AU/VST3 plugin).
+- **Vocoder**: built-in 20-band vocoder for the voice board; the carrier is a synth played from a MIDI keyboard (any port and channel, sustain pedal) or the guitar. Also as an AU (MIDI-controlled effect) and VST3 plugin.
+- Pedal windows: selector labels shrink instead of overlapping when three selectors share a row.
 
 ## [0.5.0] - 2026-12-08
 

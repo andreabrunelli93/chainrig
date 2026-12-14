@@ -144,11 +144,16 @@ target_sources(ChainRig PRIVATE
     Source/Pedals/GraphicEqualizer.cpp
     Source/Pedals/VocalStrip.cpp
     Source/Pedals/VocalDoubler.cpp
+    Source/Pedals/LoFiVoice.cpp
+    Source/Pedals/ChannelVocoder.cpp
     Source/Pedals/PitchCorrector.cpp
     Source/Pedals/VocalHarmonizer.cpp
     Source/Pedals/GraphicEqualizer.h
     Source/Pedals/VocalStrip.h
     Source/Pedals/VocalDoubler.h
+    Source/Pedals/LoFiVoice.h
+    Source/Pedals/ChannelVocoder.h
+    Source/Pedals/MidiKeyboard.h
     Source/Pedals/PitchCorrector.h
     Source/Pedals/VocalHarmonizer.h
     Source/Pedals/VoicePitch.h
@@ -260,6 +265,8 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/GraphicEqualizer.cpp
         Source/Pedals/VocalStrip.cpp
         Source/Pedals/VocalDoubler.cpp
+        Source/Pedals/LoFiVoice.cpp
+        Source/Pedals/ChannelVocoder.cpp
         Source/Pedals/PitchCorrector.cpp
         Source/Pedals/VocalHarmonizer.cpp
         Source/Pedals/BbdFlanger.cpp
@@ -346,6 +353,8 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/GraphicEqualizer.cpp
         Source/Pedals/VocalStrip.cpp
         Source/Pedals/VocalDoubler.cpp
+        Source/Pedals/LoFiVoice.cpp
+        Source/Pedals/ChannelVocoder.cpp
         Source/Pedals/PitchCorrector.cpp
         Source/Pedals/VocalHarmonizer.cpp
         Source/Pedals/BbdFlanger.cpp
@@ -433,7 +442,14 @@ if(CHAINRIG_PLUGINS)
 
     set(CHAINRIG_PLUGIN_TARGETS "")
     set(CHAINRIG_PLUGIN_CLASSES "")
+    # ultimo argomento facoltativo MIDI: il plugin riceve le note (AU "music effect", es. il Vocoder)
     function(chainrig_add_pedal_plugin target class code name vst3category bundle)
+        set(midi_in FALSE)
+        set(au_type kAudioUnitType_Effect)
+        if("MIDI" IN_LIST ARGN)
+            set(midi_in TRUE)
+            set(au_type kAudioUnitType_MusicEffect)
+        endif()
         juce_add_plugin(${target}
             PRODUCT_NAME "ChainRig ${name}"
             PLUGIN_NAME "${name}"
@@ -443,10 +459,10 @@ if(CHAINRIG_PLUGINS)
             PLUGIN_CODE ${code}
             FORMATS ${CHAINRIG_PLUGIN_FORMATS}
             IS_SYNTH FALSE
-            NEEDS_MIDI_INPUT FALSE
+            NEEDS_MIDI_INPUT ${midi_in}
             NEEDS_MIDI_OUTPUT FALSE
             IS_MIDI_EFFECT FALSE
-            AU_MAIN_TYPE kAudioUnitType_Effect
+            AU_MAIN_TYPE ${au_type}
             VST3_CATEGORIES Fx ${vst3category}
             COPY_PLUGIN_AFTER_BUILD TRUE)
         chainrig_pedal_target_setup(${target} ${class})
@@ -489,6 +505,8 @@ if(CHAINRIG_PLUGINS)
     chainrig_add_pedal_plugin(ChainRigVocalTune    PitchCorrector    PTC1 "Vocal Tune"         "Pitch Shift" vocaltune)
     chainrig_add_pedal_plugin(ChainRigVocalDoubler VocalDoubler      DBL1 "Vocal Doubler"      Fx            vocaldoubler)
     chainrig_add_pedal_plugin(ChainRigHarmonizer   VocalHarmonizer   HRM1 "Vocal Harmonizer"   "Pitch Shift" vocalharmonizer)
+    chainrig_add_pedal_plugin(ChainRigMegaphone    LoFiVoice         MGP1 "Megaphone"          Fx            megaphone)
+    chainrig_add_pedal_plugin(ChainRigVocoder      ChannelVocoder    VOC1 "Vocoder"            Fx            vocoder MIDI)
     chainrig_add_pedal_plugin(ChainRigVocalStrip   VocalStrip        VOX1 "Vocal Strip"        EQ            vocalstrip)
     chainrig_add_pedal_plugin(ChainRigHugeSky      AlgorithmicReverb REV1 "HugeSky"            Reverb        hugesky)
     chainrig_add_pedal_plugin(ChainRigShimmer      ShimmerReverb     SHM1 "Shimmer MoonShine"  Reverb        shimmer)

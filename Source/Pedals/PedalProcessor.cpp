@@ -169,9 +169,12 @@ void PedalProcessor::prepareToPlay (double sampleRate, int maximumBlockSize)
     prepareCircuit (sampleRate * (double) oversampling->getOversamplingFactor());
 }
 
-void PedalProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer&)
+void PedalProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
 {
     ScopedNoDenormals noDenormals;
+
+    if (info.acceptsMidi && ! midi.isEmpty())
+        handleMidi (midi);
 
     if (oversampling == nullptr || buffer.getNumChannels() < 1)
         return;
