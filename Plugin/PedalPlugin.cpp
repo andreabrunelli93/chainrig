@@ -244,7 +244,7 @@ public:
                    || category.containsIgnoreCase ("tape") ? 15.0 : 0.0;
     }
 
-    bool acceptsMidi() const override    { return false; }
+    bool acceptsMidi() const override    { return live->acceptsMidi(); }
     bool producesMidi() const override   { return false; }
     bool hasEditor() const override      { return true; }
     AudioProcessorEditor* createEditor() override;

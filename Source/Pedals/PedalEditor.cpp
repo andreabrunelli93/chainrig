@@ -94,12 +94,25 @@ public:
         g.drawRoundedRectangle (r, r.getHeight() * 0.5f, 1.2f);
 
         auto text = r.reduced (14.0f, 0.0f);
-        g.setColour (look.ink.withAlpha (0.7f));
-        g.setFont (Fonts::display (14.0f));
-        g.drawText (getButtonText().toUpperCase(), text, Justification::centredLeft);
-        g.setColour (look.ink);
-        g.setFont (Fonts::mono (16.0f));
         shown = selector.getIndex();
+
+        // titolo e valore nella stessa riga: se non ci stanno (tre selettori in fila) si stringe e si rimpicciolisce
+        const auto label = getButtonText().toUpperCase();
+        auto labelFont = Fonts::display (14.0f), valueFont = Fonts::mono (16.0f);
+        const auto needed = [&] { return GlyphArrangement::getStringWidth (labelFont, label)
+                                         + GlyphArrangement::getStringWidth (valueFont, selector.choices[shown]) + 6.0f; };
+        if (label.isNotEmpty() && needed() > text.getWidth())
+        {
+            text = r.reduced (10.0f, 0.0f);
+            labelFont = Fonts::display (12.0f);
+            valueFont = Fonts::mono (14.0f);
+        }
+
+        g.setColour (look.ink.withAlpha (0.7f));
+        g.setFont (labelFont);
+        g.drawText (label, text, Justification::centredLeft);
+        g.setColour (look.ink);
+        g.setFont (valueFont);
         // senza titolo (pannello laterale: lo dice la colonna) il valore sta al centro
         g.drawText (selector.choices[shown], text, getButtonText().isEmpty() ? Justification::centred : Justification::centredRight);
     }

@@ -60,6 +60,8 @@ namespace Artwork
     Drawing starWall();           // muro di mattoni con la stella, i cui echi salgono ad arco e sfumano nell'aria (riverbero da studio)
     Drawing harmonyStack();       // quattro note impilate su un pentagramma, un accordo che canta (armonizzatore)
     Drawing twinNotes();          // due crome, una dietro l'altra come un doppio (doppiatore per la voce)
+    Drawing robotChoir();         // testa di robot con la bocca a barre di uno spettro e un'antenna che riceve le note (vocoder)
+    Drawing bullhorn();           // megafono a tromba con l'impugnatura e il grilletto, le onde della voce che escono a scatti (voce lo-fi)
     Drawing vintageMic();         // microfono d'epoca a capsula nella forcella, con le onde della voce (canale per la voce)
     Drawing singingBird();        // uccello che canta con il becco aperto e le onde della voce (filtro a inviluppo)       // galassia a spirale con due bracci e stelle (phaser)         // luna piena con i crateri che piange e urla, onde del suono (wah)
 }

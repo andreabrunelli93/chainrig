@@ -74,6 +74,7 @@ public:
         int uniqueId = 0;              // 4 caratteri; mai cambiarlo dopo un rilascio
         int oversamplingOrder = 2;     // 2^order: 2 = 4x
         bool stereoOutput = false;     // true: processCircuitStereo (ingresso mono, due uscite)
+        bool acceptsMidi = false;      // true: riceve le note del MidiBuffer (handleMidi), es. il Vocoder nei plugin
         Look look;
     };
 
@@ -160,7 +161,7 @@ public:
     bool isBusesLayoutSupported (const BusesLayout&) const override;
 
     double getTailLengthSeconds() const override             { return 0.0; }
-    bool acceptsMidi() const override                        { return false; }
+    bool acceptsMidi() const override                        { return info.acceptsMidi; }
     bool producesMidi() const override                       { return false; }
     juce::AudioProcessorEditor* createEditor() override;     // PedalEditor.cpp
     bool hasEditor() const override                          { return true; }
@@ -201,6 +202,9 @@ protected:
     virtual void prepareCircuit (double rate) = 0;
     /** Thread audio: n campioni mono alla frequenza sovracampionata, in volt, sul posto. */
     virtual void processCircuit (float* samples, int n) = 0;
+
+    /** Solo con Info::acceptsMidi: i messaggi MIDI del blocco, prima dell'audio (thread audio). */
+    virtual void handleMidi (const juce::MidiBuffer&) {}
 
     /** Solo con Info::stereoOutput: `left` contiene l'ingresso (mono) e riceve l'uscita sinistra,
         `right` riceve l'uscita destra. */
