@@ -1437,3 +1437,45 @@ Artwork::Drawing Artwork::robotChoir()
     }
     return d;
 }
+
+Artwork::Drawing Artwork::frozenNote()
+{
+    Drawing d;
+
+    // fiocco di neve: sei bracci con due coppie di rami, esagono al centro scavato
+    constexpr float cx = 100.0f, cy = 80.0f, arm = 62.0f;
+    for (int i = 0; i < 6; ++i)
+    {
+        const float a = pi / 3.0f * (float) i - pi / 2.0f;
+        const Point<float> dir (std::cos (a), std::sin (a));
+        const Point<float> c (cx, cy);
+        d.fills.push_back (stroke (line ({ c, c + dir * arm }), 6.0f));
+        for (const auto [at, len] : { std::pair { 0.42f, 22.0f }, { 0.72f, 14.0f } })
+            for (const float side : { -1.0f, 1.0f })
+            {
+                const float b = a + side * pi / 3.0f;
+                const Point<float> from = c + dir * (arm * at);
+                d.fills.push_back (stroke (line ({ from, from + Point<float> (std::cos (b), std::sin (b)) * len }), 4.0f));
+            }
+        d.fills.push_back (circle (cx + dir.x * (arm + 3.0f), cy + dir.y * (arm + 3.0f), 4.5f));
+    }
+    {
+        Path hex;
+        for (int i = 0; i < 6; ++i)
+        {
+            const float a = pi / 3.0f * (float) i;
+            const Point<float> p (cx + 17.0f * std::cos (a), cy + 17.0f * std::sin (a));
+            if (i == 0) hex.startNewSubPath (p); else hex.lineTo (p);
+        }
+        hex.closeSubPath();
+        d.fills.push_back (hex);
+        d.cuts.push_back (circle (cx, cy, 7.0f));
+    }
+
+    // sotto, la nota che resta: un'onda lunga e regolare che esce dal riquadro da entrambe le parti
+    d.fills.push_back (stroke (curve ([] (float t)
+    {
+        return Point<float> (14.0f + 172.0f * t, 172.0f + 7.0f * std::sin (twoPi * 5.0f * t));
+    }, 200), 4.0f));
+    return d;
+}

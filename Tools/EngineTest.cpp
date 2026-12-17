@@ -14,6 +14,7 @@
 #include "../Source/Pedals/StudioReverb.h"
 #include "../Source/Pedals/LoFiVoice.h"
 #include "../Source/Pedals/ChannelVocoder.h"
+#include "../Source/Pedals/SpectralFreeze.h"
 #include "../Source/Pedals/MidiKeyboard.h"
 #include "../Source/Paths.h"
 #include "../Source/LinkSync.h"
@@ -879,6 +880,75 @@ int main (int argc, char** argv)
             expect (load (engine, voiceSlot, "Vocoder") && engine.getSlotKind (voiceSlot) == Engine::SlotKind::fx,
                     "Vocoder loads on the voice as an FX slot");
             engine.clearSlot (voiceSlot);
+        }
+
+        //==========================================================================
+        std::cout << "Spectral Freeze follows the guitar" << std::endl;
+        {
+            SpectralFreeze freeze;
+            const double rate = 48000.0;
+            const int block = 256;
+            freeze.setPlayConfigDetails (2, 2, rate, block);
+            freeze.prepareToPlay (rate, block);
+            for (auto* c : freeze.getControls())
+                if (c->getParameterID() == "dry")
+                    c->set (0.0f);   // solo il suono congelato
+            AudioBuffer<float> audio (2, block);
+            MidiBuffer midi;
+            int64 t = 0;
+            // nota pizzicata (La 110 Hz, armoniche che calano) per `seconds`, poi silenzio
+            const auto pluck = [&] (int64 start, double f)
+            {
+                const double s = (double) (t - start) / rate;
+                if (s < 0.0 || s > 0.6)
+                    return 0.0f;
+                double v = 0.0;
+                for (int k = 1; k <= 6; ++k)
+                    v += 0.08 / k * std::exp (-(1.0 + 0.7 * k) * s) * std::sin (MathConstants<double>::twoPi * k * f * s);
+                return (float) v;
+            };
+            auto run = [&] (int blocks, bool bypassed, int64 noteAt = -1, double f = 110.0)
+            {
+                float peak = 0.0f;
+                for (int b = 0; b < blocks; ++b)
+                {
+                    for (int i = 0; i < block; ++i, ++t)
+                        audio.setSample (0, i, noteAt >= 0 ? pluck (noteAt, f) : 0.0f);
+                    audio.copyFrom (1, 0, audio, 0, 0, block);
+                    if (bypassed)
+                        freeze.processBlockBypassed (audio, midi);
+                    else
+                        freeze.processBlock (audio, midi);
+                    peak = jmax (peak, audio.getMagnitude (0, 0, block));
+                }
+                return peak;
+            };
+            expect (run (40, false) == 0.0f, "silence in: exact silence out");
+            const int64 note = t;
+            run (150, false, note);   // 0,8 s: nota e cattura
+            const float held = run (40, false);
+            expect (held > 0.005f, "Auto: the note goes on after the guitar stops (peak " + String (held) + ")");
+            expect (freeze.getDiagnostics().contains ("catture 1"), "one capture for one note: " + freeze.getDiagnostics());
+
+            // spento con il pedale: l'asciutto passa e il suono sfuma, poi silenzio esatto
+            const float tail = run (5, true);
+            expect (tail > 0.001f, "bypassed: the frozen sound fades instead of stopping");
+            run (400, true);
+            expect (run (10, true) == 0.0f, "bypassed: after the fade, exact silence");
+
+            bool allFound = freeze.findFactoryPreset() == -1;   // DRY mosso a mano qui sopra
+            for (int i = 0; i < freeze.getNumPrograms(); ++i)
+            {
+                freeze.setCurrentProgram (i);
+                allFound = allFound && freeze.findFactoryPreset() == i;
+            }
+            expect (allFound && freeze.getNumPrograms() >= 6, "Spectral Freeze factory presets recognised");
+            expect (freeze.supportsHold(), "Spectral Freeze supports the HOLD footswitch");
+
+            const int guitarSlot = 8;
+            expect (load (engine, guitarSlot, "Spectral Freeze") && engine.getSlotKind (guitarSlot) == Engine::SlotKind::fx,
+                    "Spectral Freeze loads on the guitar as an FX slot");
+            engine.clearSlot (guitarSlot);
         }
 
         //==========================================================================

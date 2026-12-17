@@ -123,6 +123,7 @@ target_sources(ChainRig PRIVATE
     Source/Pedals/StudioReverb.cpp
     Source/Pedals/ShimmerReverb.h
     Source/Pedals/RainbowConsole.cpp
+    Source/Pedals/SpectralFreeze.cpp
     Source/Pedals/RainbowConsole.h
     Source/Pedals/ReverbEngine.h
     Source/Pedals/AnalogDelay.cpp
@@ -289,6 +290,7 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/ShimmerReverb.cpp
         Source/Pedals/StudioReverb.cpp
         Source/Pedals/RainbowConsole.cpp
+        Source/Pedals/SpectralFreeze.cpp
         Source/Pedals/AnalogDelay.cpp
         Source/Pedals/DigitalDelay.cpp
         Source/Pedals/VcaCompressor.cpp)
@@ -377,6 +379,7 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/ShimmerReverb.cpp
         Source/Pedals/StudioReverb.cpp
         Source/Pedals/RainbowConsole.cpp
+        Source/Pedals/SpectralFreeze.cpp
         Source/Pedals/AnalogDelay.cpp
         Source/Pedals/DigitalDelay.cpp
         Source/Pedals/VcaCompressor.cpp)
@@ -512,6 +515,7 @@ if(CHAINRIG_PLUGINS)
     chainrig_add_pedal_plugin(ChainRigShimmer      ShimmerReverb     SHM1 "Shimmer MoonShine"  Reverb        shimmer)
     chainrig_add_pedal_plugin(ChainRigWallOfFame   StudioReverb      SRV1 "Wall of Fame"       Reverb        walloffame)
     chainrig_add_pedal_plugin(ChainRigRainbow      RainbowConsole    GLT1 "Rainbow Console"    Fx            rainbowconsole)
+    chainrig_add_pedal_plugin(ChainRigSpectralFreeze SpectralFreeze  FRZ1 "Spectral Freeze"    Fx            spectralfreeze)
 
     # ogni pedale dell'elenco (Pedals.cpp) deve avere il suo plugin qui sopra
     file(READ Source/Pedals/Pedals.cpp CHAINRIG_PEDALS_LIST)

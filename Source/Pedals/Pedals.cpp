@@ -25,6 +25,7 @@
 #include "ShimmerReverb.h"
 #include "StudioReverb.h"
 #include "RainbowConsole.h"
+#include "SpectralFreeze.h"
 #include "AnalogDelay.h"
 #include "DigitalDelay.h"
 #include "VocalStrip.h"
@@ -66,6 +67,7 @@ namespace Pedals
             { ShimmerReverb::getInfo(),    [] { return std::make_unique<ShimmerReverb>(); } },
             { StudioReverb::getInfo(),     [] { return std::make_unique<StudioReverb>(); } },
             { RainbowConsole::getInfo(),   [] { return std::make_unique<RainbowConsole>(); } },
+            { SpectralFreeze::getInfo(),   [] { return std::make_unique<SpectralFreeze>(); } },
             { AnalogDelay::getInfo(),      [] { return std::make_unique<AnalogDelay>(); } },
             { DigitalDelay::getInfo(),     [] { return std::make_unique<DigitalDelay>(); } },
             { PitchCorrector::getInfo(),   [] { return std::make_unique<PitchCorrector>(); } },
