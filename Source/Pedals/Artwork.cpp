@@ -1438,6 +1438,52 @@ Artwork::Drawing Artwork::robotChoir()
     return d;
 }
 
+Artwork::Drawing Artwork::glowingBulb()
+{
+    Drawing d;
+
+    // lampadina: bulbo di vetro, collo e attacco a vite, filamento a zig-zag scavato
+    constexpr float cx = 100.0f, cy = 62.0f, r = 34.0f;
+    d.fills.push_back (circle (cx, cy, r));
+    d.fills.push_back (polygon ({ { cx - 20.0f, cy + 26.0f }, { cx + 20.0f, cy + 26.0f }, { cx + 13.0f, cy + 46.0f }, { cx - 13.0f, cy + 46.0f } }));
+    for (int i = 0; i < 3; ++i)
+        d.fills.push_back (box (cx - 14.0f, cy + 48.0f + 7.0f * (float) i, 28.0f, 5.0f, 2.0f));
+    d.fills.push_back (polygon ({ { cx - 8.0f, cy + 69.0f }, { cx + 8.0f, cy + 69.0f }, { cx + 3.0f, cy + 75.0f }, { cx - 3.0f, cy + 75.0f } }));
+    d.cuts.push_back (stroke (line ({ { cx - 7.0f, cy + 40.0f }, { cx - 7.0f, cy + 6.0f } }), 3.0f));
+    d.cuts.push_back (stroke (line ({ { cx + 7.0f, cy + 40.0f }, { cx + 7.0f, cy + 6.0f } }), 3.0f));
+    d.cuts.push_back (stroke (line ({ { cx - 16.0f, cy + 4.0f }, { cx - 11.0f, cy - 6.0f }, { cx - 5.0f, cy + 4.0f }, { cx + 0.0f, cy - 6.0f },
+                                      { cx + 5.0f, cy + 4.0f }, { cx + 11.0f, cy - 6.0f }, { cx + 16.0f, cy + 4.0f } }), 3.0f));
+    d.cuts.push_back (stroke (curve ([=] (float t)
+    {
+        const float a = pi * (1.15f + 0.45f * t);
+        return Point<float> (cx + (r - 8.0f) * std::cos (a), cy + (r - 8.0f) * std::sin (a));
+    }, 30), 3.0f));
+
+    // raggi ondulati ai lati, che pulsano
+    for (const float side : { -1.0f, 1.0f })
+        for (int k = 0; k < 3; ++k)
+        {
+            const float a = (-0.55f + 0.55f * (float) k) * 0.8f;
+            d.fills.push_back (stroke (curve ([=] (float t)
+            {
+                const float rr = r + 8.0f + 26.0f * t;
+                const float w = 3.0f * std::sin (twoPi * 2.0f * t);
+                const float ang = a + w / rr;
+                return Point<float> (cx + side * rr * std::cos (ang), cy + rr * std::sin (ang));
+            }, 40), 3.5f));
+        }
+
+    // quattro fotoresistenze in fila: dischi con la pista a serpentina scavata
+    for (int i = 0; i < 4; ++i)
+    {
+        const float x = 34.0f + 44.0f * (float) i, y = 172.0f;
+        d.fills.push_back (circle (x, y, 15.0f));
+        d.cuts.push_back (stroke (line ({ { x - 8.0f, y - 8.0f }, { x + 8.0f, y - 8.0f }, { x + 8.0f, y - 3.0f }, { x - 8.0f, y - 3.0f },
+                                          { x - 8.0f, y + 2.0f }, { x + 8.0f, y + 2.0f }, { x + 8.0f, y + 7.0f }, { x - 8.0f, y + 7.0f } }), 2.2f, false));
+    }
+    return d;
+}
+
 Artwork::Drawing Artwork::frozenNote()
 {
     Drawing d;

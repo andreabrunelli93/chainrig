@@ -8,6 +8,7 @@
 #include "JfetBooster.h"
 #include "InductorWah.h"
 #include "JfetPhaser.h"
+#include "OpticalVibe.h"
 #include "BbdFlanger.h"
 #include "EnvelopeFilter.h"
 #include "GraphicEqualizer.h"
@@ -56,6 +57,7 @@ namespace Pedals
             { StereoChorus::getInfo(),     [] { return std::make_unique<StereoChorus>(); } },
             { BbdFlanger::getInfo(),       [] { return std::make_unique<BbdFlanger>(); } },
             { JfetPhaser::getInfo(),       [] { return std::make_unique<JfetPhaser>(); } },
+            { OpticalVibe::getInfo(),      [] { return std::make_unique<OpticalVibe>(); } },
             { VcaTremolo::getInfo(),       [] { return std::make_unique<VcaTremolo>(); } },
             { TapeMachine::getInfo(),      [] { return std::make_unique<TapeMachine>(); } },
             { TapeEcho::getInfo(),         [] { return std::make_unique<TapeEcho>(); } },

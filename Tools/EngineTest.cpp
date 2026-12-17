@@ -15,6 +15,8 @@
 #include "../Source/Pedals/LoFiVoice.h"
 #include "../Source/Pedals/ChannelVocoder.h"
 #include "../Source/Pedals/SpectralFreeze.h"
+#include "../Source/Pedals/OpticalVibe.h"
+#include "../Source/Pedals/Expression.h"
 #include "../Source/Pedals/MidiKeyboard.h"
 #include "../Source/Paths.h"
 #include "../Source/LinkSync.h"
@@ -824,6 +826,34 @@ int main (int argc, char** argv)
             expect (load (engine, voiceSlot, "Megaphone") && engine.getSlotKind (voiceSlot) == Engine::SlotKind::fx,
                     "Megaphone loads on the voice as an FX slot");
             engine.clearSlot (voiceSlot);
+        }
+
+        //==========================================================================
+        std::cout << "Uni-Vibe presets and expression speed" << std::endl;
+        {
+            OpticalVibe vibe;
+            const auto& presets = vibe.getFactoryPresets();
+            expect (vibe.findFactoryPreset() == 0, "the defaults are the first preset");
+            bool allFound = true;
+            for (int i = 0; i < (int) presets.size(); ++i)
+            {
+                vibe.setCurrentProgram (i);
+                allFound = allFound && vibe.findFactoryPreset() == i;
+            }
+            expect (allFound, "each preset is recognised after applying it");
+            vibe.applyFactoryPreset (0);
+
+            const float before = ExpressionPedal::value.load();
+            ExpressionPedal::value = 0.25f;
+            expect (std::abs (vibe.getKnobDisplayValue (0) - 2.5f) < 0.01f, "the expression pedal drives SPEED");
+            ExpressionPedal::value = before;
+            expect (std::abs (vibe.getKnobDisplayValue (0) - vibe.getKnobs()[0]->get()) < 0.01f || before >= 0.0f,
+                    "without the expression pedal SPEED is the knob");
+
+            const int slot = Engine::firstSlot (Engine::guitarChain) + 6;
+            expect (load (engine, slot, "Uni-Vibe") && engine.getSlotKind (slot) == Engine::SlotKind::modulation,
+                    "Uni-Vibe loads as a modulation slot");
+            engine.clearSlot (slot);
         }
 
         //==========================================================================

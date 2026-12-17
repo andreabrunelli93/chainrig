@@ -191,6 +191,9 @@ target_sources(ChainRig PRIVATE
     Source/Pedals/InductorWah.h
     Source/Pedals/JfetPhaser.cpp
     Source/Pedals/JfetPhaser.h
+    Source/Pedals/OpticalVibe.cpp
+    Source/Pedals/OpticalVibe.h
+    Source/Pedals/VibeControl.h
     Source/Pedals/EnvelopeFilter.cpp
     Source/Pedals/EnvelopeFilter.h
     Source/Pedals/NonlinearCircuit.h
@@ -278,6 +281,7 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/JfetBooster.cpp
         Source/Pedals/InductorWah.cpp
         Source/Pedals/JfetPhaser.cpp
+        Source/Pedals/OpticalVibe.cpp
         Source/Pedals/EnvelopeFilter.cpp
         Source/Pedals/TapeEcho.cpp
         Source/Pedals/TapeMachine.cpp
@@ -367,6 +371,7 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/JfetBooster.cpp
         Source/Pedals/InductorWah.cpp
         Source/Pedals/JfetPhaser.cpp
+        Source/Pedals/OpticalVibe.cpp
         Source/Pedals/EnvelopeFilter.cpp
         Source/Pedals/TapeEcho.cpp
         Source/Pedals/TapeMachine.cpp
@@ -498,6 +503,7 @@ if(CHAINRIG_PLUGINS)
     chainrig_add_pedal_plugin(ChainRigSCFChorus    StereoChorus      SBC1 "SCF Chorus"         Modulation    scfchorus)
     chainrig_add_pedal_plugin(ChainRigM117         BbdFlanger        FLG1 "M-117 Flanger"      Modulation    m117)
     chainrig_add_pedal_plugin(ChainRigPhase90      JfetPhaser        PHS1 "Phase 90"           Modulation    phase90)
+    chainrig_add_pedal_plugin(ChainRigUniVibe      OpticalVibe       VIB1 "Uni-Vibe"           Modulation    univibe)
     chainrig_add_pedal_plugin(ChainRigTR2          VcaTremolo        TRM1 "TR-2 Tremolo"       Modulation    tr2)
     chainrig_add_pedal_plugin(ChainRigWhammy       PitchPedal        PSH1 "Whammy"             "Pitch Shift" whammy)
     chainrig_add_pedal_plugin(ChainRigMicroPOG     PolyOctaver       POC1 "Micro POG"          "Pitch Shift" micropog)
