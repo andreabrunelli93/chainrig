@@ -1525,3 +1525,113 @@ Artwork::Drawing Artwork::frozenNote()
     }, 200), 4.0f));
     return d;
 }
+
+Artwork::Drawing Artwork::dandelionPuff()
+{
+    Drawing d;
+
+    // soffione: stelo curvo con due foglie dentate, testa di semi a raggiera (gambi sottili con il
+    // pappo in cima), alcuni semi staccati che volano a destra
+    constexpr float cx = 82.0f, cy = 78.0f;
+    d.fills.push_back (stroke (curve ([=] (float t)
+    {
+        return Point<float> (cx + 14.0f * t * t, cy + 12.0f + 118.0f * t);
+    }, 30), 4.0f));
+    for (const float side : { -1.0f, 1.0f })
+        d.fills.push_back (polygon ({ { cx + 8.0f, cy + 118.0f }, { cx + 8.0f + side * 22.0f, cy + 96.0f },
+                                      { cx + 8.0f + side * 18.0f, cy + 104.0f }, { cx + 8.0f + side * 38.0f, cy + 84.0f },
+                                      { cx + 8.0f + side * 30.0f, cy + 100.0f }, { cx + 8.0f + side * 44.0f, cy + 96.0f },
+                                      { cx + 8.0f + side * 14.0f, cy + 122.0f } }));
+    d.fills.push_back (circle (cx, cy, 8.0f));
+
+    // testa: 26 semi, con il buco dove ne mancano (a destra, dove il vento li ha portati via)
+    for (int i = 0; i < 26; ++i)
+    {
+        const float a = twoPi * (float) i / 26.0f;
+        if (std::cos (a) > 0.55f && std::sin (a) < 0.2f && std::sin (a) > -0.7f)
+            continue;
+        const float r0 = 9.0f, r1 = 40.0f;
+        const Point<float> tip (cx + r1 * std::cos (a), cy + r1 * std::sin (a));
+        d.fills.push_back (stroke (line ({ { cx + r0 * std::cos (a), cy + r0 * std::sin (a) }, tip }), 1.6f));
+        // pappo: ventaglio di cinque filamenti
+        for (int j = -2; j <= 2; ++j)
+        {
+            const float b = a + 0.28f * (float) j;
+            d.fills.push_back (stroke (line ({ tip, { tip.x + 9.0f * std::cos (b), tip.y + 9.0f * std::sin (b) } }), 1.2f));
+        }
+    }
+
+    // semi in volo: gambo, pappo, scia ondulata
+    const Point<float> seeds[] { { 150.0f, 40.0f }, { 172.0f, 66.0f }, { 158.0f, 98.0f }, { 186.0f, 30.0f } };
+    for (size_t s = 0; s < 4; ++s)
+    {
+        const auto q = seeds[s];
+        const float a = -0.9f + 0.25f * (float) s;
+        const Point<float> base (q.x - 12.0f * std::cos (a), q.y - 12.0f * std::sin (a));
+        d.fills.push_back (stroke (line ({ base, q }), 1.6f));
+        d.fills.push_back (circle (base.x, base.y, 2.2f));
+        for (int j = -2; j <= 2; ++j)
+        {
+            const float b = a + 0.3f * (float) j;
+            d.fills.push_back (stroke (line ({ q, { q.x + 8.0f * std::cos (b), q.y + 8.0f * std::sin (b) } }), 1.2f));
+        }
+        d.overs.push_back (stroke (curve ([=] (float t)
+        {
+            return Point<float> (base.x - 30.0f * t, base.y + 6.0f * std::sin (twoPi * 1.5f * t) + 10.0f * t);
+        }, 24), 1.0f));
+    }
+    return d;
+}
+
+Artwork::Drawing Artwork::steeringNote()
+{
+    Drawing d;
+
+    // volante d'epoca: corona spessa con le prese per le dita, tre razze, mozzo; al centro una croma in
+    // negativo; a sinistra le linee del movimento (overdrive "driver")
+    constexpr float cx = 104.0f, cy = 80.0f, rOut = 58.0f, rIn = 47.0f;
+    Path ring;
+    ring.addEllipse (cx - rOut, cy - rOut, 2.0f * rOut, 2.0f * rOut);
+    ring.addEllipse (cx - rIn, cy - rIn, 2.0f * rIn, 2.0f * rIn);
+    ring.setUsingNonZeroWinding (false);
+    d.fills.push_back (ring);
+
+    // prese per le dita sul bordo interno
+    for (int i = 0; i < 18; ++i)
+    {
+        const float a = twoPi * (float) i / 18.0f;
+        d.fills.push_back (circle (cx + (rIn + 0.5f) * std::cos (a), cy + (rIn + 0.5f) * std::sin (a), 3.2f));
+    }
+
+    // razze: verso sinistra, destra e in basso, più larghe verso la corona
+    for (const float a : { MathConstants<float>::pi, 0.0f, MathConstants<float>::halfPi })
+    {
+        const Point<float> u (std::cos (a), std::sin (a)), n (-u.y, u.x);
+        d.fills.push_back (polygon ({ { cx + u.x * 14.0f + n.x * 6.0f,  cy + u.y * 14.0f + n.y * 6.0f },
+                                      { cx + u.x * 50.0f + n.x * 11.0f, cy + u.y * 50.0f + n.y * 11.0f },
+                                      { cx + u.x * 50.0f - n.x * 11.0f, cy + u.y * 50.0f - n.y * 11.0f },
+                                      { cx + u.x * 14.0f - n.x * 6.0f,  cy + u.y * 14.0f - n.y * 6.0f } }));
+    }
+    d.fills.push_back (circle (cx, cy, 21.0f));
+
+    // croma nel mozzo (in negativo): testa inclinata, gambo, bandiera
+    Path head;
+    head.addEllipse (-7.0f, -5.0f, 14.0f, 10.0f);
+    head.applyTransform (AffineTransform::rotation (-0.45f).translated (cx - 4.0f, cy + 9.0f));
+    d.cuts.push_back (head);
+    d.cuts.push_back (polygon ({ { cx + 1.5f, cy + 8.0f }, { cx + 1.5f, cy - 15.0f }, { cx + 4.5f, cy - 15.0f }, { cx + 4.5f, cy + 7.0f } }));
+    d.cuts.push_back (stroke (curve ([=] (float t)
+    {
+        return Point<float> (cx + 3.0f + 9.0f * t, cy - 14.0f + 7.0f * t + 4.0f * std::sin (MathConstants<float>::pi * t));
+    }, 16), 3.0f));
+
+    // linee del movimento a sinistra, di lunghezze diverse
+    const float ys[] { -36.0f, -16.0f, 6.0f, 28.0f };
+    const float lens[] { 26.0f, 38.0f, 32.0f, 20.0f };
+    for (int i = 0; i < 4; ++i)
+    {
+        const float y = cy + ys[i], x1 = cx - rOut - 8.0f - 2.0f * (float) (i % 2);
+        d.fills.push_back (stroke (line ({ { x1 - lens[i], y }, { x1, y } }), 3.0f));
+    }
+    return d;
+}

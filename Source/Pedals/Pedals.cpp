@@ -5,6 +5,8 @@
 #include "OpAmpDistortion.h"
 #include "SlewDistortion.h"
 #include "TransistorFuzz.h"
+#include "TwoTransistorFuzz.h"
+#include "DiscreteOpAmpDrive.h"
 #include "JfetBooster.h"
 #include "InductorWah.h"
 #include "JfetPhaser.h"
@@ -49,6 +51,8 @@ namespace Pedals
             { OpAmpDistortion::getInfo(),  [] { return std::make_unique<OpAmpDistortion>(); } },
             { SlewDistortion::getInfo(),   [] { return std::make_unique<SlewDistortion>(); } },
             { TransistorFuzz::getInfo(),   [] { return std::make_unique<TransistorFuzz>(); } },
+            { TwoTransistorFuzz::getInfo(), [] { return std::make_unique<TwoTransistorFuzz>(); } },
+            { DiscreteOpAmpDrive::getInfo(), [] { return std::make_unique<DiscreteOpAmpDrive>(); } },
             { JfetBooster::getInfo(),      [] { return std::make_unique<JfetBooster>(); } },
             { InductorWah::getInfo(),      [] { return std::make_unique<InductorWah>(); } },
             { EnvelopeFilter::getInfo(),   [] { return std::make_unique<EnvelopeFilter>(); } },

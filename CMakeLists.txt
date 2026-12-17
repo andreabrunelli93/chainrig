@@ -185,6 +185,10 @@ target_sources(ChainRig PRIVATE
     Source/Pedals/TransparentDrive.cpp
     Source/Pedals/TransistorFuzz.cpp
     Source/Pedals/TransistorFuzz.h
+    Source/Pedals/TwoTransistorFuzz.cpp
+    Source/Pedals/TwoTransistorFuzz.h
+    Source/Pedals/DiscreteOpAmpDrive.cpp
+    Source/Pedals/DiscreteOpAmpDrive.h
     Source/Pedals/JfetBooster.cpp
     Source/Pedals/JfetBooster.h
     Source/Pedals/InductorWah.cpp
@@ -278,6 +282,8 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/OtaCompressor.cpp
         Source/Pedals/TransparentDrive.cpp
         Source/Pedals/TransistorFuzz.cpp
+        Source/Pedals/TwoTransistorFuzz.cpp
+        Source/Pedals/DiscreteOpAmpDrive.cpp
         Source/Pedals/JfetBooster.cpp
         Source/Pedals/InductorWah.cpp
         Source/Pedals/JfetPhaser.cpp
@@ -368,6 +374,8 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/OtaCompressor.cpp
         Source/Pedals/TransparentDrive.cpp
         Source/Pedals/TransistorFuzz.cpp
+        Source/Pedals/TwoTransistorFuzz.cpp
+        Source/Pedals/DiscreteOpAmpDrive.cpp
         Source/Pedals/JfetBooster.cpp
         Source/Pedals/InductorWah.cpp
         Source/Pedals/JfetPhaser.cpp
@@ -491,6 +499,8 @@ if(CHAINRIG_PLUGINS)
     chainrig_add_pedal_plugin(ChainRigShredMaster  OpAmpDistortion   DST1 "ShredMaster"        Distortion    shredmaster)
     chainrig_add_pedal_plugin(ChainRigRAT2         SlewDistortion    SLD1 "RAT2"               Distortion    rat2)
     chainrig_add_pedal_plugin(ChainRigBigMuff      TransistorFuzz    TFZ1 "Big Muff Pi"        Distortion    bigmuff)
+    chainrig_add_pedal_plugin(ChainRigFuzzFace     TwoTransistorFuzz FFZ1 "Fuzz Face"          Distortion    fuzzface)
+    chainrig_add_pedal_plugin(ChainRigBluesDriver  DiscreteOpAmpDrive BDR1 "Blues Driver"      Distortion    bluesdriver)
     chainrig_add_pedal_plugin(ChainRigEPBooster    JfetBooster       JFB1 "EP Booster"         Distortion    epbooster)
     chainrig_add_pedal_plugin(ChainRigDynaComp     OtaCompressor     OTC1 "Dyna Comp"          Dynamics      dynacomp)
     chainrig_add_pedal_plugin(ChainRigEmpressComp  VcaCompressor     VCA1 "Empress Compressor" Dynamics      empresscomp)

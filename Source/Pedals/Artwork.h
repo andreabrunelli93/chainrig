@@ -50,6 +50,8 @@ namespace Artwork
     Drawing diamondEchoes();      // diamante con le copie che sfumano (delay analogico)
     Drawing pixelBounce();        // campioni di un'onda e delle sue ripetizioni (delay digitale)
     Drawing fuzzyEarmuffs();      // paraorecchie di pelo con l'archetto (fuzz)
+    Drawing dandelionPuff();      // soffione: la testa di piumini e i semi che volano via (fuzz a due transistor)
+    Drawing steeringNote();       // volante d'epoca con una croma al centro e le linee del movimento (overdrive "driver")
     Drawing tapeLoop();           // anello di nastro attorno ai rulli, con la freccia che sale (booster)
     Drawing cryingMoon();
     Drawing spiralGalaxy();

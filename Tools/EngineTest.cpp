@@ -16,6 +16,8 @@
 #include "../Source/Pedals/ChannelVocoder.h"
 #include "../Source/Pedals/SpectralFreeze.h"
 #include "../Source/Pedals/OpticalVibe.h"
+#include "../Source/Pedals/TwoTransistorFuzz.h"
+#include "../Source/Pedals/DiscreteOpAmpDrive.h"
 #include "../Source/Pedals/Expression.h"
 #include "../Source/Pedals/MidiKeyboard.h"
 #include "../Source/Paths.h"
@@ -853,6 +855,210 @@ int main (int argc, char** argv)
             const int slot = Engine::firstSlot (Engine::guitarChain) + 6;
             expect (load (engine, slot, "Uni-Vibe") && engine.getSlotKind (slot) == Engine::SlotKind::modulation,
                     "Uni-Vibe loads as a modulation slot");
+            engine.clearSlot (slot);
+        }
+
+        //==========================================================================
+        std::cout << "Fuzz Face cleans up with the guitar volume" << std::endl;
+        {
+            TwoTransistorFuzz fuzz;
+            const auto& presets = fuzz.getFactoryPresets();
+            expect (fuzz.findFactoryPreset() == 0, "the defaults are the first preset");
+            bool allFound = true;
+            for (int i = 0; i < (int) presets.size(); ++i)
+            {
+                fuzz.setCurrentProgram (i);
+                allFound = allFound && fuzz.findFactoryPreset() == i;
+            }
+            expect (allFound, "each preset is recognised after applying it");
+
+            // sinusoide a 330 Hz, -18 dBFS: col volume della chitarra abbassato il suono si pulisce (quota della
+            // fondamentale) ma il livello resta quasi uguale: a FUZZ 10 C2 toglie la retroazione e bastano pochi mV
+            // per saturare, come nel circuito (guadagno al collettore di Q2 ~78 dB)
+            const double rate = 48000.0;
+            const int block = 256;
+            auto setParam = [&] (const char* id, float normalised)
+            {
+                for (auto* param : fuzz.getParameters())
+                    if (auto* hosted = dynamic_cast<HostedAudioProcessorParameter*> (param); hosted != nullptr && hosted->getParameterID() == id)
+                        param->setValueNotifyingHost (normalised);
+            };
+            auto measure = [&] (int preset, float guitarKnob, int type)
+            {
+                fuzz.applyFactoryPreset (preset);
+                setParam ("guitar", guitarKnob / 10.0f);
+                setParam ("transistor", (float) type);
+                fuzz.setPlayConfigDetails (2, 2, rate, block);
+                fuzz.prepareToPlay (rate, block);
+                AudioBuffer<float> audio (2, block);
+                MidiBuffer midi;
+                double re = 0.0, im = 0.0, energy = 0.0;
+                bool finite = true;
+                int64 t = 0;
+                for (int b = 0; b < 200; ++b)
+                {
+                    for (int i = 0; i < block; ++i, ++t)
+                        audio.setSample (0, i, 0.125f * (float) std::sin (MathConstants<double>::twoPi * 330.0 * (double) t / rate));
+                    audio.copyFrom (1, 0, audio, 0, 0, block);
+                    fuzz.processBlock (audio, midi);
+                    if (b < 100)
+                        continue;
+                    for (int i = 0; i < block; ++i)
+                    {
+                        const double y = audio.getSample (0, i), ph = MathConstants<double>::twoPi * 330.0 * (double) (t - block + i) / rate;
+                        finite = finite && std::isfinite (y);
+                        re += y * std::cos (ph);
+                        im += y * std::sin (ph);
+                        energy += y * y;
+                    }
+                }
+                const double count = 100.0 * block;
+                const double fundamental = 2.0 * (re * re + im * im) / (count * count), total = energy / count;
+                return std::make_tuple (total, fundamental / jmax (1e-30, total), finite);
+            };
+            for (int kind = 0; kind < 2; ++kind)
+            {
+                const auto [loud, pureLoud, ok1] = measure (0, 10.0f, kind);
+                const auto [soft, pureSoft, ok2] = measure (0, 5.0f, kind);
+                const auto [low, pureLow, ok3] = measure (0, 2.0f, kind);
+                const String name = kind == 0 ? "germanium" : "silicon";
+                std::cout << "    " << name << ": rms " << Decibels::gainToDecibels (std::sqrt (loud)) << " / " << Decibels::gainToDecibels (std::sqrt (soft))
+                          << " / " << Decibels::gainToDecibels (std::sqrt (low)) << " dBFS, fundamental share " << pureLoud << " / " << pureSoft
+                          << " / " << pureLow << " (GUITAR VOL 10 / 5 / 2)" << std::endl;
+                expect (ok1 && ok2 && ok3 && loud > 0.0, name + ": finite output");
+                expect (pureSoft > pureLoud + 0.05 && pureLow > pureSoft, name + ": lower GUITAR VOL is cleaner (more of the fundamental)");
+                expect (low > loud * 0.5 && low < loud * 2.0, name + ": the level stays within 3 dB (the fuzz still saturates)");
+            }
+            // cambio di transistor mentre suona: dissolvenza, niente salti (seconda differenza come a regime).
+            // FUZZ 3 e segnale debole: uscita quasi sinusoidale, un salto si vedrebbe subito
+            {
+                fuzz.applyFactoryPreset (0);
+                setParam ("fuzz", 0.3f);
+                fuzz.setPlayConfigDetails (2, 2, rate, block);
+                fuzz.prepareToPlay (rate, block);
+                AudioBuffer<float> audio (2, block);
+                MidiBuffer midi;
+                int64 t = 0;
+                float prev1 = 0.0f, prev2 = 0.0f, steady = 0.0f, during = 0.0f;
+                for (int b = 0; b < 160; ++b)
+                {
+                    if (b == 100)
+                        setParam ("transistor", 1.0f);
+                    for (int i = 0; i < block; ++i, ++t)
+                        audio.setSample (0, i, 0.01f * (float) std::sin (MathConstants<double>::twoPi * 110.0 * (double) t / rate));
+                    audio.copyFrom (1, 0, audio, 0, 0, block);
+                    fuzz.processBlock (audio, midi);
+                    for (int i = 0; i < block; ++i)
+                    {
+                        const float y = audio.getSample (0, i), d2 = std::abs (y - 2.0f * prev1 + prev2);
+                        if (b >= 60 && b < 100) steady = jmax (steady, d2);
+                        if (b >= 100)           during = jmax (during, d2);
+                        prev2 = prev1;
+                        prev1 = y;
+                    }
+                }
+                std::cout << "    switch: second difference " << during << " (steady " << steady << ")" << std::endl;
+                expect (during <= steady * 1.5f, "switching transistor while playing does not click");
+            }
+            fuzz.applyFactoryPreset (0);
+
+            const int slot = Engine::firstSlot (Engine::guitarChain) + 6;
+            expect (load (engine, slot, "Fuzz Face") && engine.getSlotKind (slot) == Engine::SlotKind::drive,
+                    "Fuzz Face loads as a drive slot");
+            engine.clearSlot (slot);
+        }
+
+        //==========================================================================
+        std::cout << "Blues Driver modes and presets" << std::endl;
+        {
+            DiscreteOpAmpDrive drive;
+            const auto& presets = drive.getFactoryPresets();
+            expect (drive.findFactoryPreset() == 0, "the defaults are the first preset");
+            bool allFound = true;
+            for (int i = 0; i < (int) presets.size(); ++i)
+            {
+                drive.setCurrentProgram (i);
+                allFound = allFound && drive.findFactoryPreset() == i;
+            }
+            expect (allFound, "each preset is recognised after applying it");
+
+            const double rate = 48000.0;
+            const int block = 256;
+            auto setParam = [&] (const char* id, float normalised)
+            {
+                for (auto* param : drive.getParameters())
+                    if (auto* hosted = dynamic_cast<HostedAudioProcessorParameter*> (param); hosted != nullptr && hosted->getParameterID() == id)
+                        param->setValueNotifyingHost (normalised);
+            };
+            // sinusoide: livello d'uscita e quota della fondamentale dopo 100 blocchi; switchAt = blocco in cui
+            // passa a Custom (-1 = mai), con la seconda differenza massima prima e dopo
+            struct Result { double rms, pure; bool finite; float steady, during; };
+            auto run = [&] (float gainKnob, int custom, double freq, float amplitude, int switchAt)
+            {
+                drive.applyFactoryPreset (0);
+                setParam ("gain", gainKnob / 10.0f);
+                setParam ("mode", (float) custom);
+                drive.setPlayConfigDetails (2, 2, rate, block);
+                drive.prepareToPlay (rate, block);
+                AudioBuffer<float> audio (2, block);
+                MidiBuffer midi;
+                double re = 0.0, im = 0.0, energy = 0.0;
+                Result r { 0.0, 0.0, true, 0.0f, 0.0f };
+                float prev1 = 0.0f, prev2 = 0.0f;
+                int64 t = 0;
+                for (int b = 0; b < 200; ++b)
+                {
+                    if (b == switchAt)
+                        setParam ("mode", 1.0f);
+                    for (int i = 0; i < block; ++i, ++t)
+                        audio.setSample (0, i, amplitude * (float) std::sin (MathConstants<double>::twoPi * freq * (double) t / rate));
+                    audio.copyFrom (1, 0, audio, 0, 0, block);
+                    drive.processBlock (audio, midi);
+                    for (int i = 0; i < block; ++i)
+                    {
+                        const float y = audio.getSample (0, i), d2 = std::abs (y - 2.0f * prev1 + prev2);
+                        r.finite = r.finite && std::isfinite (y);
+                        if (switchAt >= 0 && b >= switchAt - 40 && b < switchAt) r.steady = jmax (r.steady, d2);
+                        if (switchAt >= 0 && b >= switchAt)                      r.during = jmax (r.during, d2);
+                        prev2 = prev1;
+                        prev1 = y;
+                        if (b >= 100)
+                        {
+                            const double ph = MathConstants<double>::twoPi * freq * (double) (t - block + i) / rate;
+                            re += y * std::cos (ph);
+                            im += y * std::sin (ph);
+                            energy += (double) y * y;
+                        }
+                    }
+                }
+                const double count = 100.0 * block;
+                r.rms = std::sqrt (energy / count);
+                r.pure = 2.0 * (re * re + im * im) / (count * count) / jmax (1e-30, energy / count);
+                return r;
+            };
+            // -30 dBFS a 330 Hz: GAIN 0 quasi pulito, GAIN 10 distorto e più forte
+            const auto low = run (0.0f, 0, 330.0, 0.0316f, -1), high = run (10.0f, 0, 330.0, 0.0316f, -1);
+            std::cout << "    GAIN 0 / 10: rms " << Decibels::gainToDecibels (low.rms) << " / " << Decibels::gainToDecibels (high.rms)
+                      << " dBFS, fundamental share " << low.pure << " / " << high.pure << std::endl;
+            expect (low.finite && high.finite && low.pure > 0.99 && high.pure < 0.95 && high.rms > low.rms * 2.0,
+                    "more GAIN is louder and more distorted");
+            // piccolo segnale a 200 Hz: Custom un po' più forte (C27 più grande, bassi del primo stadio meno tagliati)
+            const auto stdQuiet = run (5.0f, 0, 200.0, 0.001f, -1), customQuiet = run (5.0f, 1, 200.0, 0.001f, -1);
+            std::cout << "    Standard / Custom at 200 Hz: " << Decibels::gainToDecibels (stdQuiet.rms) << " / "
+                      << Decibels::gainToDecibels (customQuiet.rms) << " dBFS" << std::endl;
+            expect (customQuiet.rms > stdQuiet.rms * 1.05 && customQuiet.rms < stdQuiet.rms * 2.0, "Custom is a little louder at 200 Hz");
+            // a 0 dBFS nessun NaN
+            const auto hot = run (10.0f, 1, 82.0, 1.0f, -1);
+            expect (hot.finite && hot.rms < 2.0, "a 0 dBFS input stays finite and bounded");
+            // cambio di modo mentre suona: dissolvenza, nessun salto (GAIN 0 e segnale debole: uscita quasi sinusoidale)
+            const auto sw = run (0.0f, 0, 110.0, 0.003f, 120);
+            std::cout << "    mode switch: second difference " << sw.during << " (steady " << sw.steady << ")" << std::endl;
+            expect (sw.during <= sw.steady * 1.5f, "switching mode while playing does not click");
+            drive.applyFactoryPreset (0);
+
+            const int slot = Engine::firstSlot (Engine::guitarChain) + 6;
+            expect (load (engine, slot, "Blues Driver") && engine.getSlotKind (slot) == Engine::SlotKind::drive,
+                    "Blues Driver loads as a drive slot");
             engine.clearSlot (slot);
         }
 

@@ -3,6 +3,8 @@
 All notable changes to ChainRig. Versions follow [semantic versioning](https://semver.org): small improvements bump the last number (0.2.1), new major features the middle one.
 
 ## [Unreleased]
+- **Blues Driver**: discrete op-amp overdrive with Standard and Custom modes, under **Built-in effects → Distortion / Overdrive** (also as an AU/VST3 plugin).
+- **Fuzz Face**: two-transistor fuzz with germanium and silicon versions, a Bias control and the guitar pickup and volume knob simulated in front of it (roll the guitar volume down to clean it up), under **Built-in effects → Fuzz** (also as an AU/VST3 plugin).
 - **Uni-Vibe**: photocell phaser with a lamp-driven LFO, Chorus and Vibrato modes, Cancel switch and Speed from the MIDI expression pedal, under **Built-in effects → Modulation** (also as an AU/VST3 plugin).
 - **Spectral Freeze**: freeze pedal that follows the guitar and holds each note or chord as a synth pad under what you play, with Gliss between chords and Latch, Momentary and Auto modes (also as an AU/VST3 plugin). On a footswitch in hold mode: each press adds a layer (Latch), hold to keep the pad while you play over it (Auto), double tap to turn it off.
 - **Megaphone**: built-in voice pedal for a megaphone, radio, telephone or walkie-talkie voice, with eight factory presets (also as an AU/VST3 plugin).
