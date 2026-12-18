@@ -60,7 +60,7 @@ namespace Icons
 
 //==============================================================================
 /** Aspetto scuro con testi e menu grandi, pensato per il touch sul palco. */
-class StageLookAndFeel final : public juce::LookAndFeel_V4
+class StageLookAndFeel : public juce::LookAndFeel_V4
 {
 public:
     StageLookAndFeel();
