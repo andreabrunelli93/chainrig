@@ -70,6 +70,24 @@ public:
         devices[(size_t) numDevices++] = d;
     }
 
+    /** PNP di Ebers-Moll: le stesse equazioni dell'NPN con tensioni e correnti cambiate di segno, cioè
+        le porte prese al contrario: porta eb (emettitore -> base, i = IE entrante nell'emettitore) e
+        porta cb (collettore -> base, i = IC uscente dal collettore). */
+    void addPnp (int base, int collector, int emitter, double saturationCurrent, double betaF, double betaR)
+    {
+        Device d;
+        d.kind = Device::npn;
+        d.port = addPort (emitter, base);
+        d.port2 = addPort (collector, base);
+        d.is = saturationCurrent;
+        d.vt = thermalVoltage;
+        d.bf = betaF;
+        d.br = betaR;
+        d.vcrit = d.vt * std::log (d.vt / (1.41421356 * d.is));
+        jassert (numDevices < NP);
+        devices[(size_t) numDevices++] = d;
+    }
+
     /** JFET a canale N, modello di Shichman-Hodges: in saturazione id = beta (vgs - vp)^2 (1 + lambda vds),
         in zona lineare id = beta (2 (vgs - vp) vds - vds^2) (1 + lambda vds), con beta = Idss / vp^2
         (vp < 0). Simmetrico (con vds < 0 drain e source si scambiano). Diodo di gate verso il source
@@ -87,6 +105,21 @@ public:
         d.beta = idss / (pinchOff * pinchOff);
         d.lambda = lambda;
         d.vcrit = d.vt * std::log (d.vt / (1.41421356 * d.is));
+        jassert (numDevices < NP);
+        devices[(size_t) numDevices++] = d;
+    }
+
+    /** JFET a canale N sempre in saturazione, con una porta sola: tensione gate -> source, corrente
+        id = beta (vgs - vp)^2 iniettata da drain a source (0 sotto il pinch-off), senza lambda e senza
+        corrente di gate. Vale solo dove vds resta sopra vgs - vp (es. le coppie differenziali con il
+        drain verso l'alimentazione o su un carico piccolo): metà delle porte del modello completo. */
+    void addNjfetSaturated (int gate, int drain, int source, double idss, double pinchOff)
+    {
+        Device d;
+        d.kind = Device::njfetSaturated;
+        d.port = addPort (gate, source, drain, source);
+        d.vp = pinchOff;
+        d.beta = idss / (pinchOff * pinchOff);
         jassert (numDevices < NP);
         devices[(size_t) numDevices++] = d;
     }
@@ -155,7 +188,7 @@ public:
             for (int u = 0; u < NU; ++u)
                 Mxu[(size_t) c][(size_t) u] = sign * scale * pairCol (cc.a, cc.b, numNodes + u);
             for (int j = 0; j < NP; ++j)
-                Mxn[(size_t) c][(size_t) j] = -sign * scale * pairPair (cc.a, cc.b, ports[(size_t) j].a, ports[(size_t) j].b);
+                Mxn[(size_t) c][(size_t) j] = -sign * scale * pairPair (cc.a, cc.b, ports[(size_t) j].ca, ports[(size_t) j].cb);
         }
 
         for (int j = 0; j < NP; ++j)
@@ -166,7 +199,7 @@ public:
             for (int u = 0; u < NU; ++u)
                 Mnu[(size_t) j][(size_t) u] = pairCol (pj.a, pj.b, numNodes + u);
             for (int k = 0; k < NP; ++k)
-                K[(size_t) j][(size_t) k] = pairPair (pj.a, pj.b, ports[(size_t) k].a, ports[(size_t) k].b);
+                K[(size_t) j][(size_t) k] = pairPair (pj.a, pj.b, ports[(size_t) k].ca, ports[(size_t) k].cb);
         }
 
         for (int y = 0; y < NY; ++y)
@@ -177,7 +210,7 @@ public:
             for (int u = 0; u < NU; ++u)
                 Myu[(size_t) y][(size_t) u] = pv (node, numNodes + u);
             for (int j = 0; j < NP; ++j)
-                Myn[(size_t) y][(size_t) j] = -pairPair (node, 0, ports[(size_t) j].a, ports[(size_t) j].b);
+                Myn[(size_t) y][(size_t) j] = -pairPair (node, 0, ports[(size_t) j].ca, ports[(size_t) j].cb);
         }
     }
 
@@ -214,8 +247,8 @@ public:
                 for (int k = 0; k < NP; ++k)
                 {
                     const auto& pk = ports[(size_t) k];
-                    Kdc[(size_t) j][(size_t) k] = (pk.a > 0 ? pairCol (pj.a, pj.b, pk.a - 1) : 0.0)
-                                                - (pk.b > 0 ? pairCol (pj.a, pj.b, pk.b - 1) : 0.0);
+                    Kdc[(size_t) j][(size_t) k] = (pk.ca > 0 ? pairCol (pj.a, pj.b, pk.ca - 1) : 0.0)
+                                                - (pk.cb > 0 ? pairCol (pj.a, pj.b, pk.cb - 1) : 0.0);
                 }
             }
             ok = newton (pdc, Kdc, 200) < 200;
@@ -234,7 +267,7 @@ public:
             for (int j = 0; j < NP; ++j)
             {
                 const auto& pj = ports[(size_t) j];
-                s -= ((pj.a > 0 ? at (P, n - 1, pj.a - 1) : 0.0) - (pj.b > 0 ? at (P, n - 1, pj.b - 1) : 0.0)) * idc[(size_t) j];
+                s -= ((pj.ca > 0 ? at (P, n - 1, pj.ca - 1) : 0.0) - (pj.cb > 0 ? at (P, n - 1, pj.cb - 1) : 0.0)) * idc[(size_t) j];
             }
             x[(size_t) (n - 1)] = s;
         }
@@ -313,6 +346,12 @@ public:
 
     int getLastIterations() const noexcept   { return lastIterations; }
 
+    /** Stati dei condensatori e tensioni delle porte: per tenere da parte il punto di lavoro di un circuito
+        che non sta suonando e rimetterlo quando torna in uso (thread audio, senza allocare). */
+    struct State { std::array<double, NC> h {}; std::array<double, NP> v {}; };
+    State getState() const noexcept           { return { h, v }; }
+    void setState (const State& s) noexcept   { h = s.h; v = s.v; havePrevious = false; }
+
     /** Residuo (in volt sulle porte) sotto il quale Newton si ferma. */
     void setTolerance (double volts) noexcept   { tolerance = volts; }
     double getPortVoltage (int j) const noexcept { return v[(size_t) j]; }
@@ -320,10 +359,10 @@ public:
 private:
     struct Resistor  { int a, b; double ohms; };
     struct Capacitor { int a, b; double farads; bool inductor; };   // farads = henry per le induttanze
-    struct Port      { int a, b; };
+    struct Port      { int a, b, ca, cb; };   // tensione tra a e b, corrente iniettata da ca a cb (di solito gli stessi nodi)
     struct Device
     {
-        enum Kind { diodePair, npn, njfet } kind = diodePair;
+        enum Kind { diodePair, npn, njfet, njfetSaturated } kind = diodePair;
         int port = 0, port2 = 0;
         double is = 1e-14, vt = thermalVoltage, bf = 100.0, br = 1.0;
         double vp = -1.0, beta = 1.0e-3, lambda = 0.0;   // JFET
@@ -333,7 +372,8 @@ private:
     static constexpr int maxIterations = 30;
     static constexpr double gShort = 1.0e3;   // induttanza in continua: 1 mOhm
 
-    int addPort (int a, int b)   { ports.push_back ({ a, b }); return (int) ports.size() - 1; }
+    int addPort (int a, int b)   { return addPort (a, b, a, b); }
+    int addPort (int a, int b, int ca, int cb)   { ports.push_back ({ a, b, ca, cb }); return (int) ports.size() - 1; }
 
     double& at (std::vector<double>& m, int r, int c)             { return m[(size_t) (r * size + c)]; }
     double at (const std::vector<double>& m, int r, int c) const  { return m[(size_t) (r * size + c)]; }
@@ -434,6 +474,14 @@ private:
                 ip[(size_t) d.port] = d.is * (e - ie);
                 if (G != nullptr)
                     (*G)[(size_t) d.port][(size_t) d.port] = d.is * (e + ie) / d.vt;
+            }
+            else if (d.kind == Device::njfetSaturated)
+            {
+                const size_t j = (size_t) d.port;
+                const double vov = vp[j] - d.vp;
+                ip[j] = vov > 0.0 ? d.beta * vov * vov : 0.0;
+                if (G != nullptr)
+                    (*G)[j][j] = vov > 0.0 ? 2.0 * d.beta * vov : 0.0;
             }
             else if (d.kind == Device::njfet)
             {
@@ -572,6 +620,13 @@ private:
                 };
                 if (d.kind == Device::diodePair)
                     limitPort ((size_t) d.port, true);
+                else if (d.kind == Device::njfetSaturated)
+                {
+                    const size_t j = (size_t) d.port;
+                    const double old = v[j];
+                    v[j] = old + juce::jlimit (-1.0, 1.0, step[j]);
+                    largest = std::max (largest, std::abs (v[j] - old));
+                }
                 else if (d.kind == Device::njfet)
                 {
                     // gate: giunzione (pnjlim) e mai più di 1 V a passo; canale: mai più di 1 V a passo

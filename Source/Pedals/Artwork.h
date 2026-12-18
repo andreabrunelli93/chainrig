@@ -50,6 +50,8 @@ namespace Artwork
     Drawing diamondEchoes();      // diamante con le copie che sfumano (delay analogico)
     Drawing pixelBounce();        // campioni di un'onda e delle sue ripetizioni (delay digitale)
     Drawing fuzzyEarmuffs();      // paraorecchie di pelo con l'archetto (fuzz)
+    Drawing dandelionPuff();      // soffione: la testa di piumini e i semi che volano via (fuzz a due transistor)
+    Drawing steeringNote();       // volante d'epoca con una croma al centro e le linee del movimento (overdrive "driver")
     Drawing tapeLoop();           // anello di nastro attorno ai rulli, con la freccia che sale (booster)
     Drawing cryingMoon();
     Drawing spiralGalaxy();
@@ -63,5 +65,7 @@ namespace Artwork
     Drawing robotChoir();         // testa di robot con la bocca a barre di uno spettro e un'antenna che riceve le note (vocoder)
     Drawing bullhorn();           // megafono a tromba con l'impugnatura e il grilletto, le onde della voce che escono a scatti (voce lo-fi)
     Drawing vintageMic();         // microfono d'epoca a capsula nella forcella, con le onde della voce (canale per la voce)
+    Drawing glowingBulb();        // lampadina accesa con il filamento e i raggi ondulati verso quattro fotoresistenze (vibe)
+    Drawing frozenNote();         // fiocco di neve con un'onda lunga che non finisce (freeze)
     Drawing singingBird();        // uccello che canta con il becco aperto e le onde della voce (filtro a inviluppo)       // galassia a spirale con due bracci e stelle (phaser)         // luna piena con i crateri che piange e urla, onde del suono (wah)
 }
