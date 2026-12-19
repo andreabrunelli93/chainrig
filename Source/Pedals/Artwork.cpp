@@ -1635,3 +1635,46 @@ Artwork::Drawing Artwork::steeringNote()
     }
     return d;
 }
+
+Artwork::Drawing Artwork::soundholeRosette()
+{
+    Drawing d;
+    const float cx = 100.0f, cy = 96.0f;
+
+    // battipenna a goccia sotto la buca, a destra (dietro la rosetta)
+    {
+        Path guard;
+        guard.startNewSubPath (cx + 30.0f, cy + 22.0f);
+        guard.cubicTo (cx + 62.0f, cy + 2.0f, cx + 84.0f, cy + 30.0f, cx + 74.0f, cy + 56.0f);
+        guard.cubicTo (cx + 66.0f, cy + 76.0f, cx + 38.0f, cy + 78.0f, cx + 28.0f, cy + 62.0f);
+        guard.closeSubPath();
+        d.fills.push_back (guard);
+        d.cuts.push_back (circle (cx, cy, 64.0f));   // il legno attorno alla rosetta stacca il battipenna
+    }
+
+    // rosetta: due anelli pieni e in mezzo un anello di tessere
+    for (const float r : { 47.0f, 59.0f })
+    {
+        Path ring;
+        ring.addEllipse (cx - r, cy - r, 2.0f * r, 2.0f * r);
+        d.overs.push_back (stroke (ring, 3.2f));
+    }
+    for (int i = 0; i < 36; ++i)
+    {
+        const float a = twoPi * (float) i / 36.0f;
+        d.overs.push_back (circle (cx + 53.0f * std::cos (a), cy + 53.0f * std::sin (a), 2.1f));
+    }
+
+    // sei corde che passano sopra la buca fino al ponte
+    for (int s = 0; s < 6; ++s)
+    {
+        const float x = cx - 20.0f + 8.0f * (float) s;
+        d.overs.push_back (stroke (line ({ { x, cy - 82.0f }, { x, cy + 86.0f } }), 1.2f + 0.25f * (float) (5 - s)));
+    }
+
+    // ponte con i piroli
+    d.overs.push_back (box (cx - 32.0f, cy + 82.0f, 64.0f, 14.0f, 4.0f));
+    for (int s = 0; s < 6; ++s)
+        d.overCuts.push_back (circle (cx - 20.0f + 8.0f * (float) s, cy + 89.0f, 2.2f));
+    return d;
+}

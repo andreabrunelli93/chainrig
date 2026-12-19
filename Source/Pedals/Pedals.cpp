@@ -32,6 +32,7 @@
 #include "AnalogDelay.h"
 #include "DigitalDelay.h"
 #include "VocalStrip.h"
+#include "AcousticPreamp.h"
 #include "VocalDoubler.h"
 #include "LoFiVoice.h"
 #include "ChannelVocoder.h"
@@ -77,6 +78,7 @@ namespace Pedals
             { AnalogDelay::getInfo(),      [] { return std::make_unique<AnalogDelay>(); } },
             { DigitalDelay::getInfo(),     [] { return std::make_unique<DigitalDelay>(); } },
             { PitchCorrector::getInfo(),   [] { return std::make_unique<PitchCorrector>(); } },
+            { AcousticPreamp::getInfo(),   [] { return std::make_unique<AcousticPreamp>(); } },
             { VocalStrip::getInfo(),       [] { return std::make_unique<VocalStrip>(); } },
             { VocalDoubler::getInfo(),     [] { return std::make_unique<VocalDoubler>(); } },
             { LoFiVoice::getInfo(),        [] { return std::make_unique<LoFiVoice>(); } },

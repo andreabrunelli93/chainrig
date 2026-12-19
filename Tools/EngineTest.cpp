@@ -18,6 +18,7 @@
 #include "../Source/Pedals/OpticalVibe.h"
 #include "../Source/Pedals/TwoTransistorFuzz.h"
 #include "../Source/Pedals/DiscreteOpAmpDrive.h"
+#include "../Source/Pedals/AcousticPreamp.h"
 #include "../Source/Pedals/Expression.h"
 #include "../Source/Pedals/MidiKeyboard.h"
 #include "../Source/Paths.h"
@@ -1059,6 +1060,107 @@ int main (int argc, char** argv)
             const int slot = Engine::firstSlot (Engine::guitarChain) + 6;
             expect (load (engine, slot, "Blues Driver") && engine.getSlotKind (slot) == Engine::SlotKind::drive,
                     "Blues Driver loads as a drive slot");
+            engine.clearSlot (slot);
+        }
+
+        //==========================================================================
+        std::cout << "Acoustic Preamp presets, phase and switches" << std::endl;
+        {
+            AcousticPreamp preamp;
+            const auto& presets = preamp.getFactoryPresets();
+            expect (preamp.findFactoryPreset() == 0, "the defaults are the first preset");
+            bool allFound = true;
+            for (int i = 0; i < (int) presets.size(); ++i)
+            {
+                preamp.setCurrentProgram (i);
+                allFound = allFound && preamp.findFactoryPreset() == i;
+            }
+            expect (allFound, "each preset is recognised after applying it");
+
+            const double rate = 48000.0;
+            const int block = 256;
+            auto setParam = [&] (const char* id, float normalised)
+            {
+                for (auto* param : preamp.getParameters())
+                    if (auto* hosted = dynamic_cast<HostedAudioProcessorParameter*> (param); hosted != nullptr && hosted->getParameterID() == id)
+                        param->setValueNotifyingHost (normalised);
+            };
+            // sinusoide a 110 Hz, -20 dBFS; al blocco switchAt `change` sposta un comando; seconda differenza
+            // massima nei 40 blocchi prima e in quelli dopo; uscita degli ultimi 40 blocchi
+            struct Result { float steady = 0, during = 0, after = 0; bool finite = true; std::vector<float> tail; };
+            auto run = [&] (std::function<void()> prepare, std::function<void()> change, int switchAt)
+            {
+                preamp.applyFactoryPreset (0);
+                setParam ("comp", 0.0f);
+                if (prepare) prepare();
+                preamp.setPlayConfigDetails (2, 2, rate, block);
+                preamp.prepareToPlay (rate, block);
+                AudioBuffer<float> audio (2, block);
+                MidiBuffer midi;
+                Result r;
+                float prev1 = 0.0f, prev2 = 0.0f;
+                int64 t = 0;
+                for (int b = 0; b < 200; ++b)
+                {
+                    if (b == switchAt && change)
+                        change();
+                    for (int i = 0; i < block; ++i, ++t)
+                        audio.setSample (0, i, 0.1f * (float) std::sin (MathConstants<double>::twoPi * 110.0 * (double) t / rate));
+                    audio.copyFrom (1, 0, audio, 0, 0, block);
+                    preamp.processBlock (audio, midi);
+                    for (int i = 0; i < block; ++i)
+                    {
+                        const float y = audio.getSample (0, i), d2 = std::abs (y - 2.0f * prev1 + prev2);
+                        r.finite = r.finite && std::isfinite (y);
+                        if (b >= switchAt - 40 && b < switchAt) r.steady = jmax (r.steady, d2);
+                        if (b >= switchAt)                      r.during = jmax (r.during, d2);
+                        if (b >= 160)                           r.after = jmax (r.after, d2);
+                        if (b >= 160)                           r.tail.push_back (y);
+                        prev2 = prev1;
+                        prev1 = y;
+                    }
+                }
+                return r;
+            };
+
+            // PHASE: inversione esatta a regime
+            const auto straight = run ({}, {}, 120);
+            const auto inverted = run ([&] { setParam ("phase", 1.0f); }, {}, 120);
+            double residual = 0.0, reference = 0.0;
+            for (size_t i = 0; i < straight.tail.size(); ++i)
+            {
+                residual = jmax (residual, (double) std::abs (straight.tail[i] + inverted.tail[i]));
+                reference = jmax (reference, (double) std::abs (straight.tail[i]));
+            }
+            expect (reference > 0.01 && residual < reference * 1e-6, "PHASE inverts the output exactly");
+
+            // comandi mossi mentre suona: nessun salto
+            const std::pair<const char*, std::function<void()>> changes[] {
+                { "PHASE",        [&] { setParam ("phase", 1.0f); } },
+                { "NOTCH on",     [&] { setParam ("notchon", 1.0f); setParam ("notch", 0.4f); } },
+                { "SHAPE",        [&] { setParam ("shape", 1.0f); } },
+                { "BODY 5 -> 10", [&] { setParam ("body", 1.0f); } },
+                { "NOTCH FREQ",   [&] { setParam ("notch", 0.1f); } },
+                { "PIEZO 5 -> 0", [&] { setParam ("piezo", 0.0f); } },
+                { "COMP 3 -> 10", [&] { setParam ("comp", 1.0f); } },
+            };
+            bool noClicks = true, finite = true;
+            for (auto& [name, change] : changes)
+            {
+                const auto r = run ([&] { setParam ("notchon", std::string (name) == "NOTCH FREQ" ? 1.0f : 0.0f); }, change, 120);
+                // a regime dopo il cambio l'uscita può essere più forte (BODY alza i bassi): conta il maggiore
+                std::cout << "    " << name << ": second difference " << r.during << " (steady " << r.steady
+                          << " before, " << r.after << " after)" << std::endl;
+                noClicks = noClicks && r.during <= jmax (r.steady, r.after) * 1.5f;
+                finite = finite && r.finite;
+            }
+            expect (finite, "the output stays finite");
+            expect (noClicks, "PHASE, NOTCH, SHAPE, BODY, PIEZO and COMP change without clicks");
+            preamp.applyFactoryPreset (0);
+
+            const int slot = Engine::firstSlot (Engine::guitarChain) + 6;
+            expect (load (engine, slot, "Acoustic Preamp") && engine.getSlotKind (slot) == Engine::SlotKind::eq,
+                    "Acoustic Preamp loads as an EQ slot");
             engine.clearSlot (slot);
         }
 
