@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(ChainRig VERSION 0.5.0)
+project(ChainRig VERSION 0.6.0)
 
 # Windows: runtime C++ statico, così sul computer di destinazione non serve installare il Visual C++ Redistributable
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
@@ -144,6 +144,7 @@ target_sources(ChainRig PRIVATE
     Source/Pedals/SlewDistortion.h
     Source/Pedals/GraphicEqualizer.cpp
     Source/Pedals/VocalStrip.cpp
+    Source/Pedals/AcousticPreamp.cpp
     Source/Pedals/VocalDoubler.cpp
     Source/Pedals/LoFiVoice.cpp
     Source/Pedals/ChannelVocoder.cpp
@@ -151,6 +152,8 @@ target_sources(ChainRig PRIVATE
     Source/Pedals/VocalHarmonizer.cpp
     Source/Pedals/GraphicEqualizer.h
     Source/Pedals/VocalStrip.h
+    Source/Pedals/AcousticPreamp.h
+    Source/Pedals/RbjBiquad.h
     Source/Pedals/VocalDoubler.h
     Source/Pedals/LoFiVoice.h
     Source/Pedals/ChannelVocoder.h
@@ -272,6 +275,7 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/SlewDistortion.cpp
         Source/Pedals/GraphicEqualizer.cpp
         Source/Pedals/VocalStrip.cpp
+        Source/Pedals/AcousticPreamp.cpp
         Source/Pedals/VocalDoubler.cpp
         Source/Pedals/LoFiVoice.cpp
         Source/Pedals/ChannelVocoder.cpp
@@ -364,6 +368,7 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/SlewDistortion.cpp
         Source/Pedals/GraphicEqualizer.cpp
         Source/Pedals/VocalStrip.cpp
+        Source/Pedals/AcousticPreamp.cpp
         Source/Pedals/VocalDoubler.cpp
         Source/Pedals/LoFiVoice.cpp
         Source/Pedals/ChannelVocoder.cpp
@@ -527,6 +532,7 @@ if(CHAINRIG_PLUGINS)
     chainrig_add_pedal_plugin(ChainRigMegaphone    LoFiVoice         MGP1 "Megaphone"          Fx            megaphone)
     chainrig_add_pedal_plugin(ChainRigVocoder      ChannelVocoder    VOC1 "Vocoder"            Fx            vocoder MIDI)
     chainrig_add_pedal_plugin(ChainRigVocalStrip   VocalStrip        VOX1 "Vocal Strip"        EQ            vocalstrip)
+    chainrig_add_pedal_plugin(ChainRigAcoustic     AcousticPreamp    ACP1 "Acoustic Preamp"    EQ            acousticpreamp)
     chainrig_add_pedal_plugin(ChainRigHugeSky      AlgorithmicReverb REV1 "HugeSky"            Reverb        hugesky)
     chainrig_add_pedal_plugin(ChainRigShimmer      ShimmerReverb     SHM1 "Shimmer MoonShine"  Reverb        shimmer)
     chainrig_add_pedal_plugin(ChainRigWallOfFame   StudioReverb      SRV1 "Wall of Fame"       Reverb        walloffame)

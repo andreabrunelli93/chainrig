@@ -68,4 +68,5 @@ namespace Artwork
     Drawing glowingBulb();        // lampadina accesa con il filamento e i raggi ondulati verso quattro fotoresistenze (vibe)
     Drawing frozenNote();         // fiocco di neve con un'onda lunga che non finisce (freeze)
     Drawing singingBird();        // uccello che canta con il becco aperto e le onde della voce (filtro a inviluppo)       // galassia a spirale con due bracci e stelle (phaser)         // luna piena con i crateri che piange e urla, onde del suono (wah)
+    Drawing soundholeRosette();   // buca della chitarra acustica con la rosetta, le sei corde e il ponte (preamp per acustica)
 }
