@@ -8,6 +8,23 @@ All notable changes to ChainRig. Versions follow [semantic versioning](https://s
 - Audio device window at startup: ChainRig opens silent and asks for the output, input, sample rate and buffer size, and plays only after you press **START**. Before, it reopened the last device or the system one, and on a laptop the built-in microphone and speakers could feed back straight away. **Don't ask again** skips the window next time, unless the saved device is missing (ChainRig no longer falls back to the system device silently) or is the computer's built-in microphone and speakers. Turn the question back on in **Settings → Ask for the audio device at startup**.
 - Intro animation at startup (5.7 s): the pick spins in, the chainring rolls in and locks around it, CHAINRIG rises letter by letter over a cable, and the version types itself out. Tap to skip; turn it off in **Settings → Play the intro animation at startup**. Audio is not delayed by it.
 
+## [0.6.0] - 2026-12-19
+
+### Added
+- **Acoustic Preamp**: stage preamp for an acoustic guitar with a piezo pickup, with body resonances for four body shapes, a feedback notch, a polarity switch, a piezo correction control, a light compressor and a five-band EQ, under **Built-in effects → Acoustic** (also as an AU/VST3 plugin).
+- **Blues Driver**: discrete op-amp overdrive with Standard and Custom modes, under **Built-in effects → Distortion / Overdrive** (also as an AU/VST3 plugin).
+- **Fuzz Face**: two-transistor fuzz with germanium and silicon versions, a Bias control and the guitar pickup and volume knob simulated in front of it (roll the guitar volume down to clean it up), under **Built-in effects → Fuzz** (also as an AU/VST3 plugin).
+- **Uni-Vibe**: photocell phaser with a lamp-driven LFO, Chorus and Vibrato modes, Cancel switch and Speed from the MIDI expression pedal, under **Built-in effects → Modulation** (also as an AU/VST3 plugin).
+- **Spectral Freeze**: freeze pedal that follows the guitar and holds each note or chord as a synth pad under what you play, with Gliss between chords and Latch, Momentary and Auto modes (also as an AU/VST3 plugin). On a footswitch in hold mode: each press adds a layer (Latch), hold to keep the pad while you play over it (Auto), double tap to turn it off.
+- **Megaphone**: built-in voice pedal for a megaphone, radio, telephone or walkie-talkie voice, with eight factory presets (also as an AU/VST3 plugin).
+- **Vocoder**: built-in 20-band vocoder for the voice board; the carrier is a synth played from a MIDI keyboard (any port and channel, sustain pedal) or the guitar. Also as an AU (MIDI-controlled effect) and VST3 plugin.
+- **Wall of Fame**: studio reverb with nine modes (Hall, Room, Plate, Church, Spring, Mod, Lo-Fi, Shimmer, Plate 140), Long pre-delay switch, Duck and ten factory presets, under **Built-in effects → Reverb** (also as an AU/VST3 plugin).
+
+### Changed
+- HugeSky: Hall, Plate and Room retuned against reference impulse responses: wider stereo image, the Room fills in sooner and sounds less metallic, smoother Plate low end.
+- Vocal Harmonizer: the harmony voices sound much less metallic, on sustained notes, with vibrato and on breathy singing.
+- Pedal windows: selector labels shrink instead of overlapping when three selectors share a row.
+
 ## [0.5.0] - 2026-12-08
 
 ### Added

@@ -268,6 +268,9 @@ public:
     Recorder& getRecorder()             { return recorder; }
     void saveSettings();
 
+    /** Un messaggio come se arrivasse da una porta MIDI (prove: engine_test). */
+    void injectMidi (const juce::MidiMessage& m)   { handleIncomingMidiMessage (nullptr, m); }
+
 private:
     struct Slot
     {

@@ -43,7 +43,8 @@ ShimmerReverb::Info ShimmerReverb::getInfo()
 
 ReverbEngine::Voicing ShimmerReverb::voicing()
 {
-    // la voce Hall di HugeSky (AlgorithmicReverb::voicingFor (0)), copiata: il plugin di un pedale compila
+    // la voce Hall di HugeSky com'era prima del ritocco del 12/12 (il guadagno d'anello è misurato su questa),
+    // copiata: il plugin di un pedale compila
     // solo il proprio .cpp
     ReverbEngine::Voicing v;
     v.preDelayMs = 0.0;

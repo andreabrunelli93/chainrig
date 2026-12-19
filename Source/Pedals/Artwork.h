@@ -50,6 +50,8 @@ namespace Artwork
     Drawing diamondEchoes();      // diamante con le copie che sfumano (delay analogico)
     Drawing pixelBounce();        // campioni di un'onda e delle sue ripetizioni (delay digitale)
     Drawing fuzzyEarmuffs();      // paraorecchie di pelo con l'archetto (fuzz)
+    Drawing dandelionPuff();      // soffione: la testa di piumini e i semi che volano via (fuzz a due transistor)
+    Drawing steeringNote();       // volante d'epoca con una croma al centro e le linee del movimento (overdrive "driver")
     Drawing tapeLoop();           // anello di nastro attorno ai rulli, con la freccia che sale (booster)
     Drawing cryingMoon();
     Drawing spiralGalaxy();
@@ -57,8 +59,14 @@ namespace Artwork
     Drawing tulipRow();           // sette tulipani di altezze diverse (equalizzatore grafico)
     Drawing jetContrail();        // aereo a reazione con la scia a spirale (flanger)
     Drawing tunedWave();          // diapason e un'onda che si raddrizza sulla nota (correzione dell'intonazione)
+    Drawing starWall();           // muro di mattoni con la stella, i cui echi salgono ad arco e sfumano nell'aria (riverbero da studio)
     Drawing harmonyStack();       // quattro note impilate su un pentagramma, un accordo che canta (armonizzatore)
     Drawing twinNotes();          // due crome, una dietro l'altra come un doppio (doppiatore per la voce)
+    Drawing robotChoir();         // testa di robot con la bocca a barre di uno spettro e un'antenna che riceve le note (vocoder)
+    Drawing bullhorn();           // megafono a tromba con l'impugnatura e il grilletto, le onde della voce che escono a scatti (voce lo-fi)
     Drawing vintageMic();         // microfono d'epoca a capsula nella forcella, con le onde della voce (canale per la voce)
+    Drawing glowingBulb();        // lampadina accesa con il filamento e i raggi ondulati verso quattro fotoresistenze (vibe)
+    Drawing frozenNote();         // fiocco di neve con un'onda lunga che non finisce (freeze)
     Drawing singingBird();        // uccello che canta con il becco aperto e le onde della voce (filtro a inviluppo)       // galassia a spirale con due bracci e stelle (phaser)         // luna piena con i crateri che piange e urla, onde del suono (wah)
+    Drawing soundholeRosette();   // buca della chitarra acustica con la rosetta, le sei corde e il ponte (preamp per acustica)
 }

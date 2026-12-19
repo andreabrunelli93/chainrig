@@ -11,6 +11,16 @@
 #include "../Source/Engine.h"
 #include "../Source/BuiltIns.h"
 #include "../Source/Pedals/PedalProcessor.h"
+#include "../Source/Pedals/StudioReverb.h"
+#include "../Source/Pedals/LoFiVoice.h"
+#include "../Source/Pedals/ChannelVocoder.h"
+#include "../Source/Pedals/SpectralFreeze.h"
+#include "../Source/Pedals/OpticalVibe.h"
+#include "../Source/Pedals/TwoTransistorFuzz.h"
+#include "../Source/Pedals/DiscreteOpAmpDrive.h"
+#include "../Source/Pedals/AcousticPreamp.h"
+#include "../Source/Pedals/Expression.h"
+#include "../Source/Pedals/MidiKeyboard.h"
 #include "../Source/Paths.h"
 #include "../Source/LinkSync.h"
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -821,6 +831,507 @@ int main (int argc, char** argv)
                         "first preset brings the defaults back");
             }
             engine.clearSlot (harmonySlot);
+        }
+
+        //==========================================================================
+        std::cout << "Wall of Fame factory presets" << std::endl;
+        {
+            StudioReverb reverb;
+            const auto& presets = reverb.getFactoryPresets();
+            expect (presets.size() >= 10 && reverb.getNumPrograms() == (int) presets.size(), "ten or more factory presets, also as programs");
+            expect (reverb.findFactoryPreset() == 0, "the defaults are the first preset");
+            bool allFound = true;
+            for (int i = 0; i < (int) presets.size(); ++i)
+            {
+                reverb.setCurrentProgram (i);
+                allFound = allFound && reverb.getCurrentProgram() == i && reverb.findFactoryPreset() == i;
+            }
+            expect (allFound, "each preset is recognised after applying it");
+            reverb.getKnobs()[0]->setValueNotifyingHost (0.33f);
+            expect (reverb.findFactoryPreset() == -1, "a knob moved by hand = no preset (Edited)");
+            reverb.applyFactoryPreset (0);
+            expect (reverb.findFactoryPreset() == 0 && std::abs (reverb.getKnobs()[0]->get() - 5.0f) < 0.01f, "first preset brings the defaults back");
+        }
+
+        //==========================================================================
+        std::cout << "Megaphone factory presets" << std::endl;
+        {
+            LoFiVoice megaphone;
+            const auto& presets = megaphone.getFactoryPresets();
+            expect (presets.size() >= 6 && megaphone.getNumPrograms() == (int) presets.size(), "six or more factory presets, also as programs");
+            expect (megaphone.findFactoryPreset() == 0, "the defaults are the first preset");
+            bool allFound = true;
+            for (int i = 0; i < (int) presets.size(); ++i)
+            {
+                megaphone.setCurrentProgram (i);
+                allFound = allFound && megaphone.getCurrentProgram() == i && megaphone.findFactoryPreset() == i;
+            }
+            expect (allFound, "each preset is recognised after applying it");
+            megaphone.applyFactoryPreset (0);
+            expect (megaphone.findFactoryPreset() == 0, "first preset brings the defaults back");
+
+            const int voiceSlot = Engine::firstSlot (Engine::voiceChain) + 5;
+            expect (load (engine, voiceSlot, "Megaphone") && engine.getSlotKind (voiceSlot) == Engine::SlotKind::fx,
+                    "Megaphone loads on the voice as an FX slot");
+            engine.clearSlot (voiceSlot);
+        }
+
+        //==========================================================================
+        std::cout << "Uni-Vibe presets and expression speed" << std::endl;
+        {
+            OpticalVibe vibe;
+            const auto& presets = vibe.getFactoryPresets();
+            expect (vibe.findFactoryPreset() == 0, "the defaults are the first preset");
+            bool allFound = true;
+            for (int i = 0; i < (int) presets.size(); ++i)
+            {
+                vibe.setCurrentProgram (i);
+                allFound = allFound && vibe.findFactoryPreset() == i;
+            }
+            expect (allFound, "each preset is recognised after applying it");
+            vibe.applyFactoryPreset (0);
+
+            const float before = ExpressionPedal::value.load();
+            ExpressionPedal::value = 0.25f;
+            expect (std::abs (vibe.getKnobDisplayValue (0) - 2.5f) < 0.01f, "the expression pedal drives SPEED");
+            ExpressionPedal::value = before;
+            expect (std::abs (vibe.getKnobDisplayValue (0) - vibe.getKnobs()[0]->get()) < 0.01f || before >= 0.0f,
+                    "without the expression pedal SPEED is the knob");
+
+            const int slot = Engine::firstSlot (Engine::guitarChain) + 6;
+            expect (load (engine, slot, "Uni-Vibe") && engine.getSlotKind (slot) == Engine::SlotKind::modulation,
+                    "Uni-Vibe loads as a modulation slot");
+            engine.clearSlot (slot);
+        }
+
+        //==========================================================================
+        std::cout << "Fuzz Face cleans up with the guitar volume" << std::endl;
+        {
+            TwoTransistorFuzz fuzz;
+            const auto& presets = fuzz.getFactoryPresets();
+            expect (fuzz.findFactoryPreset() == 0, "the defaults are the first preset");
+            bool allFound = true;
+            for (int i = 0; i < (int) presets.size(); ++i)
+            {
+                fuzz.setCurrentProgram (i);
+                allFound = allFound && fuzz.findFactoryPreset() == i;
+            }
+            expect (allFound, "each preset is recognised after applying it");
+
+            // sinusoide a 330 Hz, -18 dBFS: col volume della chitarra abbassato il suono si pulisce (quota della
+            // fondamentale) ma il livello resta quasi uguale: a FUZZ 10 C2 toglie la retroazione e bastano pochi mV
+            // per saturare, come nel circuito (guadagno al collettore di Q2 ~78 dB)
+            const double rate = 48000.0;
+            const int block = 256;
+            auto setParam = [&] (const char* id, float normalised)
+            {
+                for (auto* param : fuzz.getParameters())
+                    if (auto* hosted = dynamic_cast<HostedAudioProcessorParameter*> (param); hosted != nullptr && hosted->getParameterID() == id)
+                        param->setValueNotifyingHost (normalised);
+            };
+            auto measure = [&] (int preset, float guitarKnob, int type)
+            {
+                fuzz.applyFactoryPreset (preset);
+                setParam ("guitar", guitarKnob / 10.0f);
+                setParam ("transistor", (float) type);
+                fuzz.setPlayConfigDetails (2, 2, rate, block);
+                fuzz.prepareToPlay (rate, block);
+                AudioBuffer<float> audio (2, block);
+                MidiBuffer midi;
+                double re = 0.0, im = 0.0, energy = 0.0;
+                bool finite = true;
+                int64 t = 0;
+                for (int b = 0; b < 200; ++b)
+                {
+                    for (int i = 0; i < block; ++i, ++t)
+                        audio.setSample (0, i, 0.125f * (float) std::sin (MathConstants<double>::twoPi * 330.0 * (double) t / rate));
+                    audio.copyFrom (1, 0, audio, 0, 0, block);
+                    fuzz.processBlock (audio, midi);
+                    if (b < 100)
+                        continue;
+                    for (int i = 0; i < block; ++i)
+                    {
+                        const double y = audio.getSample (0, i), ph = MathConstants<double>::twoPi * 330.0 * (double) (t - block + i) / rate;
+                        finite = finite && std::isfinite (y);
+                        re += y * std::cos (ph);
+                        im += y * std::sin (ph);
+                        energy += y * y;
+                    }
+                }
+                const double count = 100.0 * block;
+                const double fundamental = 2.0 * (re * re + im * im) / (count * count), total = energy / count;
+                return std::make_tuple (total, fundamental / jmax (1e-30, total), finite);
+            };
+            for (int kind = 0; kind < 2; ++kind)
+            {
+                const auto [loud, pureLoud, ok1] = measure (0, 10.0f, kind);
+                const auto [soft, pureSoft, ok2] = measure (0, 5.0f, kind);
+                const auto [low, pureLow, ok3] = measure (0, 2.0f, kind);
+                const String name = kind == 0 ? "germanium" : "silicon";
+                std::cout << "    " << name << ": rms " << Decibels::gainToDecibels (std::sqrt (loud)) << " / " << Decibels::gainToDecibels (std::sqrt (soft))
+                          << " / " << Decibels::gainToDecibels (std::sqrt (low)) << " dBFS, fundamental share " << pureLoud << " / " << pureSoft
+                          << " / " << pureLow << " (GUITAR VOL 10 / 5 / 2)" << std::endl;
+                expect (ok1 && ok2 && ok3 && loud > 0.0, name + ": finite output");
+                expect (pureSoft > pureLoud + 0.05 && pureLow > pureSoft, name + ": lower GUITAR VOL is cleaner (more of the fundamental)");
+                expect (low > loud * 0.5 && low < loud * 2.0, name + ": the level stays within 3 dB (the fuzz still saturates)");
+            }
+            // cambio di transistor mentre suona: dissolvenza, niente salti (seconda differenza come a regime).
+            // FUZZ 3 e segnale debole: uscita quasi sinusoidale, un salto si vedrebbe subito
+            {
+                fuzz.applyFactoryPreset (0);
+                setParam ("fuzz", 0.3f);
+                fuzz.setPlayConfigDetails (2, 2, rate, block);
+                fuzz.prepareToPlay (rate, block);
+                AudioBuffer<float> audio (2, block);
+                MidiBuffer midi;
+                int64 t = 0;
+                float prev1 = 0.0f, prev2 = 0.0f, steady = 0.0f, during = 0.0f;
+                for (int b = 0; b < 160; ++b)
+                {
+                    if (b == 100)
+                        setParam ("transistor", 1.0f);
+                    for (int i = 0; i < block; ++i, ++t)
+                        audio.setSample (0, i, 0.01f * (float) std::sin (MathConstants<double>::twoPi * 110.0 * (double) t / rate));
+                    audio.copyFrom (1, 0, audio, 0, 0, block);
+                    fuzz.processBlock (audio, midi);
+                    for (int i = 0; i < block; ++i)
+                    {
+                        const float y = audio.getSample (0, i), d2 = std::abs (y - 2.0f * prev1 + prev2);
+                        if (b >= 60 && b < 100) steady = jmax (steady, d2);
+                        if (b >= 100)           during = jmax (during, d2);
+                        prev2 = prev1;
+                        prev1 = y;
+                    }
+                }
+                std::cout << "    switch: second difference " << during << " (steady " << steady << ")" << std::endl;
+                expect (during <= steady * 1.5f, "switching transistor while playing does not click");
+            }
+            fuzz.applyFactoryPreset (0);
+
+            const int slot = Engine::firstSlot (Engine::guitarChain) + 6;
+            expect (load (engine, slot, "Fuzz Face") && engine.getSlotKind (slot) == Engine::SlotKind::drive,
+                    "Fuzz Face loads as a drive slot");
+            engine.clearSlot (slot);
+        }
+
+        //==========================================================================
+        std::cout << "Blues Driver modes and presets" << std::endl;
+        {
+            DiscreteOpAmpDrive drive;
+            const auto& presets = drive.getFactoryPresets();
+            expect (drive.findFactoryPreset() == 0, "the defaults are the first preset");
+            bool allFound = true;
+            for (int i = 0; i < (int) presets.size(); ++i)
+            {
+                drive.setCurrentProgram (i);
+                allFound = allFound && drive.findFactoryPreset() == i;
+            }
+            expect (allFound, "each preset is recognised after applying it");
+
+            const double rate = 48000.0;
+            const int block = 256;
+            auto setParam = [&] (const char* id, float normalised)
+            {
+                for (auto* param : drive.getParameters())
+                    if (auto* hosted = dynamic_cast<HostedAudioProcessorParameter*> (param); hosted != nullptr && hosted->getParameterID() == id)
+                        param->setValueNotifyingHost (normalised);
+            };
+            // sinusoide: livello d'uscita e quota della fondamentale dopo 100 blocchi; switchAt = blocco in cui
+            // passa a Custom (-1 = mai), con la seconda differenza massima prima e dopo
+            struct Result { double rms, pure; bool finite; float steady, during; };
+            auto run = [&] (float gainKnob, int custom, double freq, float amplitude, int switchAt)
+            {
+                drive.applyFactoryPreset (0);
+                setParam ("gain", gainKnob / 10.0f);
+                setParam ("mode", (float) custom);
+                drive.setPlayConfigDetails (2, 2, rate, block);
+                drive.prepareToPlay (rate, block);
+                AudioBuffer<float> audio (2, block);
+                MidiBuffer midi;
+                double re = 0.0, im = 0.0, energy = 0.0;
+                Result r { 0.0, 0.0, true, 0.0f, 0.0f };
+                float prev1 = 0.0f, prev2 = 0.0f;
+                int64 t = 0;
+                for (int b = 0; b < 200; ++b)
+                {
+                    if (b == switchAt)
+                        setParam ("mode", 1.0f);
+                    for (int i = 0; i < block; ++i, ++t)
+                        audio.setSample (0, i, amplitude * (float) std::sin (MathConstants<double>::twoPi * freq * (double) t / rate));
+                    audio.copyFrom (1, 0, audio, 0, 0, block);
+                    drive.processBlock (audio, midi);
+                    for (int i = 0; i < block; ++i)
+                    {
+                        const float y = audio.getSample (0, i), d2 = std::abs (y - 2.0f * prev1 + prev2);
+                        r.finite = r.finite && std::isfinite (y);
+                        if (switchAt >= 0 && b >= switchAt - 40 && b < switchAt) r.steady = jmax (r.steady, d2);
+                        if (switchAt >= 0 && b >= switchAt)                      r.during = jmax (r.during, d2);
+                        prev2 = prev1;
+                        prev1 = y;
+                        if (b >= 100)
+                        {
+                            const double ph = MathConstants<double>::twoPi * freq * (double) (t - block + i) / rate;
+                            re += y * std::cos (ph);
+                            im += y * std::sin (ph);
+                            energy += (double) y * y;
+                        }
+                    }
+                }
+                const double count = 100.0 * block;
+                r.rms = std::sqrt (energy / count);
+                r.pure = 2.0 * (re * re + im * im) / (count * count) / jmax (1e-30, energy / count);
+                return r;
+            };
+            // -30 dBFS a 330 Hz: GAIN 0 quasi pulito, GAIN 10 distorto e più forte
+            const auto low = run (0.0f, 0, 330.0, 0.0316f, -1), high = run (10.0f, 0, 330.0, 0.0316f, -1);
+            std::cout << "    GAIN 0 / 10: rms " << Decibels::gainToDecibels (low.rms) << " / " << Decibels::gainToDecibels (high.rms)
+                      << " dBFS, fundamental share " << low.pure << " / " << high.pure << std::endl;
+            expect (low.finite && high.finite && low.pure > 0.99 && high.pure < 0.95 && high.rms > low.rms * 2.0,
+                    "more GAIN is louder and more distorted");
+            // piccolo segnale a 200 Hz: Custom un po' più forte (C27 più grande, bassi del primo stadio meno tagliati)
+            const auto stdQuiet = run (5.0f, 0, 200.0, 0.001f, -1), customQuiet = run (5.0f, 1, 200.0, 0.001f, -1);
+            std::cout << "    Standard / Custom at 200 Hz: " << Decibels::gainToDecibels (stdQuiet.rms) << " / "
+                      << Decibels::gainToDecibels (customQuiet.rms) << " dBFS" << std::endl;
+            expect (customQuiet.rms > stdQuiet.rms * 1.05 && customQuiet.rms < stdQuiet.rms * 2.0, "Custom is a little louder at 200 Hz");
+            // a 0 dBFS nessun NaN
+            const auto hot = run (10.0f, 1, 82.0, 1.0f, -1);
+            expect (hot.finite && hot.rms < 2.0, "a 0 dBFS input stays finite and bounded");
+            // cambio di modo mentre suona: dissolvenza, nessun salto (GAIN 0 e segnale debole: uscita quasi sinusoidale)
+            const auto sw = run (0.0f, 0, 110.0, 0.003f, 120);
+            std::cout << "    mode switch: second difference " << sw.during << " (steady " << sw.steady << ")" << std::endl;
+            expect (sw.during <= sw.steady * 1.5f, "switching mode while playing does not click");
+            drive.applyFactoryPreset (0);
+
+            const int slot = Engine::firstSlot (Engine::guitarChain) + 6;
+            expect (load (engine, slot, "Blues Driver") && engine.getSlotKind (slot) == Engine::SlotKind::drive,
+                    "Blues Driver loads as a drive slot");
+            engine.clearSlot (slot);
+        }
+
+        //==========================================================================
+        std::cout << "Acoustic Preamp presets, phase and switches" << std::endl;
+        {
+            AcousticPreamp preamp;
+            const auto& presets = preamp.getFactoryPresets();
+            expect (preamp.findFactoryPreset() == 0, "the defaults are the first preset");
+            bool allFound = true;
+            for (int i = 0; i < (int) presets.size(); ++i)
+            {
+                preamp.setCurrentProgram (i);
+                allFound = allFound && preamp.findFactoryPreset() == i;
+            }
+            expect (allFound, "each preset is recognised after applying it");
+
+            const double rate = 48000.0;
+            const int block = 256;
+            auto setParam = [&] (const char* id, float normalised)
+            {
+                for (auto* param : preamp.getParameters())
+                    if (auto* hosted = dynamic_cast<HostedAudioProcessorParameter*> (param); hosted != nullptr && hosted->getParameterID() == id)
+                        param->setValueNotifyingHost (normalised);
+            };
+            // sinusoide a 110 Hz, -20 dBFS; al blocco switchAt `change` sposta un comando; seconda differenza
+            // massima nei 40 blocchi prima e in quelli dopo; uscita degli ultimi 40 blocchi
+            struct Result { float steady = 0, during = 0, after = 0; bool finite = true; std::vector<float> tail; };
+            auto run = [&] (std::function<void()> prepare, std::function<void()> change, int switchAt)
+            {
+                preamp.applyFactoryPreset (0);
+                setParam ("comp", 0.0f);
+                if (prepare) prepare();
+                preamp.setPlayConfigDetails (2, 2, rate, block);
+                preamp.prepareToPlay (rate, block);
+                AudioBuffer<float> audio (2, block);
+                MidiBuffer midi;
+                Result r;
+                float prev1 = 0.0f, prev2 = 0.0f;
+                int64 t = 0;
+                for (int b = 0; b < 200; ++b)
+                {
+                    if (b == switchAt && change)
+                        change();
+                    for (int i = 0; i < block; ++i, ++t)
+                        audio.setSample (0, i, 0.1f * (float) std::sin (MathConstants<double>::twoPi * 110.0 * (double) t / rate));
+                    audio.copyFrom (1, 0, audio, 0, 0, block);
+                    preamp.processBlock (audio, midi);
+                    for (int i = 0; i < block; ++i)
+                    {
+                        const float y = audio.getSample (0, i), d2 = std::abs (y - 2.0f * prev1 + prev2);
+                        r.finite = r.finite && std::isfinite (y);
+                        if (b >= switchAt - 40 && b < switchAt) r.steady = jmax (r.steady, d2);
+                        if (b >= switchAt)                      r.during = jmax (r.during, d2);
+                        if (b >= 160)                           r.after = jmax (r.after, d2);
+                        if (b >= 160)                           r.tail.push_back (y);
+                        prev2 = prev1;
+                        prev1 = y;
+                    }
+                }
+                return r;
+            };
+
+            // PHASE: inversione esatta a regime
+            const auto straight = run ({}, {}, 120);
+            const auto inverted = run ([&] { setParam ("phase", 1.0f); }, {}, 120);
+            double residual = 0.0, reference = 0.0;
+            for (size_t i = 0; i < straight.tail.size(); ++i)
+            {
+                residual = jmax (residual, (double) std::abs (straight.tail[i] + inverted.tail[i]));
+                reference = jmax (reference, (double) std::abs (straight.tail[i]));
+            }
+            expect (reference > 0.01 && residual < reference * 1e-6, "PHASE inverts the output exactly");
+
+            // comandi mossi mentre suona: nessun salto
+            const std::pair<const char*, std::function<void()>> changes[] {
+                { "PHASE",        [&] { setParam ("phase", 1.0f); } },
+                { "NOTCH on",     [&] { setParam ("notchon", 1.0f); setParam ("notch", 0.4f); } },
+                { "SHAPE",        [&] { setParam ("shape", 1.0f); } },
+                { "BODY 5 -> 10", [&] { setParam ("body", 1.0f); } },
+                { "NOTCH FREQ",   [&] { setParam ("notch", 0.1f); } },
+                { "PIEZO 5 -> 0", [&] { setParam ("piezo", 0.0f); } },
+                { "COMP 3 -> 10", [&] { setParam ("comp", 1.0f); } },
+            };
+            bool noClicks = true, finite = true;
+            for (auto& [name, change] : changes)
+            {
+                const auto r = run ([&] { setParam ("notchon", std::string (name) == "NOTCH FREQ" ? 1.0f : 0.0f); }, change, 120);
+                // a regime dopo il cambio l'uscita può essere più forte (BODY alza i bassi): conta il maggiore
+                std::cout << "    " << name << ": second difference " << r.during << " (steady " << r.steady
+                          << " before, " << r.after << " after)" << std::endl;
+                noClicks = noClicks && r.during <= jmax (r.steady, r.after) * 1.5f;
+                finite = finite && r.finite;
+            }
+            expect (finite, "the output stays finite");
+            expect (noClicks, "PHASE, NOTCH, SHAPE, BODY, PIEZO and COMP change without clicks");
+            preamp.applyFactoryPreset (0);
+
+            const int slot = Engine::firstSlot (Engine::guitarChain) + 6;
+            expect (load (engine, slot, "Acoustic Preamp") && engine.getSlotKind (slot) == Engine::SlotKind::eq,
+                    "Acoustic Preamp loads as an EQ slot");
+            engine.clearSlot (slot);
+        }
+
+        //==========================================================================
+        std::cout << "Vocoder plays MIDI notes" << std::endl;
+        {
+            // le note di qualunque porta arrivano alla tastiera condivisa (thread MIDI di Engine)
+            engine.injectMidi (MidiMessage::noteOn (3, 60, (uint8) 100));
+            expect (MidiKeyboard::shared.held (60) > 0, "a note from the keyboard is held (any channel)");
+            engine.injectMidi (MidiMessage::controllerEvent (1, 64, 127));
+            engine.injectMidi (MidiMessage::noteOff (3, 60));
+            expect (MidiKeyboard::shared.held (60) > 0, "sustain pedal keeps it after note off");
+            engine.injectMidi (MidiMessage::controllerEvent (1, 64, 0));
+            expect (MidiKeyboard::shared.held (60) == 0, "sustain up releases it");
+
+            // plugin: le note arrivano nel MidiBuffer
+            ChannelVocoder vocoder;
+            const double rate = 48000.0;
+            const int block = 256;
+            vocoder.setPlayConfigDetails (2, 2, rate, block);
+            vocoder.prepareToPlay (rate, block);
+            AudioBuffer<float> audio (2, block);
+            int64 t = 0;
+            auto run = [&] (int blocks, MidiBuffer midi)
+            {
+                float peak = 0.0f;
+                for (int b = 0; b < blocks; ++b)
+                {
+                    for (int i = 0; i < block; ++i, ++t)
+                        audio.setSample (0, i, 0.1f * (float) std::sin (MathConstants<double>::twoPi * 180.0 * (double) t / rate));
+                    vocoder.processBlock (audio, midi);
+                    midi.clear();
+                    peak = jmax (peak, audio.getMagnitude (0, 0, block));
+                }
+                return peak;
+            };
+            expect (run (40, {}) == 0.0f, "voice without keys: silence");
+            MidiBuffer on;
+            on.addEvent (MidiMessage::noteOn (1, 57, (uint8) 100), 0);
+            expect (run (40, on) > 0.01f, "note from the MidiBuffer plays the synth");
+            MidiBuffer off;
+            off.addEvent (MidiMessage::noteOff (1, 57), 0);
+            run (400, off);   // RELEASE predefinito 80 ms
+            expect (run (10, {}) == 0.0f, "after note off and release: silence again");
+            expect (vocoder.acceptsMidi(), "vocoder accepts MIDI");
+            bool allFound = vocoder.findFactoryPreset() == 0;
+            for (int i = 0; i < vocoder.getNumPrograms(); ++i)
+            {
+                vocoder.setCurrentProgram (i);
+                allFound = allFound && vocoder.findFactoryPreset() == i;
+            }
+            expect (allFound && vocoder.getNumPrograms() >= 6, "vocoder factory presets recognised (defaults first)");
+
+            const int voiceSlot = Engine::firstSlot (Engine::voiceChain) + 6;
+            expect (load (engine, voiceSlot, "Vocoder") && engine.getSlotKind (voiceSlot) == Engine::SlotKind::fx,
+                    "Vocoder loads on the voice as an FX slot");
+            engine.clearSlot (voiceSlot);
+        }
+
+        //==========================================================================
+        std::cout << "Spectral Freeze follows the guitar" << std::endl;
+        {
+            SpectralFreeze freeze;
+            const double rate = 48000.0;
+            const int block = 256;
+            freeze.setPlayConfigDetails (2, 2, rate, block);
+            freeze.prepareToPlay (rate, block);
+            for (auto* c : freeze.getControls())
+                if (c->getParameterID() == "dry")
+                    c->set (0.0f);   // solo il suono congelato
+            AudioBuffer<float> audio (2, block);
+            MidiBuffer midi;
+            int64 t = 0;
+            // nota pizzicata (La 110 Hz, armoniche che calano) per `seconds`, poi silenzio
+            const auto pluck = [&] (int64 start, double f)
+            {
+                const double s = (double) (t - start) / rate;
+                if (s < 0.0 || s > 0.6)
+                    return 0.0f;
+                double v = 0.0;
+                for (int k = 1; k <= 6; ++k)
+                    v += 0.08 / k * std::exp (-(1.0 + 0.7 * k) * s) * std::sin (MathConstants<double>::twoPi * k * f * s);
+                return (float) v;
+            };
+            auto run = [&] (int blocks, bool bypassed, int64 noteAt = -1, double f = 110.0)
+            {
+                float peak = 0.0f;
+                for (int b = 0; b < blocks; ++b)
+                {
+                    for (int i = 0; i < block; ++i, ++t)
+                        audio.setSample (0, i, noteAt >= 0 ? pluck (noteAt, f) : 0.0f);
+                    audio.copyFrom (1, 0, audio, 0, 0, block);
+                    if (bypassed)
+                        freeze.processBlockBypassed (audio, midi);
+                    else
+                        freeze.processBlock (audio, midi);
+                    peak = jmax (peak, audio.getMagnitude (0, 0, block));
+                }
+                return peak;
+            };
+            expect (run (40, false) == 0.0f, "silence in: exact silence out");
+            const int64 note = t;
+            run (150, false, note);   // 0,8 s: nota e cattura
+            const float held = run (40, false);
+            expect (held > 0.005f, "Auto: the note goes on after the guitar stops (peak " + String (held) + ")");
+            expect (freeze.getDiagnostics().contains ("catture 1"), "one capture for one note: " + freeze.getDiagnostics());
+
+            // spento con il pedale: l'asciutto passa e il suono sfuma, poi silenzio esatto
+            const float tail = run (5, true);
+            expect (tail > 0.001f, "bypassed: the frozen sound fades instead of stopping");
+            run (400, true);
+            expect (run (10, true) == 0.0f, "bypassed: after the fade, exact silence");
+
+            bool allFound = freeze.findFactoryPreset() == -1;   // DRY mosso a mano qui sopra
+            for (int i = 0; i < freeze.getNumPrograms(); ++i)
+            {
+                freeze.setCurrentProgram (i);
+                allFound = allFound && freeze.findFactoryPreset() == i;
+            }
+            expect (allFound && freeze.getNumPrograms() >= 6, "Spectral Freeze factory presets recognised");
+            expect (freeze.supportsHold(), "Spectral Freeze supports the HOLD footswitch");
+
+            const int guitarSlot = 8;
+            expect (load (engine, guitarSlot, "Spectral Freeze") && engine.getSlotKind (guitarSlot) == Engine::SlotKind::fx,
+                    "Spectral Freeze loads on the guitar as an FX slot");
+            engine.clearSlot (guitarSlot);
         }
 
         //==========================================================================

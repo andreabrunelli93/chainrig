@@ -32,7 +32,19 @@ public:
         double wetGain = 1.0;                           // livello del bagnato con MIX al massimo
         double modulationMs = 0.25;                     // profondità con MOD al massimo
         double loopDiffusion = 0.5;                     // passa-tutto dentro ogni linea (0 = spento)
+        // larghezza dello stereo: guadagno della differenza (L-R)/2 sopra e sotto sideSplitHz
+        // (1 e 1 = uscite come escono dalla rete, del tutto scorrelate; meno di 1 = più stretto, più "dentro")
+        double sideGain = 1.0, lowSideGain = 1.0, sideSplitHz = 250.0;
+        // due campane sul bagnato (0 dB = spente)
+        std::array<double, 2> peakHz { 1000.0, 1000.0 }, peakQ { 1.0, 1.0 }, peakDb { 0.0, 0.0 };
+        // entrata lenta (0 = spenta): dopo i diffusori l'ingresso entra nella rete attraverso `swellTaps`
+        // prese sparse nei primi swellMs, con ampiezza che cresce, ognuna in una linea diversa (una chiesa che
+        // si riempie in qualche centinaio di ms). Sommate in un segnale solo davano un filtro a pettine fisso
+        // (±6 dB) che restava su tutta la coda
+        double swellMs = 0.0, swellCurve = 1.0;
     };
+
+    static constexpr int swellTaps = 32;   // 2 per linea
 
     void prepare (double sampleRate)
     {
@@ -43,6 +55,8 @@ public:
         lineMask = (int) delays[0].size() - 1;
         preDelay.assign ((size_t) juce::nextPowerOfTwo ((int) std::ceil (0.6 * rate) + 8), 0.0f);
         preMask = (int) preDelay.size() - 1;
+        swellBuffer.assign ((size_t) juce::nextPowerOfTwo ((int) std::ceil (0.3 * rate) + 8), 0.0f);
+        swellMask = (int) swellBuffer.size() - 1;
         for (auto& a : diffusers)
             a.buffer.assign ((size_t) juce::nextPowerOfTwo ((int) std::ceil (0.05 * rate) + 4), 0.0f);
         for (auto& a : loopDiffusers)
@@ -58,6 +72,11 @@ public:
         for (auto& a : diffusers) { std::fill (a.buffer.begin(), a.buffer.end(), 0.0f); a.pos = 0; }
         for (auto& f : lowShelf)  f.reset();
         for (auto& f : highShelf) f.reset();
+        sideLow = 0.0;
+        std::fill (swellBuffer.begin(), swellBuffer.end(), 0.0f);
+        swellWrite = 0;
+        for (auto& f : peakL) f.reset();
+        for (auto& f : peakR) f.reset();
         inputHp.reset(); toneL.reset(); toneR.reset(); userToneL.reset(); userToneR.reset();
         write = 0; preWrite = 0;
         for (int i = 0; i < lines; ++i)
@@ -99,6 +118,9 @@ public:
             if (a.length > 0)
                 x = a.process (x, voicing.diffusion);
 
+        if (swellOn)
+            swellBuffer[(size_t) swellWrite] = (float) x;
+
         // FDN: lettura delle linee, tutte modulate (una base fissa piccola + MOD): i modi della rete non
         // restano fermi e non si sentono come risonanze metalliche (misurato contro le IR di riferimento)
         std::array<double, lines> y {};
@@ -128,11 +150,28 @@ public:
         // ortogonale densa casuale: risonanze peggiori, tolta
         hadamard (y);
         for (int i = 0; i < lines; ++i)
-            delays[(size_t) i][(size_t) write] = (float) (y[(size_t) i] + inSign[(size_t) i] * x);
+            delays[(size_t) i][(size_t) write] = (float) (y[(size_t) i] + (swellOn ? swellInput (i) : inSign[(size_t) i] * x));
+        if (swellOn)
+            swellWrite = (swellWrite + 1) & swellMask;
         write = (write + 1) & lineMask;
 
         l = userToneL.process (toneL.process (l)) * outScale;
         r = userToneR.process (toneR.process (r)) * outScale;
+        for (int k = 0; k < 2; ++k)
+            if (peaking[(size_t) k])
+            {
+                l = peakL[(size_t) k].process (l);
+                r = peakR[(size_t) k].process (r);
+            }
+        if (narrowing)
+        {
+            const double m = 0.5 * (l + r);
+            double d = 0.5 * (l - r);
+            sideLow = sideLowA * sideLow + (1.0 - sideLowA) * d;   // passa-basso del primo ordine della differenza
+            d = voicing.sideGain * d + (voicing.lowSideGain - voicing.sideGain) * sideLow;
+            l = m + d;
+            r = m - d;
+        }
         outL = (float) l;
         outR = (float) r;
     }
@@ -178,6 +217,17 @@ private:
             b1 = -(1.0 + c) / a0;
             a1 = -2.0 * c / a0;
             a2 = (1.0 - al) / a0;
+        }
+        void setPeak (double fc, double q, double db, double sampleRate)   // campana RBJ
+        {
+            const double a = std::pow (10.0, db / 40.0);
+            const double w = juce::MathConstants<double>::twoPi * juce::jmin (fc, 0.45 * sampleRate) / sampleRate;
+            const double al = std::sin (w) / (2.0 * q), c = std::cos (w), a0 = 1.0 + al / a;
+            b0 = (1.0 + al * a) / a0;
+            b1 = -2.0 * c / a0;
+            b2 = (1.0 - al * a) / a0;
+            a1 = -2.0 * c / a0;
+            a2 = (1.0 - al / a) / a0;
         }
         double process (double x) noexcept { const double y = b0 * x + z1; z1 = b1 * x - a1 * y + z2; z2 = b2 * x - a2 * y; return y; }
         void reset() noexcept { z1 = z2 = 0; }
@@ -263,6 +313,29 @@ private:
         // TONE dell'utente: scaffale alto a 1,5 kHz, ±6 dB
         userToneL.set (1500.0, juce::Decibels::decibelsToGain (6.0 * userTone), rate, true);
         userToneR = userToneL;
+        swellOn = v.swellMs > 0.0;
+        if (swellOn)
+        {
+            // prese a distanze quasi regolari (spostate di poco, sempre uguali), ampiezza (t/T)^curve con segni
+            // alterni, energia totale 1
+            double energy = 0.0;
+            for (int k = 0; k < swellTaps; ++k)
+            {
+                const double u = ((double) k + 0.5 + 0.35 * std::sin (12.9898 * (k + 1))) / swellTaps;
+                swellOffset[(size_t) k] = juce::jlimit (0, swellMask - 1, (int) std::lround (juce::jlimit (0.0, 1.0, u) * v.swellMs * 0.001 * rate));
+                swellGain[(size_t) k] = std::pow (juce::jmax (0.02, u), v.swellCurve) * (k % 2 == 0 ? 1.0 : -1.0);
+                energy += swellGain[(size_t) k] * swellGain[(size_t) k];
+            }
+            for (auto& g : swellGain) g *= std::sqrt ((double) lines / energy);   // energia per linea 1, come senza prese
+        }
+        for (size_t k = 0; k < 2; ++k)
+        {
+            peaking[k] = ! juce::exactlyEqual (v.peakDb[k], 0.0);
+            peakL[k].setPeak (v.peakHz[k], v.peakQ[k], v.peakDb[k], rate);
+            peakR[k].setPeak (v.peakHz[k], v.peakQ[k], v.peakDb[k], rate);   // non copiare: lo stato di R resta il suo
+        }
+        narrowing = ! juce::exactlyEqual (v.sideGain, 1.0) || ! juce::exactlyEqual (v.lowSideGain, 1.0);
+        sideLowA = std::exp (-juce::MathConstants<double>::twoPi * v.sideSplitHz / rate);
         modSamples = v.modulationMs * 0.001 * rate;
         baseModSamples = 0.15 * 0.001 * rate;   // sempre: ±0,15 ms (circa 1 cent): sposta i modi della rete
         // livello: il bagnato di una FDN cresce con il T60 (energia ~ T60); il riferimento è a 1 s
@@ -279,7 +352,23 @@ private:
 
     double rate = 48000.0, decay = 2.0, userTone = 0.0, userPreDelay = 0.0, modDepth = 0.3, modSamples = 0.0, baseModSamples = 0.0, outScale = 1.0;
     Voicing voicing;
-    bool voicingDirty = true;
+    bool voicingDirty = true, narrowing = false;
+    double sideLow = 0.0, sideLowA = 0.0;
+    std::array<bool, 2> peaking { false, false };
+    bool swellOn = false;
+    std::array<double, swellTaps> swellGain {};
+    std::array<int, swellTaps> swellOffset {};
+    std::vector<float> swellBuffer;
+    int swellWrite = 0, swellMask = 0;
+
+    double swellInput (int line) const noexcept   // prese della linea: k = line, line + 16
+    {
+        double v = 0.0;
+        for (int k = line; k < swellTaps; k += lines)
+            v += swellGain[(size_t) k] * swellBuffer[(size_t) ((swellWrite - swellOffset[(size_t) k]) & swellMask)];
+        return v;
+    }
+    std::array<Biquad, 2> peakL, peakR;
 
     std::array<std::vector<float>, lines> delays;
     std::array<int, lines> lengths {};

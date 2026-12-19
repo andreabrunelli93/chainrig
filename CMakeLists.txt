@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(ChainRig VERSION 0.5.0)
+project(ChainRig VERSION 0.6.0)
 
 # Windows: runtime C++ statico, così sul computer di destinazione non serve installare il Visual C++ Redistributable
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
@@ -124,8 +124,10 @@ target_sources(ChainRig PRIVATE
     Source/Pedals/AlgorithmicReverb.cpp
     Source/Pedals/AlgorithmicReverb.h
     Source/Pedals/ShimmerReverb.cpp
+    Source/Pedals/StudioReverb.cpp
     Source/Pedals/ShimmerReverb.h
     Source/Pedals/RainbowConsole.cpp
+    Source/Pedals/SpectralFreeze.cpp
     Source/Pedals/RainbowConsole.h
     Source/Pedals/ReverbEngine.h
     Source/Pedals/AnalogDelay.cpp
@@ -146,12 +148,20 @@ target_sources(ChainRig PRIVATE
     Source/Pedals/SlewDistortion.h
     Source/Pedals/GraphicEqualizer.cpp
     Source/Pedals/VocalStrip.cpp
+    Source/Pedals/AcousticPreamp.cpp
     Source/Pedals/VocalDoubler.cpp
+    Source/Pedals/LoFiVoice.cpp
+    Source/Pedals/ChannelVocoder.cpp
     Source/Pedals/PitchCorrector.cpp
     Source/Pedals/VocalHarmonizer.cpp
     Source/Pedals/GraphicEqualizer.h
     Source/Pedals/VocalStrip.h
+    Source/Pedals/AcousticPreamp.h
+    Source/Pedals/RbjBiquad.h
     Source/Pedals/VocalDoubler.h
+    Source/Pedals/LoFiVoice.h
+    Source/Pedals/ChannelVocoder.h
+    Source/Pedals/MidiKeyboard.h
     Source/Pedals/PitchCorrector.h
     Source/Pedals/VocalHarmonizer.h
     Source/Pedals/VoicePitch.h
@@ -182,12 +192,19 @@ target_sources(ChainRig PRIVATE
     Source/Pedals/TransparentDrive.cpp
     Source/Pedals/TransistorFuzz.cpp
     Source/Pedals/TransistorFuzz.h
+    Source/Pedals/TwoTransistorFuzz.cpp
+    Source/Pedals/TwoTransistorFuzz.h
+    Source/Pedals/DiscreteOpAmpDrive.cpp
+    Source/Pedals/DiscreteOpAmpDrive.h
     Source/Pedals/JfetBooster.cpp
     Source/Pedals/JfetBooster.h
     Source/Pedals/InductorWah.cpp
     Source/Pedals/InductorWah.h
     Source/Pedals/JfetPhaser.cpp
     Source/Pedals/JfetPhaser.h
+    Source/Pedals/OpticalVibe.cpp
+    Source/Pedals/OpticalVibe.h
+    Source/Pedals/VibeControl.h
     Source/Pedals/EnvelopeFilter.cpp
     Source/Pedals/EnvelopeFilter.h
     Source/Pedals/NonlinearCircuit.h
@@ -262,7 +279,10 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/SlewDistortion.cpp
         Source/Pedals/GraphicEqualizer.cpp
         Source/Pedals/VocalStrip.cpp
+        Source/Pedals/AcousticPreamp.cpp
         Source/Pedals/VocalDoubler.cpp
+        Source/Pedals/LoFiVoice.cpp
+        Source/Pedals/ChannelVocoder.cpp
         Source/Pedals/PitchCorrector.cpp
         Source/Pedals/VocalHarmonizer.cpp
         Source/Pedals/BbdFlanger.cpp
@@ -270,9 +290,12 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/OtaCompressor.cpp
         Source/Pedals/TransparentDrive.cpp
         Source/Pedals/TransistorFuzz.cpp
+        Source/Pedals/TwoTransistorFuzz.cpp
+        Source/Pedals/DiscreteOpAmpDrive.cpp
         Source/Pedals/JfetBooster.cpp
         Source/Pedals/InductorWah.cpp
         Source/Pedals/JfetPhaser.cpp
+        Source/Pedals/OpticalVibe.cpp
         Source/Pedals/EnvelopeFilter.cpp
         Source/Pedals/TapeEcho.cpp
         Source/Pedals/TapeMachine.cpp
@@ -283,7 +306,9 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/NoiseGate.cpp
         Source/Pedals/AlgorithmicReverb.cpp
         Source/Pedals/ShimmerReverb.cpp
+        Source/Pedals/StudioReverb.cpp
         Source/Pedals/RainbowConsole.cpp
+        Source/Pedals/SpectralFreeze.cpp
         Source/Pedals/AnalogDelay.cpp
         Source/Pedals/DigitalDelay.cpp
         Source/Pedals/VcaCompressor.cpp)
@@ -347,7 +372,10 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/SlewDistortion.cpp
         Source/Pedals/GraphicEqualizer.cpp
         Source/Pedals/VocalStrip.cpp
+        Source/Pedals/AcousticPreamp.cpp
         Source/Pedals/VocalDoubler.cpp
+        Source/Pedals/LoFiVoice.cpp
+        Source/Pedals/ChannelVocoder.cpp
         Source/Pedals/PitchCorrector.cpp
         Source/Pedals/VocalHarmonizer.cpp
         Source/Pedals/BbdFlanger.cpp
@@ -355,9 +383,12 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/OtaCompressor.cpp
         Source/Pedals/TransparentDrive.cpp
         Source/Pedals/TransistorFuzz.cpp
+        Source/Pedals/TwoTransistorFuzz.cpp
+        Source/Pedals/DiscreteOpAmpDrive.cpp
         Source/Pedals/JfetBooster.cpp
         Source/Pedals/InductorWah.cpp
         Source/Pedals/JfetPhaser.cpp
+        Source/Pedals/OpticalVibe.cpp
         Source/Pedals/EnvelopeFilter.cpp
         Source/Pedals/TapeEcho.cpp
         Source/Pedals/TapeMachine.cpp
@@ -368,7 +399,9 @@ if(CHAINRIG_PEDAL_LAB)
         Source/Pedals/NoiseGate.cpp
         Source/Pedals/AlgorithmicReverb.cpp
         Source/Pedals/ShimmerReverb.cpp
+        Source/Pedals/StudioReverb.cpp
         Source/Pedals/RainbowConsole.cpp
+        Source/Pedals/SpectralFreeze.cpp
         Source/Pedals/AnalogDelay.cpp
         Source/Pedals/DigitalDelay.cpp
         Source/Pedals/VcaCompressor.cpp)
@@ -434,7 +467,14 @@ if(CHAINRIG_PLUGINS)
 
     set(CHAINRIG_PLUGIN_TARGETS "")
     set(CHAINRIG_PLUGIN_CLASSES "")
+    # ultimo argomento facoltativo MIDI: il plugin riceve le note (AU "music effect", es. il Vocoder)
     function(chainrig_add_pedal_plugin target class code name vst3category bundle)
+        set(midi_in FALSE)
+        set(au_type kAudioUnitType_Effect)
+        if("MIDI" IN_LIST ARGN)
+            set(midi_in TRUE)
+            set(au_type kAudioUnitType_MusicEffect)
+        endif()
         juce_add_plugin(${target}
             PRODUCT_NAME "ChainRig ${name}"
             PLUGIN_NAME "${name}"
@@ -444,10 +484,10 @@ if(CHAINRIG_PLUGINS)
             PLUGIN_CODE ${code}
             FORMATS ${CHAINRIG_PLUGIN_FORMATS}
             IS_SYNTH FALSE
-            NEEDS_MIDI_INPUT FALSE
+            NEEDS_MIDI_INPUT ${midi_in}
             NEEDS_MIDI_OUTPUT FALSE
             IS_MIDI_EFFECT FALSE
-            AU_MAIN_TYPE kAudioUnitType_Effect
+            AU_MAIN_TYPE ${au_type}
             VST3_CATEGORIES Fx ${vst3category}
             COPY_PLUGIN_AFTER_BUILD TRUE)
         chainrig_pedal_target_setup(${target} ${class})
@@ -468,6 +508,8 @@ if(CHAINRIG_PLUGINS)
     chainrig_add_pedal_plugin(ChainRigShredMaster  OpAmpDistortion   DST1 "ShredMaster"        Distortion    shredmaster)
     chainrig_add_pedal_plugin(ChainRigRAT2         SlewDistortion    SLD1 "RAT2"               Distortion    rat2)
     chainrig_add_pedal_plugin(ChainRigBigMuff      TransistorFuzz    TFZ1 "Big Muff Pi"        Distortion    bigmuff)
+    chainrig_add_pedal_plugin(ChainRigFuzzFace     TwoTransistorFuzz FFZ1 "Fuzz Face"          Distortion    fuzzface)
+    chainrig_add_pedal_plugin(ChainRigBluesDriver  DiscreteOpAmpDrive BDR1 "Blues Driver"      Distortion    bluesdriver)
     chainrig_add_pedal_plugin(ChainRigEPBooster    JfetBooster       JFB1 "EP Booster"         Distortion    epbooster)
     chainrig_add_pedal_plugin(ChainRigDynaComp     OtaCompressor     OTC1 "Dyna Comp"          Dynamics      dynacomp)
     chainrig_add_pedal_plugin(ChainRigEmpressComp  VcaCompressor     VCA1 "Empress Compressor" Dynamics      empresscomp)
@@ -480,6 +522,7 @@ if(CHAINRIG_PLUGINS)
     chainrig_add_pedal_plugin(ChainRigSCFChorus    StereoChorus      SBC1 "SCF Chorus"         Modulation    scfchorus)
     chainrig_add_pedal_plugin(ChainRigM117         BbdFlanger        FLG1 "M-117 Flanger"      Modulation    m117)
     chainrig_add_pedal_plugin(ChainRigPhase90      JfetPhaser        PHS1 "Phase 90"           Modulation    phase90)
+    chainrig_add_pedal_plugin(ChainRigUniVibe      OpticalVibe       VIB1 "Uni-Vibe"           Modulation    univibe)
     chainrig_add_pedal_plugin(ChainRigTR2          VcaTremolo        TRM1 "TR-2 Tremolo"       Modulation    tr2)
     chainrig_add_pedal_plugin(ChainRigWhammy       PitchPedal        PSH1 "Whammy"             "Pitch Shift" whammy)
     chainrig_add_pedal_plugin(ChainRigMicroPOG     PolyOctaver       POC1 "Micro POG"          "Pitch Shift" micropog)
@@ -490,10 +533,15 @@ if(CHAINRIG_PLUGINS)
     chainrig_add_pedal_plugin(ChainRigVocalTune    PitchCorrector    PTC1 "Vocal Tune"         "Pitch Shift" vocaltune)
     chainrig_add_pedal_plugin(ChainRigVocalDoubler VocalDoubler      DBL1 "Vocal Doubler"      Fx            vocaldoubler)
     chainrig_add_pedal_plugin(ChainRigHarmonizer   VocalHarmonizer   HRM1 "Vocal Harmonizer"   "Pitch Shift" vocalharmonizer)
+    chainrig_add_pedal_plugin(ChainRigMegaphone    LoFiVoice         MGP1 "Megaphone"          Fx            megaphone)
+    chainrig_add_pedal_plugin(ChainRigVocoder      ChannelVocoder    VOC1 "Vocoder"            Fx            vocoder MIDI)
     chainrig_add_pedal_plugin(ChainRigVocalStrip   VocalStrip        VOX1 "Vocal Strip"        EQ            vocalstrip)
+    chainrig_add_pedal_plugin(ChainRigAcoustic     AcousticPreamp    ACP1 "Acoustic Preamp"    EQ            acousticpreamp)
     chainrig_add_pedal_plugin(ChainRigHugeSky      AlgorithmicReverb REV1 "HugeSky"            Reverb        hugesky)
     chainrig_add_pedal_plugin(ChainRigShimmer      ShimmerReverb     SHM1 "Shimmer MoonShine"  Reverb        shimmer)
+    chainrig_add_pedal_plugin(ChainRigWallOfFame   StudioReverb      SRV1 "Wall of Fame"       Reverb        walloffame)
     chainrig_add_pedal_plugin(ChainRigRainbow      RainbowConsole    GLT1 "Rainbow Console"    Fx            rainbowconsole)
+    chainrig_add_pedal_plugin(ChainRigSpectralFreeze SpectralFreeze  FRZ1 "Spectral Freeze"    Fx            spectralfreeze)
 
     # ogni pedale dell'elenco (Pedals.cpp) deve avere il suo plugin qui sopra
     file(READ Source/Pedals/Pedals.cpp CHAINRIG_PEDALS_LIST)

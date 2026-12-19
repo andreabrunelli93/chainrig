@@ -29,44 +29,57 @@ AlgorithmicReverb::Info AlgorithmicReverb::getInfo()
 
 ReverbEngine::Voicing AlgorithmicReverb::voicingFor (int m)
 {
+    // tarato sulle IR del pedale di riferimento (nota locale), file più lunghi (4,5 s) alla stessa T30 a 1 kHz:
+    // T30 per ottava, energia per banda nei primi 0,5 s, correlazione L/R per banda, accumulo dell'energia nei
+    // primi 300 ms e ruvidità della coda (spettro medio nel tempo). Ritoccato il 12/12: lo stereo era un filo in
+    // controfase (correlazione -0,1 in ogni banda, il riferimento 0…+0,1 e +0,23 sotto 150 Hz nella Hall), la
+    // Room si riempiva tardi e aveva modi fermi nella coda (suono metallico), la Plate qualche dB di medio-bassi
+    // in più. I volumi con DECAY 6 sono quelli di prima (corda pizzicata).
     ReverbEngine::Voicing v;
     if (m == 2)   // Room
     {
         v.preDelayMs = 0.0;
-        v.lineMinMs = 4.0;  v.lineMaxMs = 110.0;   // prima 3-25: risonanze nella coda
-        v.diffuserMs = { 0.7, 1.1, 1.7, 2.5, 3.7, 5.3 };
+        v.lineMinMs = 6.0;  v.lineMaxMs = 240.0;   // linee lunghe = più modi: con 4-110 la coda aveva risonanze ferme
+        v.diffuserMs = { 0.28, 0.44, 0.68, 1.0, 1.48, 2.12 };   // corti: il 13% dell'energia nei primi 20 ms
         v.diffusion = 0.7;
+        v.loopDiffusion = 0.4;
         v.lowRatio = 1.09;  v.lowCornerHz = 400.0;
-        v.highRatio = 0.78; v.highCornerHz = 6000.0;
-        v.inputHighPassHz = 160.0; v.inputHighPassQ = 0.7;
-        v.toneShelfHz = 6000.0; v.toneShelfDb = -14.0;
-        v.wetGain = 1.88;
-        v.modulationMs = 0.15;
+        v.highRatio = 0.5;  v.highCornerHz = 9000.0;
+        v.inputHighPassHz = 100.0; v.inputHighPassQ = 0.7;
+        v.toneShelfHz = 6000.0; v.toneShelfDb = -13.0;
+        v.peakHz = { 300.0, 2200.0 }; v.peakQ = { 0.9, 0.9 }; v.peakDb = { -2.8, 1.8 };
+        v.sideGain = 0.88; v.lowSideGain = 1.0;
+        v.wetGain = 3.70;
+        v.modulationMs = 0.6;   // con MOD 3: ±0,33 ms in tutto, sposta i modi senza sentirsi come un chorus
     }
     else if (m == 1)   // Plate
     {
         v.preDelayMs = 0.0;
-        v.lineMinMs = 6.0;  v.lineMaxMs = 130.0;   // prima 6-35: poche risonanze ben separate, suono metallico
-        v.diffuserMs = { 0.7, 1.1, 1.7, 2.6, 3.9, 5.9 };
+        v.lineMinMs = 6.0;  v.lineMaxMs = 180.0;   // prima 6-35: poche risonanze ben separate, suono metallico
+        v.diffuserMs = { 0.49, 0.77, 1.19, 1.82, 2.73, 4.13 };
         v.diffusion = 0.75;
         v.lowRatio = 1.01;  v.lowCornerHz = 300.0;
-        v.highRatio = 0.77; v.highCornerHz = 5000.0;
-        v.inputHighPassHz = 200.0; v.inputHighPassQ = 0.55;
+        v.highRatio = 0.8;  v.highCornerHz = 5000.0;
+        v.inputHighPassHz = 150.0; v.inputHighPassQ = 0.55;
         v.toneShelfHz = 7000.0; v.toneShelfDb = -3.0;
-        v.wetGain = 0.85;
-        v.modulationMs = 0.2;
+        v.peakHz = { 320.0, 8000.0 }; v.peakQ = { 0.7, 1.2 }; v.peakDb = { -2.6, 0.6 };
+        v.sideGain = 0.86; v.lowSideGain = 0.86;
+        v.wetGain = 1.395;
+        v.modulationMs = 0.5;
     }
     else          // Hall
     {
         v.preDelayMs = 0.0;   // le linee più corte (28 ms) danno già il ritardo misurato
         v.lineMinMs = 28.0; v.lineMaxMs = 150.0;
-        v.diffuserMs = { 1.3, 2.1, 3.4, 5.3, 8.1, 11.9 };   // 6 diffusori: la coda è fitta da subito come nelle IR
+        v.diffuserMs = { 1.1, 1.8, 2.9, 4.5, 6.9, 10.1 };   // 6 diffusori: la coda è fitta da subito come nelle IR
         v.diffusion = 0.72;
         v.lowRatio = 1.17;  v.lowCornerHz = 400.0;
         v.highRatio = 0.64; v.highCornerHz = 6500.0;
-        v.inputHighPassHz = 70.0; v.inputHighPassQ = 0.6;
-        v.toneShelfHz = 5500.0; v.toneShelfDb = -9.0;
-        v.wetGain = 1.41;
+        v.inputHighPassHz = 60.0; v.inputHighPassQ = 0.6;
+        v.toneShelfHz = 5500.0; v.toneShelfDb = -7.5;
+        v.peakHz = { 4000.0, 1000.0 }; v.peakQ = { 1.0, 1.0 }; v.peakDb = { -0.9, 0.0 };
+        v.sideGain = 0.92; v.lowSideGain = 0.7; v.sideSplitHz = 150.0;   // bassi in parte comuni a L e R
+        v.wetGain = 1.545;
         v.modulationMs = 0.3;
     }
     return v;
