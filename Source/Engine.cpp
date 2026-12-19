@@ -280,25 +280,67 @@ Engine::Engine()
     stages[voiceChain]->inputGainDb  = (float) props().getDoubleValue ("voiceInputGainDb", 0.0);
     setOutputGainDb ((float) props().getDoubleValue ("outputGainDb", 0.0));
 
-    // Scheda audio: ripristina l'ultima configurazione, altrimenti preferisci ASIO
+    // Scheda audio: ripristina l'ultima configurazione, altrimenti preferisci ASIO.
+    // Prima di sentire qualcosa l'utente conferma la scheda (finestra all'avvio): fino ad allora le
+    // uscite sono mute. Con il microfono e le casse del portatile la catena va subito in innesco.
     // prove (Tools/EngineTest.cpp): nessuna scheda vera, il programma di prova aggiunge la sua
     const bool noAudioDevice = SystemStats::getEnvironmentVariable ("CHAINRIG_NO_AUDIO_DEVICE", {}) == "1";
+    // sviluppo: CHAINRIG_SHOW_AUDIO_SETUP=1 mostra sempre la finestra (anche senza scheda, per fotografarla);
+    // con CHAINRIG_SNAPSHOT altrimenti non si chiede niente (le foto del sito usano la scheda salvata)
+    const bool forceChoice = SystemStats::getEnvironmentVariable ("CHAINRIG_SHOW_AUDIO_SETUP", {}) == "1";
+    const bool snapshot = SystemStats::getEnvironmentVariable ("CHAINRIG_SNAPSHOT", {}).isNotEmpty();
     auto savedDevice = props().getXmlValue ("audioDevice");
 
-    if (! noAudioDevice)
-        deviceManager.initialise (2, 2, savedDevice.get(), true);
-
-    if (savedDevice == nullptr && ! noAudioDevice)
+    if (noAudioDevice)
     {
-        for (auto* type : deviceManager.getAvailableDeviceTypes())
+        audioChoicePending = forceChoice;
+
+        // solo per fotografare la finestra: l'uscita di sistema, senza ingressi (niente permesso del microfono)
+        if (forceChoice)
         {
-            if (type->getTypeName() == "ASIO")
+            requireAudioDeviceChoice();
+            deviceManager.initialise (0, 2, nullptr, true);
+        }
+    }
+    else
+    {
+        if (forceChoice || (! snapshot && (savedDevice == nullptr || getAskAudioDeviceAtStartup())))
+            requireAudioDeviceChoice();   // prima di aprire la scheda
+
+        // niente ripiego automatico sulla scheda di sistema: se quella salvata manca si chiede
+        String error = "no saved device";
+        if (savedDevice != nullptr)
+            error = deviceManager.initialise (2, 2, savedDevice.get(), false);
+
+        if (error.isNotEmpty() || deviceManager.getCurrentAudioDevice() == nullptr)
+        {
+            if (savedDevice != nullptr)
             {
-                type->scanForDevices();
-                if (! type->getDeviceNames (true).isEmpty())
-                    deviceManager.setCurrentAudioDeviceType ("ASIO", true);
+                missingAudioDevice = savedDevice->getStringAttribute ("audioOutputDeviceName",
+                                                                      savedDevice->getStringAttribute ("audioDeviceName"));
+                PluginScanner::log ("AUDIO  saved device not available (" + error + "): asking");
+            }
+
+            if (! snapshot || forceChoice)
+                requireAudioDeviceChoice();
+
+            deviceManager.initialise (2, 2, nullptr, true);
+
+            for (auto* type : deviceManager.getAvailableDeviceTypes())
+            {
+                if (type->getTypeName() == "ASIO")
+                {
+                    type->scanForDevices();
+                    if (! type->getDeviceNames (true).isEmpty())
+                        deviceManager.setCurrentAudioDeviceType ("ASIO", true);
+                }
             }
         }
+
+        // microfono e casse del computer insieme vanno in innesco: si chiede anche con "Don't ask again"
+        const auto setup = deviceManager.getAudioDeviceSetup();
+        if (! snapshot && isBuiltInAudioDevice (setup.inputDeviceName, true) && isBuiltInAudioDevice (setup.outputDeviceName, false))
+            requireAudioDeviceChoice();
     }
 
     recorder.setTempoSync (&linkSync, &playHead.bpm);
@@ -404,8 +446,10 @@ File Engine::getPresetFolder (int chain) const
 
 void Engine::saveSettings()
 {
-    if (auto xml = deviceManager.createStateXml())
-        props().setValue ("audioDevice", xml.get());
+    // una scheda non confermata (per esempio quella di sistema al posto di una mancante) non sostituisce quella salvata
+    if (! audioChoicePending)
+        if (auto xml = deviceManager.createStateXml())
+            props().setValue ("audioDevice", xml.get());
 
     if (auto xml = knownPlugins.createXml())
         props().setValue ("pluginList", xml.get());
@@ -442,8 +486,9 @@ void Engine::changeListenerCallback (ChangeBroadcaster* source)
         recorder.stop();
         updateDeviceInfo();
 
-        if (auto xml = deviceManager.createStateXml())
-            props().setValue ("audioDevice", xml.get());
+        if (! audioChoicePending)
+            if (auto xml = deviceManager.createStateXml())
+                props().setValue ("audioDevice", xml.get());
         props().saveIfNeeded();
     }
     else if (source == &knownPlugins)
@@ -1553,6 +1598,74 @@ void Engine::setVoiceInputChannel (int channelIndex)
     voiceInputChannel = jmax (-1, channelIndex);
     props().setValue ("voiceInputChannel", voiceInputChannel);
     rewire();
+    sendChangeMessage();
+}
+
+bool Engine::getAskAudioDeviceAtStartup()
+{
+    return props().getBoolValue ("askAudioDevice", true);
+}
+
+void Engine::setAskAudioDeviceAtStartup (bool ask)
+{
+    props().setValue ("askAudioDevice", ask);
+    props().saveIfNeeded();
+}
+
+bool Engine::isBuiltInAudioDevice (const String& name, bool input)
+{
+    if (name.isEmpty())
+        return false;
+
+    // nomi di macOS (anche tradotti: "Microfono MacBook Pro") e di Windows
+    for (auto* model : { "MacBook", "iMac", "Mac mini", "Mac Studio", "Built-in", "Realtek" })
+        if (name.containsIgnoreCase (model))
+            return true;
+
+    return input ? name.containsIgnoreCase ("Microphone Array") || name.startsWithIgnoreCase ("Microphone")
+                 : name.startsWithIgnoreCase ("Speakers") || name.containsIgnoreCase ("Internal Speakers");
+}
+
+void Engine::requireAudioDeviceChoice()
+{
+    audioChoicePending = true;
+    recorder.setOutputsHeld (true);
+}
+
+void Engine::confirmAudioDevice (bool askAgainAtStartup)
+{
+    audioChoicePending = false;
+    setAskAudioDeviceAtStartup (askAgainAtStartup);
+
+    // Si salva la scheda che suona adesso. createStateXml() non basta: è vuoto se la scheda è quella aperta
+    // all'avvio senza toccare niente (JUCE lo scrive solo per una scelta esplicita), e dopo una scheda
+    // mancante conterrebbe ancora quella vecchia. Stessi attributi di AudioDeviceManager::updateXml.
+    const auto setup = deviceManager.getAudioDeviceSetup();
+    XmlElement xml ("DEVICESETUP");
+    xml.setAttribute ("deviceType", deviceManager.getCurrentAudioDeviceType());
+    xml.setAttribute ("audioOutputDeviceName", setup.outputDeviceName);
+    xml.setAttribute ("audioInputDeviceName", setup.inputDeviceName);
+
+    if (auto* device = deviceManager.getCurrentAudioDevice())
+    {
+        xml.setAttribute ("audioDeviceRate", device->getCurrentSampleRate());
+        xml.setAttribute ("audioDeviceBufferSize", device->getCurrentBufferSizeSamples());
+
+        if (! setup.useDefaultInputChannels)
+            xml.setAttribute ("audioDeviceInChans", setup.inputChannels.toString (2));
+
+        if (! setup.useDefaultOutputChannels)
+            xml.setAttribute ("audioDeviceOutChans", setup.outputChannels.toString (2));
+    }
+
+    props().setValue ("audioDevice", &xml);
+    props().saveIfNeeded();
+
+    const auto* device = deviceManager.getCurrentAudioDevice();
+    PluginScanner::log ("AUDIO  device confirmed: " + (device != nullptr ? device->getName() : String ("none"))
+                        + (askAgainAtStartup ? String() : String (" (don't ask again)")));
+
+    recorder.setOutputsHeld (false);
     sendChangeMessage();
 }
 
