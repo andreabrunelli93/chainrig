@@ -3,6 +3,10 @@
 All notable changes to ChainRig. Versions follow [semantic versioning](https://semver.org): small improvements bump the last number (0.2.1), new major features the middle one.
 
 ## [Unreleased]
+
+## [0.6.0] - 2026-12-19
+
+### Added
 - **Acoustic Preamp**: stage preamp for an acoustic guitar with a piezo pickup, with body resonances for four body shapes, a feedback notch, a polarity switch, a piezo correction control, a light compressor and a five-band EQ, under **Built-in effects → Acoustic** (also as an AU/VST3 plugin).
 - **Blues Driver**: discrete op-amp overdrive with Standard and Custom modes, under **Built-in effects → Distortion / Overdrive** (also as an AU/VST3 plugin).
 - **Fuzz Face**: two-transistor fuzz with germanium and silicon versions, a Bias control and the guitar pickup and volume knob simulated in front of it (roll the guitar volume down to clean it up), under **Built-in effects → Fuzz** (also as an AU/VST3 plugin).
@@ -10,6 +14,11 @@ All notable changes to ChainRig. Versions follow [semantic versioning](https://s
 - **Spectral Freeze**: freeze pedal that follows the guitar and holds each note or chord as a synth pad under what you play, with Gliss between chords and Latch, Momentary and Auto modes (also as an AU/VST3 plugin). On a footswitch in hold mode: each press adds a layer (Latch), hold to keep the pad while you play over it (Auto), double tap to turn it off.
 - **Megaphone**: built-in voice pedal for a megaphone, radio, telephone or walkie-talkie voice, with eight factory presets (also as an AU/VST3 plugin).
 - **Vocoder**: built-in 20-band vocoder for the voice board; the carrier is a synth played from a MIDI keyboard (any port and channel, sustain pedal) or the guitar. Also as an AU (MIDI-controlled effect) and VST3 plugin.
+- **Wall of Fame**: studio reverb with nine modes (Hall, Room, Plate, Church, Spring, Mod, Lo-Fi, Shimmer, Plate 140), Long pre-delay switch, Duck and ten factory presets, under **Built-in effects → Reverb** (also as an AU/VST3 plugin).
+
+### Changed
+- HugeSky: Hall, Plate and Room retuned against reference impulse responses: wider stereo image, the Room fills in sooner and sounds less metallic, smoother Plate low end.
+- Vocal Harmonizer: the harmony voices sound much less metallic, on sustained notes, with vibrato and on breathy singing.
 - Pedal windows: selector labels shrink instead of overlapping when three selectors share a row.
 
 ## [0.5.0] - 2026-12-08
